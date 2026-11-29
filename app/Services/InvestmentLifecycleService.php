@@ -26,14 +26,20 @@ class InvestmentLifecycleService
             }
 
             $package = DB::table('investment_packages')->where('id', $application->investment_package_id)->lockForUpdate()->first();
-            $lockDays = (int) ($package->duration_days ?? 0);
-            $periodDays = (int) ($package->profit_period_days ?? 0);
+            $applicationTerms = $application->terms_snapshot
+                ? (json_decode((string) $application->terms_snapshot, true) ?: [])
+                : [];
+            $lockDays = (int) ($applicationTerms['principal_lock_days'] ?? $package->duration_days ?? 0);
+            $periodDays = (int) ($applicationTerms['profit_period_days'] ?? $package->profit_period_days ?? 0);
+            $minimumRoi = (string) ($applicationTerms['roi_min_percent'] ?? $package->roi_min_percent);
+            $maximumRoi = (string) ($applicationTerms['roi_max_percent'] ?? $package->roi_max_percent);
+            $packageName = (string) ($applicationTerms['package_name'] ?? $package->name);
             if ($lockDays < 1 || $periodDays < 1 || $periodDays > $lockDays || $lockDays % $periodDays !== 0) {
-                throw new RuntimeException('The profit period must divide the principal lock period exactly. Update the package terms first.');
+                throw new RuntimeException('The profit period must divide the principal lock period exactly. Review the terms captured when the client applied.');
             }
-            if (Decimal::compare($approvedPeriodRoi, (string) $package->roi_min_percent) < 0
-                || Decimal::compare($approvedPeriodRoi, (string) $package->roi_max_percent) > 0) {
-                throw new RuntimeException('The approved ROI per period must remain within the package ROI range.');
+            if (Decimal::compare($approvedPeriodRoi, $minimumRoi) < 0
+                || Decimal::compare($approvedPeriodRoi, $maximumRoi) > 0) {
+                throw new RuntimeException('The approved ROI per period must remain within the ROI range shown when the client applied.');
             }
 
             $roiNumerator = $this->roiNumerator($approvedPeriodRoi);
@@ -66,12 +72,15 @@ class InvestmentLifecycleService
                 'status' => 'active',
                 'terms_snapshot' => json_encode([
                     'package_id' => (int) $package->id,
-                    'package_name' => $package->name,
+                    'package_name' => $packageName,
                     'principal_amount' => (string) $application->amount_usd,
                     'currency' => 'USD',
                     'principal_lock_days' => $lockDays,
                     'profit_period_days' => $periodDays,
                     'period_roi_percent' => $approvedPeriodRoi,
+                    'roi_min_percent_at_application' => $minimumRoi,
+                    'roi_max_percent_at_application' => $maximumRoi,
+                    'application_terms_snapshot' => $applicationTerms,
                     'calculation_method' => 'simple',
                     'period_count' => $periodCount,
                     'period_profit' => $periodProfit,
