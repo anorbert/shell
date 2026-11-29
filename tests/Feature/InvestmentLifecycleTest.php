@@ -1,12 +1,12 @@
 <?php
 
-use App\\Models\\User;
-use App\\Services\\InvestmentFundingService;
-use App\\Services\\InvestmentLifecycleService;
-use App\\Services\\LedgerService;
-use App\\Services\\ManualWalletService;
-use Illuminate\\Support\\Carbon;
-use Illuminate\\Support\\Facades\\DB;
+use App\Models\User;
+use App\Services\InvestmentFundingService;
+use App\Services\InvestmentLifecycleService;
+use App\Services\LedgerService;
+use App\Services\ManualWalletService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 function lifecycleTestPackage(array $overrides = []): int
 {
