@@ -90,6 +90,7 @@
         <nav class="side-nav" aria-label="Primary navigation">
             @if(auth()->user()->role==='admin')
                 <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard')?'active':'' }}"><svg class="nav-icon"><use href="#i-grid"/></svg><span>Overview</span></a>
+                <a href="{{ route('admin.visitors.index') }}" class="{{ request()->routeIs('admin.visitors.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-users"/></svg><span>Visitors</span></a>
                 <a href="{{ route('admin.clients') }}" class="{{ request()->routeIs('admin.clients*')?'active':'' }}"><svg class="nav-icon"><use href="#i-users"/></svg><span>Client accounts</span></a>
                 <a href="{{ route('admin.operations') }}" class="{{ request()->routeIs('admin.operations')?'active':'' }}"><svg class="nav-icon"><use href="#i-chart"/></svg><span>Trading operations</span></a>
                 <a href="{{ route('admin.referrals.index') }}" class="{{ request()->routeIs('admin.referrals.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-gift"/></svg><span>Referral program</span></a>
@@ -208,6 +209,7 @@ document.addEventListener('click', function (event) {
     }
 });
 </script>
+@include('components.visitor-consent')
 @stack('scripts')
 </body>
 </html>
