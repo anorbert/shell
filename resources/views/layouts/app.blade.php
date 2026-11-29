@@ -209,7 +209,9 @@ document.addEventListener('click', function (event) {
     }
 });
 </script>
-@include('components.visitor-consent')
+@if(auth()->user()->role !== 'admin')
+    @include('components.visitor-consent')
+@endif
 @stack('scripts')
 </body>
 </html>
