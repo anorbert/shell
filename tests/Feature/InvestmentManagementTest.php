@@ -56,6 +56,11 @@ test('client can submit an investment application without moving wallet funds', 
         'amount_usd' => '2500.00',
         'status' => 'pending',
     ]);
+
+    $applicationTerms = json_decode((string) DB::table('investment_applications')->where('user_id', $client->id)->value('terms_snapshot'), true);
+    expect($applicationTerms['principal_lock_days'])->toBe(1);
+    expect($applicationTerms['profit_period_days'])->toBe(1);
+    expect($applicationTerms['calculation_method'])->toBe('simple');
     $this->assertDatabaseHas('investment_deposits', [
         'user_id' => $client->id, 'asset' => 'USDT', 'network' => 'TRC20',
         'transaction_hash' => null, 'status' => 'pending',
