@@ -16,6 +16,28 @@ class VisitorConsentController extends Controller
         $accepted = $data['choice'] === 'accepted';
         $visitorId = $accepted ? ($request->cookie('shell_visitor_id') ?: (string) Str::uuid()) : '';
 
+        if ($accepted) {
+            $existing = DB::table('visitor_profiles')->where('visitor_key', $visitorId)->first();
+            if (!$existing) {
+                DB::table('visitor_profiles')->insert([
+                    'visitor_key' => $visitorId,
+                    'user_id' => $request->user()?->id,
+                    'consented_at' => now(),
+                    'first_seen_at' => now(),
+                    'last_seen_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('visitor_profiles')->where('id', $existing->id)->update([
+                    'consented_at' => now(),
+                    'user_id' => $existing->user_id ?: $request->user()?->id,
+                    'last_seen_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
         if (!$accepted && $request->cookie('shell_visitor_id')) {
             $existingId = DB::table('visitor_profiles')->where('visitor_key', $request->cookie('shell_visitor_id'))->value('id');
             if ($existingId) DB::table('visitor_profiles')->where('id', $existingId)->delete();
