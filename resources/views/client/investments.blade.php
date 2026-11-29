@@ -51,7 +51,7 @@
             <div class="invest-roi">{{ ($formatInvestmentNumber)($package->roi_min_percent) }}%–{{ ($formatInvestmentNumber)($package->roi_max_percent) }}%</div>
             <div class="invest-label">ROI EVERY {{ $package->profit_period_days }} DAYS</div>
             <div style="margin-top:15px"><div class="invest-label">INVESTMENT RANGE</div><div class="invest-range">$ {{ ($formatInvestmentNumber)($package->min_amount_usd) }} – $ {{ ($formatInvestmentNumber)($package->max_amount_usd) }}</div></div>
-            <div class="invest-card-example">At minimum investment: estimated total received <strong data-card-maturity>—</strong></div>
+            <div class="invest-card-example">Estimated profit every {{ $package->profit_period_days }} days at minimum investment: <strong data-card-period-profit>—</strong></div>
             <button class="invest-btn" type="button" data-invest-open="invest-modal-{{ $package->id }}">Apply Now</button>
         </article>
 
@@ -180,9 +180,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const interval = Number(card.querySelector('.invest-label')?.textContent.match(/[0-9]+/)?.[0] || 0);
         const principal = Number((principalText?.[0] || '0').replace(/,/g, ''));
         const count = interval > 0 ? Math.floor(duration / interval) : 0;
-        const target = card.querySelector('[data-card-maturity]');
+        const target = card.querySelector('[data-card-period-profit]');
         if (!target || !principal || !count || roi.length < 2) return;
-        target.textContent = money.format(principal + principal * Number(roi[0]) / 100 * count) + ' – ' + money.format(principal + principal * Number(roi[1]) / 100 * count);
+        target.textContent = money.format(principal * Number(roi[0]) / 100) + ' – ' + money.format(principal * Number(roi[1]) / 100);
     });
     function updateEstimate(input) {
         const modal = input.closest('.invest-modal');
