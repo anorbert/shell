@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Http\\Controllers\\Guests;
+namespace App\Http\Controllers\Guests;
 
-use App\\Http\\Controllers\\Controller;
-use Illuminate\\Http\\Request;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Support\\Str;
-use Symfony\\Component\\HttpFoundation\\Cookie;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Cookie;
 
 class VisitorConsentController extends Controller
 {
