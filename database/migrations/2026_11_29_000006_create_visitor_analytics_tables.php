@@ -12,8 +12,8 @@ return new class extends Migration {
             $table->uuid('visitor_key')->unique();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->timestamp('consented_at')->nullable();
-            $table->timestamp('first_seen_at')->index();
-            $table->timestamp('last_seen_at')->index();
+            $table->timestamp('first_seen_at')->useCurrent()->index();
+            $table->timestamp('last_seen_at')->useCurrent()->index();
             $table->timestamps();
             $table->index(['user_id', 'last_seen_at']);
         });
@@ -31,8 +31,8 @@ return new class extends Migration {
             $table->string('device_type', 30)->nullable();
             $table->string('browser', 80)->nullable();
             $table->string('operating_system', 80)->nullable();
-            $table->timestamp('started_at')->index();
-            $table->timestamp('last_seen_at')->index();
+            $table->timestamp('started_at')->useCurrent()->index();
+            $table->timestamp('last_seen_at')->useCurrent()->index();
             $table->timestamps();
             $table->index(['visitor_profile_id', 'started_at']);
         });
@@ -45,7 +45,7 @@ return new class extends Migration {
             $table->string('event_name', 80)->index();
             $table->string('path', 500)->nullable();
             $table->json('properties')->nullable();
-            $table->timestamp('occurred_at')->index();
+            $table->timestamp('occurred_at')->useCurrent()->index();
             $table->index(['visitor_profile_id', 'occurred_at']);
             $table->index(['event_name', 'occurred_at']);
         });
