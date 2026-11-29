@@ -280,3 +280,27 @@ test('activation uses the client application snapshot even if an admin later edi
         'total_profit_due' => '150.00000000',
     ]);
 });
+
+
+test('an unpaid payout reservation can be released and safely reallocated', function () {
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $packageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
+    $profitReserveId = lifecycleTestProfitReserve($admin);
+    $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
+    $payout = DB::table('investment_payouts')->where('investment_id', $investmentId)
+        ->where('payout_type', 'profit')->where('sequence_number', 1)->first();
+
+    app(InvestmentFundingService::class)->releasePayoutReservation(
+        (int) $payout->id, $admin, 'Correcting the treasury allocation before settlement.'
+    );
+    $this->assertDatabaseHas('investment_payouts', ['id' => $payout->id, 'status' => 'scheduled']);
+    $this->assertDatabaseHas('investment_funding_reservations', ['payout_id' => $payout->id, 'status' => 'released']);
+
+    app(InvestmentFundingService::class)->reservePayout((int) $payout->id, $admin, $profitReserveId);
+    $this->assertDatabaseHas('investment_payouts', ['id' => $payout->id, 'status' => 'reserved']);
+    $this->assertDatabaseHas('investment_funding_reservations', ['payout_id' => $payout->id, 'status' => 'reserved']);
+    expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)
+        ->where('event', 'payout_funding_released')->exists())->toBeTrue();
+});
