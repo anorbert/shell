@@ -23,6 +23,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::get('/clients/{client}', [ClientController::class, 'show'])->whereNumber('client')->name('clients.show');
     Route::get('/investments', [InvestmentController::class, 'index'])->name('investments.index');
     Route::post('/investments/treasury-reconciliations', [InvestmentController::class, 'createProfitReserve'])->middleware('throttle:10,1')->name('investments.treasury-reconciliations.store');
+    Route::post('/investments/treasury-reconciliations/{reconciliation}/revoke', [InvestmentController::class, 'revokeProfitReserve'])->whereNumber('reconciliation')->middleware('throttle:10,1')->name('investments.treasury-reconciliations.revoke');
     Route::post('/investments/payouts/{payout}/reserve', [InvestmentController::class, 'reservePayout'])->whereNumber('payout')->middleware('throttle:10,1')->name('investments.payouts.reserve');
     Route::post('/investments/payouts/{payout}/release', [InvestmentController::class, 'releasePayoutReservation'])->whereNumber('payout')->middleware('throttle:10,1')->name('investments.payouts.release');
     Route::post('/investments/deposits/{deposit}/reconcile-principal', [InvestmentController::class, 'reconcileLegacyPrincipal'])->whereNumber('deposit')->middleware('throttle:10,1')->name('investments.deposits.reconcile-principal');
