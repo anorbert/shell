@@ -24,6 +24,7 @@ class InvestmentController extends Controller
             ->latest('investment_applications.created_at')->paginate(15);
 
         $depositMethods = DB::table('crypto_payment_methods')->where('deposits_enabled', true)
+            ->whereNotNull('wallet_address')->where('wallet_address', '<>', '')
             ->whereIn(DB::raw('UPPER(asset)'), ['USDT', 'USDC'])
             ->orderBy('asset')->orderBy('network')->get();
 
