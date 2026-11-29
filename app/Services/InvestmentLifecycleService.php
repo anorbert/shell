@@ -10,9 +10,9 @@ use RuntimeException;
 
 class InvestmentLifecycleService
 {
-    public function activate(int $applicationId, User $admin, string $approvedPeriodRoi): int
+    public function activate(int $applicationId, User $admin, string $approvedPeriodRoi, LedgerService $ledger): int
     {
-        return DB::transaction(function () use ($applicationId, $admin, $approvedPeriodRoi): int {
+        return DB::transaction(function () use ($applicationId, $admin, $approvedPeriodRoi, $ledger): int {
             $application = DB::table('investment_applications')->where('id', $applicationId)->lockForUpdate()->first();
             if (!$application || $application->status !== 'accepted') {
                 throw new RuntimeException('Only an accepted application can be activated.');
@@ -38,7 +38,7 @@ class InvestmentLifecycleService
 
             $roiNumerator = $this->roiNumerator($approvedPeriodRoi);
             $periodCount = intdiv($lockDays, $periodDays);
-            $periodProfit = Decimal::multiplyRatio((string) $application->amount_usd, $roiNumerator, 1000000);
+            $periodProfit = $this->multiplyRatioSafely((string) $application->amount_usd, $roiNumerator, 1000000);
             $totalProfitUnits = Decimal::units($periodProfit) * $periodCount;
             $totalProfit = Decimal::fromUnits($totalProfitUnits);
             $activatedAt = now();
@@ -76,6 +76,34 @@ class InvestmentLifecycleService
                 ], JSON_THROW_ON_ERROR),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
+
+            // Record the verified investment principal and the fixed profit obligation
+            // in the existing double-entry ledger. Neither entry touches a client trading wallet.
+            $cashHeld = $ledger->system('INVESTMENT_CASH_HELD', 'USD', 'debit');
+            $principalLiability = $ledger->system('INVESTMENT_PRINCIPAL_LIABILITY', 'USD', 'credit');
+            $profitExpense = $ledger->system('INVESTMENT_PROFIT_EXPENSE', 'USD', 'debit');
+            $profitPayable = $ledger->system('INVESTMENT_PROFIT_PAYABLE', 'USD', 'credit');
+            $ledgerMetadata = [
+                'investment_id' => $investmentId,
+                'application_id' => $applicationId,
+                'deposit_id' => (int) $deposit->id,
+                'user_id' => (int) $application->user_id,
+                'verified_asset' => strtoupper((string) $deposit->asset),
+                'verified_network' => (string) $deposit->network,
+                'verified_asset_amount' => (string) $deposit->asset_amount,
+                'verified_usd_amount' => (string) $deposit->verified_amount_usd,
+                'admin_id' => $admin->id,
+            ];
+            $ledger->post('investment:'.$investmentId.':principal-received',
+                'Record verified investment principal #'.$investmentId, [
+                    ['account_id' => $cashHeld, 'side' => 'debit', 'amount' => (string) $application->amount_usd],
+                    ['account_id' => $principalLiability, 'side' => 'credit', 'amount' => (string) $application->amount_usd],
+                ], $ledgerMetadata);
+            $ledger->post('investment:'.$investmentId.':profit-obligation',
+                'Recognize scheduled investment profit obligation #'.$investmentId, [
+                    ['account_id' => $profitExpense, 'side' => 'debit', 'amount' => $totalProfit],
+                    ['account_id' => $profitPayable, 'side' => 'credit', 'amount' => $totalProfit],
+                ], $ledgerMetadata + ['period_roi_percent' => $approvedPeriodRoi, 'period_count' => $periodCount]);
 
             for ($sequence = 1; $sequence <= $periodCount; $sequence++) {
                 $dueAt = $activatedAt->copy()->addDays($periodDays * $sequence);
@@ -155,6 +183,15 @@ class InvestmentLifecycleService
 
             return $count;
         }, 3);
+    }
+
+    private function multiplyRatioSafely(string $amount, int $numerator, int $denominator): string
+    {
+        $units = Decimal::units($amount);
+        // Split before multiplying so a valid large principal cannot overflow PHP's integer range.
+        $whole = intdiv($units, $denominator) * $numerator;
+        $remainder = intdiv(($units % $denominator) * $numerator, $denominator);
+        return Decimal::fromUnits($whole + $remainder);
     }
 
     private function roiNumerator(string $roi): int
