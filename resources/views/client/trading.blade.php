@@ -2974,8 +2974,12 @@
                     );
                 }
             }
+            let positionModalOpener = null;
             async function openPositionModal(id, initialTrade = null) {
                 const modal = positionModal;
+                if (!modal.contains(document.activeElement)) {
+                    positionModalOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                }
                 modal.classList.add('is-visible');
                 modal.setAttribute('aria-hidden', 'false');
                 // The modal is a monitor, not a lock screen. Hiding it never
@@ -3070,9 +3074,17 @@
             }
             function closeSettledPosition() {
                 stopPositionPricePolling();
+                // Move focus out before hiding the dialog from assistive technology.
+                if (positionModal.contains(document.activeElement)) {
+                    document.activeElement.blur();
+                }
                 if (positionAutoCloseTimer) { window.clearTimeout(positionAutoCloseTimer); positionAutoCloseTimer = null; }
                 positionModal.classList.remove('is-visible');
                 positionModal.setAttribute('aria-hidden', 'true');
+                if (positionModalOpener?.isConnected && !positionModalOpener.disabled) {
+                    positionModalOpener.focus({ preventScroll: true });
+                }
+                positionModalOpener = null;
 
                 // An open trade is safely persisted. Hiding the modal stops only
                 // its one-second price polling; server-side settlement continues.
