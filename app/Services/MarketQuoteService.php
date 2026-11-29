@@ -81,47 +81,76 @@ class MarketQuoteService
         }
 
         $limit = max(20, min(200, $limit));
-
-        $response = Http::acceptJson()
-            ->retry(2, 250)
-            ->timeout(10)
-            ->get(rtrim(config('shell.market.base_url'), '/') . '/api/v3/klines', [
-                'symbol' => $symbol,
-                'interval' => $interval,
-                'limit' => $limit,
-            ]);
-
-        if (!$response->successful() || !is_array($response->json())) {
-            throw new RuntimeException('Chart data is temporarily unavailable.');
+        $cacheKey = "market-candles:{$symbol}:{$interval}:{$limit}";
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached) && $cached !== []) {
+            return $cached;
         }
 
-        $candles = [];
-        foreach ($response->json() as $row) {
-            if (!is_array($row) || count($row) < 6) {
-                continue;
+        // Use alternate Binance REST hosts when a regional edge is unavailable.
+        $hosts = array_values(array_unique(array_filter([
+            rtrim((string) config('shell.market.base_url'), '/'),
+            'https://data-api.binance.vision',
+            'https://api.binance.com',
+            'https://api1.binance.com',
+            'https://api2.binance.com',
+            'https://api3.binance.com',
+        ])));
+
+        $lastConnectionException = null;
+        foreach ($hosts as $host) {
+            try {
+                $response = Http::acceptJson()
+                    ->connectTimeout(3)
+                    ->timeout(6)
+                    ->retry(1, 150)
+                    ->get($host . '/api/v3/klines', [
+                        'symbol' => $symbol,
+                        'interval' => $interval,
+                        'limit' => $limit,
+                    ]);
+
+                if (!$response->successful() || !is_array($response->json())) {
+                    continue;
+                }
+
+                $candles = [];
+                foreach ($response->json() as $row) {
+                    if (!is_array($row) || count($row) < 6) {
+                        continue;
+                    }
+
+                    $values = array_slice($row, 0, 6);
+                    if (!is_numeric($values[0]) || !is_numeric($values[1]) || !is_numeric($values[2])
+                        || !is_numeric($values[3]) || !is_numeric($values[4]) || !is_numeric($values[5])) {
+                        continue;
+                    }
+
+                    $candles[] = [
+                        'time' => (int) $values[0],
+                        'open' => (string) $values[1],
+                        'high' => (string) $values[2],
+                        'low' => (string) $values[3],
+                        'close' => (string) $values[4],
+                        'volume' => (string) $values[5],
+                    ];
+                }
+
+                if ($candles !== []) {
+                    Cache::put($cacheKey, $candles, now()->addSeconds(8));
+                    return $candles;
+                }
+            } catch (\Illuminate\Http\Client\ConnectionException $exception) {
+                $lastConnectionException = $exception;
+                report($exception);
             }
-
-            $values = array_slice($row, 0, 6);
-            if (!is_numeric($values[0]) || !is_numeric($values[1]) || !is_numeric($values[2])
-                || !is_numeric($values[3]) || !is_numeric($values[4]) || !is_numeric($values[5])) {
-                continue;
-            }
-
-            $candles[] = [
-                'time' => (int) $values[0],
-                'open' => (string) $values[1],
-                'high' => (string) $values[2],
-                'low' => (string) $values[3],
-                'close' => (string) $values[4],
-                'volume' => (string) $values[5],
-            ];
         }
 
-        if ($candles === []) {
-            throw new RuntimeException('Chart provider returned no valid candles.');
+        if ($lastConnectionException) {
+            throw $lastConnectionException;
         }
 
-        return $candles;
+        throw new \\App\\Exceptions\\MarketDataUnavailableException('Market candle data is temporarily unavailable from all configured Binance endpoints.');
     }
 
     public function freshQuotes()
