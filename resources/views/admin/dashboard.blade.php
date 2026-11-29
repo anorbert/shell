@@ -60,15 +60,13 @@
     <div class="table-wrap"><table class="data-table"><thead><tr><th>CAPABILITY</th><th>STATUS</th><th>DEPLOYMENT GATE</th><th>CONTROL</th></tr></thead><tbody>
     @foreach($controls as $key => $control)
         <tr><td><strong>{{ $control['label'] }}</strong>
-                @if($control['reason'])<small class="control-reason">{{ $control['reason'] }}</small>@endif
                 @if($control['updated_at'])<small class="control-reason">Changed by {{ $control['updated_by_name'] ?? 'Former administrator' }} · {{ $control['updated_at'] }}</small>@endif
             </td>
             <td><span class="table-status {{ $control['enabled'] ? 'verified' : 'failed' }}">{{ $control['enabled'] ? 'ENABLED' : 'PAUSED' }}</span></td>
             <td>{{ $control['baseline_enabled'] ? 'Permitted by environment' : 'Disabled by environment' }}</td>
             <td>@if($control['baseline_enabled'])
-                <form class="control-form" method="POST" action="{{ route('admin.controls.update', $key) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">@csrf
+                <form class="control-form" method="POST" action="{{ route('admin.controls.update', $key) }}">@csrf
                     <input type="hidden" name="enabled" value="{{ $control['enabled'] ? '0' : '1' }}">
-                    <input type="text" name="reason" required minlength="5" maxlength="500" placeholder="Reason for change" style="max-width:190px">
                     <button class="button {{ $control['enabled'] ? 'button-danger' : 'button-primary' }}" type="submit" onclick="return confirm('Confirm {{ $control['enabled'] ? 'pausing' : 'enabling' }} {{ strtolower($control['label']) }}?')">{{ $control['enabled'] ? 'Pause' : 'Enable' }}</button>
                 </form>
             @else<span class="muted">Requires deployment configuration</span>@endif</td></tr>
