@@ -54,9 +54,13 @@ class InvestmentController extends Controller
             ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
             ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
             ->leftJoin('users as reviewers', 'reviewers.id', '=', 'investment_deposits.reviewed_by')
+            ->leftJoin('investments as linked_investments', 'linked_investments.application_id', '=', 'investment_applications.id')
+            ->leftJoin('investment_deposit_refunds', 'investment_deposit_refunds.deposit_id', '=', 'investment_deposits.id')
             ->select('investment_deposits.*', 'users.name as client_name', 'users.email as client_email',
-                'investment_applications.amount_usd as requested_amount_usd', 'investment_packages.name as package_name',
-                'reviewers.name as reviewer_name')
+                'investment_applications.amount_usd as requested_amount_usd', 'investment_applications.status as application_status',
+                'investment_packages.name as package_name', 'linked_investments.id as linked_investment_id',
+                'investment_deposit_refunds.transaction_hash as refund_transaction_hash',
+                'investment_deposit_refunds.refunded_at', 'reviewers.name as reviewer_name')
             ->orderByRaw("CASE WHEN investment_deposits.status = 'pending' THEN 0 ELSE 1 END")
             ->latest('investment_deposits.created_at')->paginate(25, ['*'], 'deposits_page');
         $stats = DB::table('investment_applications')
@@ -152,8 +156,8 @@ class InvestmentController extends Controller
                     }
                 }
 
-                if ($data['status'] === 'rejected' && $deposit && $deposit->status !== 'rejected') {
-                    throw new RuntimeException('Review the deposit first. An application with a pending or confirmed payment cannot be rejected until the deposit is rejected or a documented refund is completed.');
+                if ($data['status'] === 'rejected' && $deposit && !in_array($deposit->status, ['rejected', 'refunded'], true)) {
+                    throw new RuntimeException('Reject the pending deposit or complete and record its external crypto refund before rejecting this application.');
                 }
 
                 DB::table('investment_applications')->where('id', $application)->update([
