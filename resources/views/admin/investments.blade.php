@@ -14,7 +14,7 @@
 <div class="invest-admin">
     @if(session('status'))<div class="ia-flash">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="ia-errors">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
-    <div class="ia-toolbar"><div class="ia-section-kicker">Investment operations overview</div><nav class="ia-jumps" aria-label="Investment sections"><a href="#ia-packages">Packages</a><a href="#ia-deposits">Deposits</a><a href="#ia-applications">Applications</a><a href="#ia-register">Investments</a><a href="#ia-payouts">Payout schedule</a></nav></div>
+    <div class="ia-toolbar"><div class="ia-section-kicker">Investment operations overview</div><nav class="ia-jumps" aria-label="Investment sections"><a href="#ia-packages">Packages</a><a href="#ia-treasury">Treasury</a><a href="#ia-deposits">Deposits</a><a href="#ia-applications">Applications</a><a href="#ia-register">Investments</a><a href="#ia-payouts">Payout schedule</a></nav></div>
     <div class="ia-stats">
         <article class="ia-stat"><small>TOTAL APPLICATIONS</small><strong>{{ number_format((int)$stats->total) }}</strong><span>All client submissions</span></article>
         <article class="ia-stat"><small>PENDING REVIEW</small><strong>{{ number_format((int)$stats->pending) }}</strong><span>Awaiting admin decision</span></article>
@@ -26,6 +26,31 @@
         <article class="ia-stat"><small>PROFIT ALREADY PAID</small><strong>$ {{ number_format((float)($investmentStats->profit_paid ?? 0),2) }}</strong><span>Ledger-confirmed payout total</span></article>
     </div>
     <div class="ia-note"><strong>Investment funding is separately controlled.</strong> Clients can submit crypto deposits using the configured USDT/USDC receiving methods. Operations must independently verify each transaction before confirming the deposit. Deposit confirmation does not credit a trading wallet, activate an investment, or authorize ROI payments. Displayed ROI ranges remain proposed terms, not verified or guaranteed returns.</div>
+
+    <section class="ia-panel" id="ia-treasury">
+        <div class="ia-head"><h2>Investment treasury reconciliation</h2><p>Record SHELL-owned profit funds only after independently reconciling segregated external cash or custody balances. This is a manual admin attestation, not an automatic bank or blockchain balance check.</p></div>
+        <div class="ia-body">
+            <form method="POST" action="{{ route('admin.investments.treasury-reconciliations.store') }}" class="ia-form-grid">
+                @csrf
+                <label class="ia-field">Verified profit reserve (USD)<input name="amount_usd" inputmode="decimal" placeholder="e.g. 25000.00" required></label>
+                <label class="ia-field">Treasury reconciliation reference<input name="reference" maxlength="120" minlength="8" placeholder="Bank / custodian statement reference" required></label>
+                <label class="ia-field" style="grid-column:span 2">Reconciliation note<textarea name="admin_note" minlength="10" maxlength="2000" placeholder="Identify the segregated account/custodian, statement date and how the available balance was verified." required></textarea></label>
+                <label class="ia-check" style="grid-column:1/-1"><input type="checkbox" name="attestation" value="1" required> I independently verified that these funds exist, are controlled by SHELL and are available for investment profit obligations.</label>
+                <div class="ia-modal-actions"><button class="ia-btn" type="submit">Record verified profit reserve</button></div>
+            </form>
+        </div>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>SOURCE</th><th>REFERENCE</th><th>RECONCILED</th><th>ALLOCATED</th><th>AVAILABLE</th><th>STATUS</th><th>VERIFIED BY</th></tr></thead><tbody>
+        @forelse($fundingReconciliations as $reconciliation)
+            <tr><td>{{ $reconciliation->source_type === 'company_profit_reserve' ? 'SHELL profit reserve' : 'Investment principal' }}</td>
+                <td><strong>{{ $reconciliation->reference }}</strong><small class="ia-subtle">{{ $reconciliation->admin_note }}</small></td>
+                <td>$ {{ number_format((float)$reconciliation->amount_usd, 2) }} USD</td>
+                <td>$ {{ number_format((float)$reconciliation->allocated_amount, 2) }} USD</td>
+                <td><strong>$ {{ number_format((float)$reconciliation->available_amount, 2) }}</strong></td>
+                <td><span class="ia-status {{ $reconciliation->status }}">{{ $reconciliation->status }}</span></td>
+                <td>{{ $reconciliation->verifier_name ?: 'Administrator' }}<small class="ia-subtle">{{ $reconciliation->verified_at }}</small></td></tr>
+        @empty<tr><td colspan="7" class="ia-empty">No investment treasury reconciliations recorded.</td></tr>@endforelse
+        </tbody></table></div>
+    </section>
 
     <section class="ia-panel" id="ia-packages">
         <div class="ia-head"><div class="ia-head-row"><div><h2>Investment packages</h2><p>Create or edit package terms in a focused dialog. Changes affect future applications only.</p></div><button class="ia-btn" type="button" data-modal-open="ia-create-package">+ Create package</button></div></div>
