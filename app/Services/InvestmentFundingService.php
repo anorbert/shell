@@ -57,14 +57,15 @@ class InvestmentFundingService
     public function reservePayout(int $payoutId, User $admin, int $reconciliationId): int
     {
         return DB::transaction(function () use ($payoutId, $admin, $reconciliationId): int {
-            $payout = DB::table('investment_payouts')->where('id', $payoutId)->lockForUpdate()->first();
-            if (!$payout || !in_array($payout->status, ['scheduled', 'blocked'], true)) {
-                throw new RuntimeException('This payout is already reserved, paid or unavailable.');
+            $payoutSnapshot = DB::table('investment_payouts')->where('id', $payoutId)->first();
+            if (!$payoutSnapshot) {
+                throw new RuntimeException('This payout is unavailable.');
             }
-
-            $investment = DB::table('investments')->where('id', $payout->investment_id)->lockForUpdate()->first();
-            if (!$investment || !in_array($investment->status, ['active', 'settlement_pending'], true)) {
-                throw new RuntimeException('Only an unsettled investment can have funding reserved.');
+            $investment = DB::table('investments')->where('id', $payoutSnapshot->investment_id)->lockForUpdate()->first();
+            $payout = DB::table('investment_payouts')->where('id', $payoutId)->lockForUpdate()->first();
+            if (!$investment || !$payout || !in_array($payout->status, ['scheduled', 'blocked'], true)
+                || !in_array($investment->status, ['active', 'settlement_pending'], true)) {
+                throw new RuntimeException('This payout is already reserved, paid or unavailable.');
             }
 
             $reconciliation = DB::table('investment_treasury_reconciliations')
@@ -155,6 +156,11 @@ class InvestmentFundingService
     public function releasePayoutReservation(int $payoutId, User $admin, string $note): void
     {
         DB::transaction(function () use ($payoutId, $admin, $note): void {
+            $payoutSnapshot = DB::table('investment_payouts')->where('id', $payoutId)->first();
+            if (!$payoutSnapshot) {
+                throw new RuntimeException('This payout is unavailable.');
+            }
+            DB::table('investments')->where('id', $payoutSnapshot->investment_id)->lockForUpdate()->first();
             $payout = DB::table('investment_payouts')->where('id', $payoutId)->lockForUpdate()->first();
             if (!$payout || $payout->status !== 'reserved') {
                 throw new RuntimeException('Only a funded but unpaid payout can have its reservation released.');
@@ -246,14 +252,15 @@ class InvestmentFundingService
     private function settleProfit(int $payoutId, LedgerService $ledger, ManualWalletService $notifications): bool
     {
         return DB::transaction(function () use ($payoutId, $ledger, $notifications): bool {
-            $payout = DB::table('investment_payouts')->where('id', $payoutId)->lockForUpdate()->first();
-            if (!$payout || $payout->payout_type !== 'profit' || $payout->is_final
-                || $payout->status !== 'reserved' || Carbon::parse((string) $payout->due_at)->isFuture()) {
+            $payoutSnapshot = DB::table('investment_payouts')->where('id', $payoutId)->first();
+            if (!$payoutSnapshot) {
                 return false;
             }
-
-            $investment = DB::table('investments')->where('id', $payout->investment_id)->lockForUpdate()->first();
-            if (!$investment || !in_array($investment->status, ['active', 'settlement_pending'], true)) {
+            $investment = DB::table('investments')->where('id', $payoutSnapshot->investment_id)->lockForUpdate()->first();
+            $payout = DB::table('investment_payouts')->where('id', $payoutId)->lockForUpdate()->first();
+            if (!$investment || !$payout || $payout->payout_type !== 'profit' || $payout->is_final
+                || $payout->status !== 'reserved' || Carbon::parse((string) $payout->due_at)->isFuture()
+                || !in_array($investment->status, ['active', 'settlement_pending'], true)) {
                 return false;
             }
 
