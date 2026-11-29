@@ -64,7 +64,36 @@ class InvestmentController extends Controller
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'accepted' THEN amount_usd ELSE 0 END), 0) as accepted_requested_usd")
             ->first();
 
-        return view('admin.investments', compact('applications', 'packages', 'stats', 'deposits', 'investments', 'payouts', 'investmentStats'));
+        $fundingReconciliations = DB::table('investment_treasury_reconciliations')
+            ->leftJoin('users as verifiers', 'verifiers.id', '=', 'investment_treasury_reconciliations.verified_by')
+            ->select('investment_treasury_reconciliations.*', 'verifiers.name as verifier_name')
+            ->latest('investment_treasury_reconciliations.verified_at')->get();
+        foreach ($fundingReconciliations as $reconciliation) {
+            $allocatedUnits = 0;
+            foreach (DB::table('investment_funding_reservations')
+                ->where('reconciliation_reference', $reconciliation->reference)
+                ->whereIn('status', ['reserved', 'consumed'])->get(['reserved_amount']) as $allocation) {
+                $allocatedUnits += Decimal::units((string) $allocation->reserved_amount);
+            }
+            $totalUnits = Decimal::units((string) $reconciliation->amount_usd);
+            $reconciliation->allocated_amount = Decimal::fromUnits($allocatedUnits);
+            $reconciliation->available_amount = Decimal::fromUnits(max(0, $totalUnits - $allocatedUnits));
+        }
+        $profitFundingOptions = $fundingReconciliations->where('source_type', 'company_profit_reserve')
+            ->where('status', 'active')->filter(fn ($row) => Decimal::units($row->available_amount) > 0)->values();
+        $unreconciledDeposits = DB::table('investment_deposits')
+            ->join('users', 'users.id', '=', 'investment_deposits.user_id')
+            ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
+            ->leftJoin('investment_treasury_reconciliations', 'investment_treasury_reconciliations.deposit_id', '=', 'investment_deposits.id')
+            ->where('investment_deposits.status', 'confirmed')
+            ->whereNull('investment_treasury_reconciliations.id')
+            ->select('investment_deposits.*', 'users.name as client_name', 'investment_applications.amount_usd')
+            ->latest('investment_deposits.reviewed_at')->get();
+
+        return view('admin.investments', compact(
+            'applications', 'packages', 'stats', 'deposits', 'investments', 'payouts', 'investmentStats',
+            'fundingReconciliations', 'profitFundingOptions', 'unreconciledDeposits'
+        ));
     }
 
     public function storePackage(Request $request)
@@ -138,19 +167,28 @@ class InvestmentController extends Controller
         return back()->with('status', 'Application marked '.$data['status'].'. No funds or investment returns were transferred.');
     }
 
-    public function activate(Request $request, int $application, \App\Services\InvestmentLifecycleService $lifecycle, \App\Services\LedgerService $ledger)
-    {
+    public function activate(
+        Request $request,
+        int $application,
+        \\App\\Services\\InvestmentLifecycleService $lifecycle,
+        \\App\\Services\\LedgerService $ledger,
+        \\App\\Services\\InvestmentFundingService $funding
+    ) {
         $data = $request->validate([
-            'period_roi_percent' => ['required', 'string', 'regex:/^\d+(?:\.\d{1,4})?$/'],
+            'period_roi_percent' => ['required', 'string', 'regex:/^\\d+(?:\\.\\d{1,4})?$/'],
+            'profit_reconciliation_id' => ['required', 'integer', 'exists:investment_treasury_reconciliations,id'],
         ]);
 
         try {
-            $investmentId = $lifecycle->activate($application, $request->user(), (string) $data['period_roi_percent'], $ledger);
-        } catch (\RuntimeException $exception) {
+            $investmentId = $lifecycle->activate(
+                $application, $request->user(), (string) $data['period_roi_percent'],
+                (int) $data['profit_reconciliation_id'], $ledger, $funding
+            );
+        } catch (\\RuntimeException $exception) {
             return back()->withErrors(['activation' => $exception->getMessage()]);
         }
 
-        return back()->with('status', 'Investment #'.$investmentId.' activated. Profit periods and principal maturity are now scheduled. Live payouts remain protected by the production safety gate.');
+        return back()->with('status', 'Investment #'.$investmentId.' activated. All profit periods and principal maturity are backed by explicit funding reservations. Wallet credits remain protected by the production safety gates.');
     }
 
     public function paymentProof(int $deposit)
@@ -172,8 +210,10 @@ class InvestmentController extends Controller
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'rejected'])],
-            'admin_note' => ['required', 'string', 'min:3', 'max:2000'],
-            'verified_amount_usd' => ['required_if:status,confirmed', 'nullable', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/'],
+            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
+            'verified_amount_usd' => ['required_if:status,confirmed', 'nullable', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,2})?$/'],
+            'verified_asset_amount' => ['required_if:status,confirmed', 'nullable', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,8})?$/'],
+            'transaction_hash' => ['required_if:status,confirmed', 'nullable', 'string', 'regex:/^(?:0x)?[A-Fa-f0-9]{64}$/'],
         ]);
 
         try {
@@ -184,28 +224,57 @@ class InvestmentController extends Controller
                 }
 
                 $application = DB::table('investment_applications')
-                    ->where('id', $depositRow->investment_application_id)
-                    ->lockForUpdate()->first();
+                    ->where('id', $depositRow->investment_application_id)->lockForUpdate()->first();
                 if (!$application || $application->status === 'rejected') {
                     throw new RuntimeException('The linked application is rejected or unavailable. Do not confirm this transfer as an investment.');
                 }
 
                 $verifiedAmount = null;
+                $verifiedAssetAmount = null;
+                $transactionHash = null;
                 if ($data['status'] === 'confirmed') {
                     $verifiedAmount = $this->normalizeUsd($data['verified_amount_usd']);
+                    $verifiedAssetAmount = Decimal::fromUnits(Decimal::units($data['verified_asset_amount']));
+                    $transactionHash = strtolower($data['transaction_hash']);
+
                     if (Decimal::compare($verifiedAmount, (string) $application->amount_usd) !== 0) {
-                        throw new RuntimeException('The independently verified USD value must match the requested investment amount. Do not confirm underpayments or overpayments.');
+                        throw new RuntimeException('The independently verified USD value must match the requested investment amount.');
+                    }
+                    if (Decimal::compare($verifiedAssetAmount, (string) $depositRow->asset_amount) !== 0) {
+                        throw new RuntimeException('The independently verified on-chain asset amount must match the amount reported by the client.');
+                    }
+                    if (DB::table('investment_deposits')->where('network', $depositRow->network)
+                        ->where('transaction_hash', $transactionHash)->where('id', '<>', $deposit)->exists()) {
+                        throw new RuntimeException('This blockchain transaction hash has already been used for another investment deposit.');
                     }
                 }
 
                 DB::table('investment_deposits')->where('id', $deposit)->update([
                     'status' => $data['status'],
                     'verified_amount_usd' => $verifiedAmount,
+                    'verified_asset_amount' => $verifiedAssetAmount,
+                    'transaction_hash' => $transactionHash,
                     'admin_note' => $data['admin_note'],
                     'reviewed_by' => $request->user()->id,
                     'reviewed_at' => now(),
                     'updated_at' => now(),
                 ]);
+
+                if ($data['status'] === 'confirmed') {
+                    DB::table('investment_treasury_reconciliations')->insert([
+                        'source_type' => 'investment_principal',
+                        'deposit_id' => $deposit,
+                        'reference' => 'investment-deposit:'.$deposit,
+                        'amount_usd' => $verifiedAmount,
+                        'currency' => 'USD',
+                        'status' => 'active',
+                        'admin_note' => $data['admin_note'],
+                        'verified_by' => $request->user()->id,
+                        'verified_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
 
                 DB::table('investment_audit_logs')->insert([
                     'application_id' => (int) $application->id,
@@ -216,6 +285,9 @@ class InvestmentController extends Controller
                         'deposit_id' => $deposit,
                         'status' => $data['status'],
                         'verified_amount_usd' => $verifiedAmount,
+                        'verified_asset_amount' => $verifiedAssetAmount,
+                        'transaction_hash' => $transactionHash,
+                        'principal_reconciliation_reference' => $data['status'] === 'confirmed' ? 'investment-deposit:'.$deposit : null,
                         'admin_note' => $data['admin_note'],
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
@@ -226,8 +298,115 @@ class InvestmentController extends Controller
         }
 
         return back()->with('status', $data['status'] === 'confirmed'
-            ? 'Investment deposit marked as blockchain-verified. No trading wallet was credited.'
+            ? 'Blockchain transfer verified. Its principal funding is reconciled and reserved for investment maturity. No trading wallet was credited.'
             : 'Investment deposit rejected. No trading wallet was changed.');
+    }
+
+    public function createProfitReserve(Request $request, \\App\\Services\\InvestmentFundingService $funding)
+    {
+        $data = $request->validate([
+            'amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,8})?$/'],
+            'reference' => ['required', 'string', 'min:8', 'max:120'],
+            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
+            'attestation' => ['required', 'accepted'],
+        ]);
+
+        try {
+            $id = $funding->createCompanyProfitReserve(
+                $request->user(), $data['amount_usd'], trim($data['reference']), $data['admin_note']
+            );
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['funding' => $exception->getMessage()]);
+        }
+
+        return back()->with('status', 'Company profit reserve reconciliation #'.$id.' recorded. It must match segregated external funds.');
+    }
+
+    public function reservePayout(Request $request, int $payout, \\App\\Services\\InvestmentFundingService $funding)
+    {
+        $data = $request->validate([
+            'reconciliation_id' => ['required', 'integer', 'exists:investment_treasury_reconciliations,id'],
+        ]);
+
+        try {
+            $funding->reservePayout($payout, $request->user(), (int) $data['reconciliation_id']);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['funding' => $exception->getMessage()]);
+        }
+
+        return back()->with('status', 'Funding reserved for payout #'.$payout.'. The scheduler may settle it only after all production gates are approved.');
+    }
+
+    public function reconcileLegacyPrincipal(Request $request, int $deposit)
+    {
+        $data = $request->validate([
+            'verified_amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,2})?$/'],
+            'verified_asset_amount' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,8})?$/'],
+            'transaction_hash' => ['required', 'string', 'regex:/^(?:0x)?[A-Fa-f0-9]{64}$/'],
+            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
+        ]);
+
+        try {
+            DB::transaction(function () use ($request, $deposit, $data): void {
+                $depositRow = DB::table('investment_deposits')->where('id', $deposit)->lockForUpdate()->first();
+                if (!$depositRow || $depositRow->status !== 'confirmed' || $depositRow->transaction_hash
+                    || DB::table('investment_treasury_reconciliations')->where('deposit_id', $deposit)->exists()) {
+                    throw new RuntimeException('This legacy deposit is already reconciled or is not eligible for reconciliation.');
+                }
+
+                $application = DB::table('investment_applications')->where('id', $depositRow->investment_application_id)->first();
+                $usd = $this->normalizeUsd($data['verified_amount_usd']);
+                $asset = Decimal::fromUnits(Decimal::units($data['verified_asset_amount']));
+                $hash = strtolower($data['transaction_hash']);
+                if (!$application || Decimal::compare($usd, (string) $application->amount_usd) !== 0
+                    || Decimal::compare($usd, (string) $depositRow->verified_amount_usd) !== 0
+                    || Decimal::compare($asset, (string) $depositRow->asset_amount) !== 0) {
+                    throw new RuntimeException('The verified USD and on-chain asset amounts must match the original confirmed deposit.');
+                }
+                if (DB::table('investment_deposits')->where('network', $depositRow->network)
+                    ->where('transaction_hash', $hash)->where('id', '<>', $deposit)->exists()) {
+                    throw new RuntimeException('This blockchain transaction hash has already been used.');
+                }
+
+                DB::table('investment_deposits')->where('id', $deposit)->update([
+                    'transaction_hash' => $hash,
+                    'verified_asset_amount' => $asset,
+                    'admin_note' => $data['admin_note'],
+                    'reviewed_by' => $request->user()->id,
+                    'reviewed_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                DB::table('investment_treasury_reconciliations')->insert([
+                    'source_type' => 'investment_principal',
+                    'deposit_id' => $deposit,
+                    'reference' => 'investment-deposit:'.$deposit,
+                    'amount_usd' => $usd,
+                    'currency' => 'USD',
+                    'status' => 'active',
+                    'admin_note' => $data['admin_note'],
+                    'verified_by' => $request->user()->id,
+                    'verified_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                DB::table('investment_audit_logs')->insert([
+                    'application_id' => $application->id,
+                    'actor_id' => $request->user()->id,
+                    'event' => 'legacy_principal_reconciled',
+                    'correlation_id' => 'deposit:'.$deposit,
+                    'details' => json_encode([
+                        'deposit_id' => $deposit, 'transaction_hash' => $hash,
+                        'verified_asset_amount' => $asset, 'verified_amount_usd' => $usd,
+                        'reference' => 'investment-deposit:'.$deposit, 'admin_note' => $data['admin_note'],
+                    ], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+            }, 3);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['funding' => $exception->getMessage()]);
+        }
+
+        return back()->with('status', 'Legacy investment principal independently verified and reconciled.');
     }
 
     private function validatedPackage(Request $request): array
