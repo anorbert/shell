@@ -27,6 +27,20 @@
     </div>
     <div class="ia-note"><strong>Investment funding is separately controlled.</strong> Clients can submit crypto deposits using the configured USDT/USDC receiving methods. Operations must independently verify each transaction before confirming the deposit. Deposit confirmation does not credit a trading wallet, activate an investment, or authorize ROI payments. Displayed ROI ranges remain proposed terms, not verified or guaranteed returns.</div>
 
+    <section class="ia-panel" id="ia-settlement-gates">
+        <div class="ia-head"><h2>Settlement readiness</h2><p>All four deployment flags must be enabled before the scheduler can credit investment payouts to REAL wallets. These flags are operator attestations, not proof of licensing or external cash reserves.</p></div>
+        <div class="ia-body"><div class="ia-stats">
+            @foreach($settlementGates as $gate)
+                <article class="ia-stat {{ $gate['enabled'] ? 'primary' : 'alert' }}">
+                    <small>{{ strtoupper($gate['label']) }}</small>
+                    <strong>{{ $gate['enabled'] ? 'ON' : 'OFF' }}</strong>
+                    <span>{{ $gate['enabled'] ? 'Deployment flag enabled' : 'Deployment flag disabled' }}</span>
+                </article>
+            @endforeach
+        </div></div>
+        <div class="ia-body"><div class="ia-note">Do not enable settlement merely to clear this panel. Legal authorization, reconciled segregated funds, and production ledger sign-off must be evidenced outside this dashboard first. Per-payout funding reservations are also required.</div></div>
+    </section>
+
     <section class="ia-panel" id="ia-treasury">
         <div class="ia-head"><h2>Investment treasury reconciliation</h2><p>Record SHELL-owned profit funds only after independently reconciling segregated external cash or custody balances. This is a manual admin attestation, not an automatic bank or blockchain balance check.</p></div>
         <div class="ia-body">
