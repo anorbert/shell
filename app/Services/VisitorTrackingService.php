@@ -66,7 +66,7 @@ class VisitorTrackingService
 
     public function recordEventForRequest(Request $request, string $eventName, array $properties = []): void
     {
-        $allowed = ['registration_completed', 'login_completed', 'referral_captured', 'support_chat_started', 'support_message_sent'];
+        $allowed = ['signup_cta_clicked', 'registration_viewed', 'registration_started', 'registration_completed', 'login_completed', 'referral_captured', 'support_chat_started', 'support_message_sent'];
         if (!in_array($eventName, $allowed, true)) return;
 
         $visitorKey = $request->cookie('shell_visitor_id');
