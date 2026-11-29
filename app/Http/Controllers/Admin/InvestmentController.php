@@ -165,6 +165,7 @@ class InvestmentController extends Controller
                             ->where('source_type', 'investment_principal')->where('status', 'active')->exists()
                         : false;
                     if (!$deposit || $deposit->status !== 'confirmed' || !$principalReconciliation
+                        || !$deposit->transaction_hash || !$deposit->verified_asset_amount
                         || Decimal::compare((string) $deposit->verified_amount_usd, (string) $applicationRow->amount_usd) !== 0) {
                         throw new RuntimeException('A blockchain-verified deposit with an active principal reconciliation matching the full application amount is required before acceptance.');
                     }
