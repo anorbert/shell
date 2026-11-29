@@ -16,15 +16,17 @@
     <form method="GET" class="visitor-filter">
         <label>Search<input name="q" value="{{ request('q') }}" placeholder="Visitor reference, client name or email"></label>
         <label>Identity<select name="status"><option value="">All visitors</option><option value="anonymous" @selected(request('status')==='anonymous')>Anonymous</option><option value="registered" @selected(request('status')==='registered')>Registered</option></select></label>
+        <label>Device<select name="device"><option value="">All devices</option>@foreach(['desktop','mobile','tablet'] as $device)<option value="{{ $device }}" @selected(request('device')===$device)>{{ ucfirst($device) }}</option>@endforeach</select></label>
+        <label>Source<input name="source" value="{{ request('source') }}" placeholder="Campaign or referrer"></label>
         <label>Last seen from<input type="date" name="from" value="{{ request('from') }}"></label>
         <label>To<input type="date" name="to" value="{{ request('to') }}"></label>
         <button class="button button-primary" type="submit">Apply filters</button>
         <a class="text-link" href="{{ route('admin.visitors.index') }}">Reset</a>
     </form>
-    <div class="visitor-table-wrap"><table class="visitor-table"><thead><tr><th>VISITOR</th><th>IDENTITY</th><th>SESSIONS</th><th>PAGE VIEWS</th><th>FIRST SEEN</th><th>LAST SEEN</th><th></th></tr></thead><tbody>
+    <div class="visitor-table-wrap"><table class="visitor-table"><thead><tr><th>VISITOR</th><th>IDENTITY</th><th>DEVICE / SOURCE</th><th>SESSIONS</th><th>PAGE VIEWS</th><th>FIRST SEEN</th><th>LAST SEEN</th><th></th></tr></thead><tbody>
     @forelse($visitors as $visitor)
-    <tr><td><strong>{{ $visitor->client_name ?: 'Anonymous visitor' }}</strong><small>{{ substr($visitor->visitor_key,0,8) }}…</small></td><td>{{ $visitor->client_email ?: 'Not linked' }}<small>{{ $visitor->user_id ? 'Registered account' : 'Anonymous' }}</small></td><td>{{ number_format($visitor->session_count) }}</td><td>{{ number_format($visitor->page_views) }}</td><td>{{ \Illuminate\Support\Carbon::parse($visitor->first_seen_at)->format('d M Y, H:i') }}</td><td>{{ \Illuminate\Support\Carbon::parse($visitor->last_seen_at)->diffForHumans() }}</td><td><a class="visitor-link" href="{{ route('admin.visitors.show',$visitor->id) }}">View profile →</a></td></tr>
-    @empty<tr><td colspan="7" class="visitor-muted">No consented visitor records yet. Records appear after a visitor accepts analytics cookies.</td></tr>@endforelse
+    <tr><td><strong>{{ $visitor->client_name ?: 'Anonymous visitor' }}</strong><small>{{ substr($visitor->visitor_key,0,8) }}…</small></td><td>{{ $visitor->client_email ?: 'Not linked' }}<small>{{ $visitor->user_id ? 'Registered account' : 'Anonymous' }}</small></td><td>{{ ucfirst($visitor->last_device ?: 'Unknown') }}<small>{{ $visitor->last_source ?: 'Direct / unknown' }}</small></td><td>{{ number_format($visitor->session_count) }}</td><td>{{ number_format($visitor->page_views) }}</td><td>{{ \Illuminate\Support\Carbon::parse($visitor->first_seen_at)->format('d M Y, H:i') }}</td><td>{{ \Illuminate\Support\Carbon::parse($visitor->last_seen_at)->diffForHumans() }}</td><td><a class="visitor-link" href="{{ route('admin.visitors.show',$visitor->id) }}">View profile →</a></td></tr>
+    @empty<tr><td colspan="8" class="visitor-muted">No consented visitor records yet. Records appear after a visitor accepts analytics cookies.</td></tr>@endforelse
     </tbody></table></div>
     <div class="pagination-wrap">{{ $visitors->links() }}</div>
 </section>
