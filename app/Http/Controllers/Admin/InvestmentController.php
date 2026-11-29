@@ -173,9 +173,9 @@ class InvestmentController extends Controller
     public function activate(
         Request $request,
         int $application,
-        \App\Services\\InvestmentLifecycleService $lifecycle,
-        \App\Services\\LedgerService $ledger,
-        \App\Services\\InvestmentFundingService $funding
+        \App\Services\InvestmentLifecycleService $lifecycle,
+        \App\Services\LedgerService $ledger,
+        \App\Services\InvestmentFundingService $funding
     ) {
         $data = $request->validate([
             'period_roi_percent' => ['required', 'string', 'regex:/^\\d+(?:\\.\\d{1,4})?$/'],
@@ -305,7 +305,7 @@ class InvestmentController extends Controller
             : 'Investment deposit rejected. No trading wallet was changed.');
     }
 
-    public function createProfitReserve(Request $request, \App\Services\\InvestmentFundingService $funding)
+    public function createProfitReserve(Request $request, \App\Services\InvestmentFundingService $funding)
     {
         $data = $request->validate([
             'amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,8})?$/'],
@@ -325,7 +325,7 @@ class InvestmentController extends Controller
         return back()->with('status', 'Company profit reserve reconciliation #'.$id.' recorded. It must match segregated external funds.');
     }
 
-    public function reservePayout(Request $request, int $payout, \App\Services\\InvestmentFundingService $funding)
+    public function reservePayout(Request $request, int $payout, \App\Services\InvestmentFundingService $funding)
     {
         $data = $request->validate([
             'reconciliation_id' => ['required', 'integer', 'exists:investment_treasury_reconciliations,id'],
@@ -340,7 +340,7 @@ class InvestmentController extends Controller
         return back()->with('status', 'Funding reserved for payout #'.$payout.'. The scheduler may settle it only after all production gates are approved.');
     }
 
-    public function releasePayoutReservation(Request $request, int $payout, \App\Services\\InvestmentFundingService $funding)
+    public function releasePayoutReservation(Request $request, int $payout, \App\Services\InvestmentFundingService $funding)
     {
         $data = $request->validate([
             'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
