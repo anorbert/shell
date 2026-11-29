@@ -101,6 +101,17 @@ class InvestmentController extends Controller
             'verified_amount_usd' => ['required_if:status,confirmed', 'nullable', 'numeric', 'gt:0', 'max:999999999999'],
         ]);
 
+        if ($data['status'] === 'confirmed') {
+            $depositRow = DB::table('investment_deposits')
+                ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
+                ->where('investment_deposits.id', $deposit)
+                ->select('investment_applications.amount_usd')
+                ->first();
+            if (!$depositRow || (float) $data['verified_amount_usd'] < (float) $depositRow->amount_usd) {
+                return back()->withErrors(['verified_amount_usd' => 'The independently verified deposit must cover the full requested investment amount. Reject underpayments and ask the client to submit a corrected deposit.']);
+            }
+        }
+
         $updated = DB::table('investment_deposits')->where('id', $deposit)->where('status', 'pending')
             ->update([
                 'status' => $data['status'],
