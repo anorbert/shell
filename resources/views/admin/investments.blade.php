@@ -31,7 +31,8 @@
                 <label class="ia-field">Maximum amount (USD)<input type="number" name="max_amount_usd" min="1" step="0.01" required></label>
                 <label class="ia-field">Minimum ROI (%)<input type="number" name="roi_min_percent" min="0" max="100" step="0.0001" required></label>
                 <label class="ia-field">Maximum ROI (%)<input type="number" name="roi_max_percent" min="0" max="100" step="0.0001" required></label>
-                <label class="ia-field">Duration (days)<input type="number" name="duration_days" min="1" max="3650" step="1" required></label>
+                <label class="ia-field">Principal lock (days)<input type="number" name="duration_days" min="1" max="3650" step="1" required></label>
+                <label class="ia-field">Profit period (days)<input type="number" name="profit_period_days" min="1" max="3650" step="1" required></label>
                 <input type="hidden" name="is_active" value="0">
                 <label class="ia-check"><input type="checkbox" name="is_active" value="1"> Make package available immediately</label>
                 <div><button class="ia-btn" type="submit">Create package</button></div>
@@ -45,14 +46,15 @@
             @forelse($packages as $package)
             <form method="POST" action="{{ route('admin.investments.packages.update', $package->id) }}" class="ia-package">
                 @csrf @method('PUT')
-                <div class="ia-package-head"><div><strong>{{ $package->name }}</strong><small>{{ $package->duration_days }} days · {{ $package->is_active ? 'Available to clients' : 'Inactive' }}</small></div><button class="ia-btn secondary" type="submit">Save {{ $package->name }}</button></div>
+                <div class="ia-package-head"><div><strong>{{ $package->name }}</strong><small>Lock {{ $package->duration_days }} days · profit every {{ $package->profit_period_days }} days · {{ $package->is_active ? 'Available to clients' : 'Inactive' }}</small></div><button class="ia-btn secondary" type="submit">Save {{ $package->name }}</button></div>
                 <div class="ia-form-grid">
                     <label class="ia-field">Package name<input name="name" value="{{ $package->name }}" maxlength="60" required></label>
                     <label class="ia-field">Minimum amount (USD)<input type="number" name="min_amount_usd" value="{{ $package->min_amount_usd }}" min="1" step="0.01" required></label>
                     <label class="ia-field">Maximum amount (USD)<input type="number" name="max_amount_usd" value="{{ $package->max_amount_usd }}" min="1" step="0.01" required></label>
                     <label class="ia-field">Minimum ROI (%)<input type="number" name="roi_min_percent" value="{{ $package->roi_min_percent }}" min="0" max="100" step="0.0001" required></label>
                     <label class="ia-field">Maximum ROI (%)<input type="number" name="roi_max_percent" value="{{ $package->roi_max_percent }}" min="0" max="100" step="0.0001" required></label>
-                    <label class="ia-field">Duration (days)<input type="number" name="duration_days" value="{{ $package->duration_days }}" min="1" max="3650" step="1" required></label>
+                    <label class="ia-field">Principal lock (days)<input type="number" name="duration_days" value="{{ $package->duration_days }}" min="1" max="3650" step="1" required></label>
+                    <label class="ia-field">Profit period (days)<input type="number" name="profit_period_days" value="{{ $package->profit_period_days }}" min="1" max="3650" step="1" required></label>
                     <input type="hidden" name="is_active" value="0">
                     <label class="ia-check"><input type="checkbox" name="is_active" value="1" {{ $package->is_active ? 'checked' : '' }}> Available to clients</label>
                 </div>
@@ -78,6 +80,26 @@
         @empty<tr><td colspan="7" class="invest-empty">No investment deposits submitted yet.</td></tr>@endforelse
         </tbody></table></div><div style="padding:12px 16px">{{ $deposits->links() }}</div>
     </section>
+
+    <section class="ia-panel">
+        <div class="ia-head"><h2>Active investment register</h2><p>Terms are snapshotted at activation. The schedule is immutable; package edits affect new investments only.</p></div>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT / PACKAGE</th><th>PRINCIPAL</th><th>LOCK / PROFIT PERIOD</th><th>ROI PER PERIOD</th><th>ACTIVATED</th><th>MATURITY</th><th>PROJECTED PROFIT</th><th>STATUS</th></tr></thead><tbody>
+        @forelse($investments as $investment)
+            <tr><td><strong>{{ $investment->client_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $investment->package_name }} · #{{ $investment->id }}</small></td>
+            <td>$ {{ number_format((float)$investment->principal_amount,2) }}</td><td>{{ $investment->principal_lock_days }} days / {{ $investment->profit_period_days }} days</td>
+            <td>{{ rtrim(rtrim(number_format((float)$investment->period_roi_percent,4), '0'), '.') }}%</td><td>{{ $investment->activated_at }}</td><td>{{ $investment->matures_at }}</td><td>$ {{ number_format((float)$investment->total_profit_due,2) }}</td><td><span class="ia-status accepted">{{ $investment->status }}</span></td></tr>
+        @empty<tr><td colspan="8" class="invest-empty">No investments activated.</td></tr>@endforelse
+        </tbody></table></div><div style="padding:12px 16px">{{ $investments->links() }}</div>
+    </section>
+    <section class="ia-panel">
+        <div class="ia-head"><h2>Profit and maturity schedule</h2><p>Final profit and principal share the maturity date and must be settled together. Live wallet credits are disabled until all production gates are approved.</p></div>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>TYPE</th><th>PERIOD</th><th>DUE</th><th>AMOUNT</th><th>STATUS</th><th>CONTROL NOTE</th></tr></thead><tbody>
+        @forelse($payouts as $payout)
+            <tr><td>{{ $payout->client_name }}</td><td>{{ strtoupper($payout->payout_type) }}{{ $payout->is_final ? ' · FINAL' : '' }}</td><td>{{ $payout->sequence_number }}</td><td>{{ $payout->due_at }}</td><td>$ {{ number_format((float)$payout->amount_due,2) }}</td><td><span class="ia-status {{ $payout->status === 'blocked' ? 'rejected' : 'pending' }}">{{ $payout->status }}</span></td><td>{{ $payout->failure_reason ?: 'Scheduled; awaiting due date' }}</td></tr>
+        @empty<tr><td colspan="7" class="invest-empty">No payout schedule generated.</td></tr>@endforelse
+        </tbody></table></div><div style="padding:12px 16px">{{ $payouts->links() }}</div>
+    </section>
+
     <section class="ia-panel">
         <div class="ia-head"><h2>Client investment applications</h2><p>Accept or reject each pending application with a recorded note. Acceptance is blocked until its crypto deposit has been independently verified.</p></div>
         <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>PACKAGE</th><th>AMOUNT</th><th>SUBMITTED</th><th>STATUS</th><th>REVIEW ACTION</th></tr></thead><tbody>
@@ -95,8 +117,14 @@
                         <textarea name="admin_note" required minlength="3" maxlength="2000" placeholder="Required review note"></textarea>
                         <div class="ia-actions"><button class="ia-btn" name="status" value="accepted" type="submit">Accept application</button><button class="ia-btn secondary" name="status" value="rejected" type="submit">Reject</button></div>
                     </form>
+                    @elseif($application->status === 'accepted' && !$application->investment_id)
+                    <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review">@csrf
+                        <input name="period_roi_percent" type="number" min="0.0001" max="100" step="0.0001" required placeholder="Approved ROI per period">
+                        <button class="ia-btn" type="submit">Activate & schedule</button>
+                        <small>Starts both timelines now. The approved rate is frozen for this investment.</small>
+                    </form>
                     @else
-                    <span>{{ $application->reviewer_name ?: 'Admin' }}</span><small style="display:block;color:var(--muted,#91a0b5)">{{ $application->reviewed_at }} · {{ $application->admin_note }}</small>
+                    <span>{{ $application->investment_id ? 'Activated as investment #'.$application->investment_id : ($application->reviewer_name ?: 'Admin') }}</span><small style="display:block;color:var(--muted,#91a0b5)">{{ $application->reviewed_at }} · {{ $application->admin_note }}</small>
                     @endif
                 </td>
             </tr>
