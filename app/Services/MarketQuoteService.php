@@ -193,24 +193,48 @@ class MarketQuoteService
      */
     private function refreshSymbol(string $symbol): void
     {
-        $response = Http::acceptJson()
-            ->retry(1, 150)
-            ->timeout(5)
-            ->get(rtrim(config('shell.market.base_url'), '/') . '/api/v3/ticker/price', [
-                'symbol' => $symbol,
-            ]);
+        // Use the same bounded Binance host failover as chart candles. These are
+        // alternate REST edges for the same provider, not independent price sources.
+        $hosts = array_values(array_unique(array_filter([
+            rtrim((string) config('shell.market.base_url'), '/'),
+            'https://data-api.binance.vision',
+            'https://api.binance.com',
+            'https://api1.binance.com',
+        ])));
 
-        $item = $response->json();
-        $price = is_array($item) ? ($item['price'] ?? null) : null;
+        $item = null;
+        $lastConnectionException = null;
+        foreach ($hosts as $host) {
+            try {
+                $response = Http::acceptJson()
+                    ->connectTimeout(2)
+                    ->timeout(4)
+                    ->get($host . '/api/v3/ticker/price', ['symbol' => $symbol]);
 
-        if (!$response->successful()
-            || !is_array($item)
-            || ($item['symbol'] ?? null) !== $symbol
-            || !is_string($price)
-            || !preg_match('/^[0-9]{1,16}(?:\\.[0-9]{1,12})?$/', $price)
-            || !preg_match('/[1-9]/', $price)) {
-            throw new RuntimeException('Market provider did not return a valid live price for ' . $symbol . '.');
+                $candidate = $response->json();
+                $candidatePrice = is_array($candidate) ? ($candidate['price'] ?? null) : null;
+                if ($response->successful()
+                    && is_array($candidate)
+                    && ($candidate['symbol'] ?? null) === $symbol
+                    && is_string($candidatePrice)
+                    && preg_match('/^[0-9]{1,16}(?:\\.[0-9]{1,12})?$/', $candidatePrice)
+                    && preg_match('/[1-9]/', $candidatePrice)) {
+                    $item = $candidate;
+                    break;
+                }
+            } catch (\\Illuminate\\Http\\Client\\ConnectionException $exception) {
+                $lastConnectionException = $exception;
+            }
         }
+
+        if ($item === null) {
+            if ($lastConnectionException) {
+                throw $lastConnectionException;
+            }
+            throw new RuntimeException('Market provider did not return a valid live price for ' . $symbol . ' from any configured Binance endpoint.');
+        }
+
+        $price = $item['price'];
 
         $capturedAt = now('UTC');
         DB::table('market_quotes')->updateOrInsert(
