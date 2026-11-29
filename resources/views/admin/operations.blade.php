@@ -166,7 +166,7 @@
     <form class="ops-filter" method="GET" action="{{ route('admin.operations') }}">
         <div><label for="audit_q">SEARCH</label><input id="audit_q" name="audit_q" value="{{ $auditFilters['q'] }}" placeholder="Name, email, route, IP..."></div>
         <div><label for="audit_action">ACTION CONTAINS</label><input id="audit_action" name="audit_action" value="{{ $auditFilters['action'] }}" placeholder="e.g. deposit"></div>
-        <div><label for="audit_admin">ADMIN USER ID</label><input id="audit_admin" name="audit_admin" value="{{ $auditFilters['admin'] }}" inputmode="numeric" placeholder="Optional ID"></div>
+        <div><label for="audit_admin">ADMINISTRATOR</label><select id="audit_admin" name="audit_admin"><option value="">All administrators</option>@foreach($adminUsers as $adminUser)<option value="{{ $adminUser->id }}" @selected((string)$auditFilters['admin']===(string)$adminUser->id)>{{ $adminUser->name }}</option>@endforeach</select></div>
         <div><label for="audit_from">FROM DATE</label><input id="audit_from" type="date" name="audit_from" value="{{ $auditFilters['from'] }}"></div>
         <div><label for="audit_to">TO DATE</label><input id="audit_to" type="date" name="audit_to" value="{{ $auditFilters['to'] }}"></div>
         <div class="ops-filter-actions"><button class="button button-primary" type="submit">Filter</button><a class="button button-secondary" href="{{ route('admin.operations') }}">Reset</a></div>
