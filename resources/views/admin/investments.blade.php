@@ -250,7 +250,8 @@
                                     @endforeach
                                 </select></label>
                                 <small class="ia-subtle">Activation reserves the full projected profit obligation and the verified principal deposit. No REAL wallet credit occurs at activation.</small>
-                                <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn" type="submit">Activate & reserve schedule</button></div>
+                                @if($profitFundingOptions->isEmpty())<small class="ia-subtle" style="color:#fca5a5">No unallocated company profit reserve is available. Record reconciled funds before activation.</small>@endif
+                                <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn" type="submit" {{ $profitFundingOptions->isEmpty() ? 'disabled' : '' }}>Activate & reserve schedule</button></div>
                             </form>
                         </div>
                     </dialog>
