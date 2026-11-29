@@ -22,7 +22,8 @@ class InvestmentController extends Controller
             ->leftJoin('investment_deposits as application_deposits', 'application_deposits.investment_application_id', '=', 'investment_applications.id')
             ->leftJoin('investment_treasury_reconciliations as application_principal_reconciliations', function ($join): void {
                 $join->on('application_principal_reconciliations.deposit_id', '=', 'application_deposits.id')
-                    ->where('application_principal_reconciliations.source_type', '=', 'investment_principal');
+                    ->where('application_principal_reconciliations.source_type', '=', 'investment_principal')
+                    ->where('application_principal_reconciliations.status', '=', 'active');
             })
             ->select('investment_applications.*', 'users.name as client_name', 'users.email as client_email',
                 'investment_packages.name as package_name', 'investment_packages.duration_days', 'investment_packages.profit_period_days',
