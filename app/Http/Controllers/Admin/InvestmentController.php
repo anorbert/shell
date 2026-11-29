@@ -34,6 +34,12 @@ class InvestmentController extends Controller
             ->join('users', 'users.id', '=', 'investments.user_id')
             ->select('investment_payouts.*', 'users.name as client_name')
             ->orderBy('investment_payouts.due_at')->paginate(30, ['*'], 'payouts_page');
+        $investmentStats = DB::table('investments')
+            ->selectRaw("SUM(status = 'active') as active_count")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'settled' THEN principal_amount - principal_returned ELSE 0 END), 0) as principal_outstanding")
+            ->selectRaw('COALESCE(SUM(total_profit_due - total_profit_paid), 0) as profit_outstanding')
+            ->selectRaw('COALESCE(SUM(total_profit_paid), 0) as profit_paid')
+            ->first();
         $deposits = DB::table('investment_deposits')
             ->join('users', 'users.id', '=', 'investment_deposits.user_id')
             ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
@@ -52,7 +58,7 @@ class InvestmentController extends Controller
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'accepted' THEN amount_usd ELSE 0 END), 0) as accepted_requested_usd")
             ->first();
 
-        return view('admin.investments', compact('applications', 'packages', 'stats', 'deposits', 'investments', 'payouts'));
+        return view('admin.investments', compact('applications', 'packages', 'stats', 'deposits', 'investments', 'payouts', 'investmentStats'));
     }
 
     public function storePackage(Request $request)
@@ -89,8 +95,12 @@ class InvestmentController extends Controller
         if ($data['status'] === 'accepted' && !$hasConfirmedDeposit) {
             return back()->withErrors(['application' => 'A verified investment deposit is required before accepting this application.']);
         }
-        if ($data['status'] === 'rejected' && $hasConfirmedDeposit) {
-            return back()->withErrors(['application' => 'This deposit is already confirmed. Do not reject and retain client funds; a documented refund workflow must be completed first.']);
+        if ($data['status'] === 'rejected') {
+            $depositStatus = DB::table('investment_deposits')
+                ->where('investment_application_id', $application)->value('status');
+            if ($depositStatus && $depositStatus !== 'rejected') {
+                return back()->withErrors(['application' => 'Review the deposit first. An application with a pending or confirmed payment cannot be rejected until the deposit is rejected or a documented refund is completed.']);
+            }
         }
 
         $updated = DB::table('investment_applications')->where('id', $application)
