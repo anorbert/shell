@@ -2326,54 +2326,6 @@
                 }
             }
 
-            // Refresh historical candles without hiding the already-rendered chart.
-            // This is used when a background tab becomes visible again.
-            async function refreshCandlesQuietly(symbol, selectedInterval, generation) {
-                try {
-                    let rows = null;
-                    try {
-                        const result = await requestJson(@json(route('markets.candles')) + '?' + new URLSearchParams({
-                            symbol,
-                            interval: selectedInterval,
-                            limit: '200'
-                        }), { timeoutMs: 5000 });
-                        if (Array.isArray(result.candles) && result.candles.length) rows = result.candles;
-                    } catch (_) {
-                        // The public feed is a read-only chart fallback.
-                    }
-                    if (generation !== streamGeneration || marketSelect.value !== symbol) return;
-                    if (!Array.isArray(rows) || !rows.length) {
-                        rows = await fetchPublicCandles(symbol, selectedInterval);
-                    }
-                    if (generation !== streamGeneration || marketSelect.value !== symbol) return;
-
-                    const refreshed = rows.map(c => ({
-                        ...c,
-                        time: number(c.time)
-                    })).filter(c => [c.time, c.open, c.high, c.low, c.close].every(v => Number.isFinite(number(v))));
-                    if (!refreshed.length) return;
-
-                    // The REST snapshot fills candles missed while the tab was hidden.
-                    // Keep any cached candles newer than the snapshot's newest bucket.
-                    const newestSnapshotTime = refreshed[refreshed.length - 1].time;
-                    const newerCached = candles.filter(c => number(c.time) > newestSnapshotTime);
-                    candles = [...refreshed, ...newerCached].slice(-1000);
-                    failed = false;
-                    clampViewOffset();
-                    updateSummary();
-                    draw();
-                    const latest = candles[candles.length - 1];
-                    if (latest) {
-                        window.dispatchEvent(new CustomEvent('shell:market-price', {
-                            detail: { symbol, price: latest.close, source: 'background-refresh' }
-                        }));
-                    }
-                    setText('chart-updated', 'Market data refreshed · ' + new Date().toLocaleTimeString());
-                } catch (_) {
-                    // Keep the last valid chart visible if a quiet refresh fails.
-                }
-            }
-
             function clampViewOffset() {
                 viewOffset = Math.max(0, Math.min(viewOffset, Math.max(0, candles.length - visibleCandles)));
             }
@@ -2529,34 +2481,18 @@
             draw(); // Paint the chart frame immediately, before the first network response.
             if (!document.hidden) loadCandles();
 
-            // Keep the last rendered candles in memory while the tab is hidden.
-            // On return, reconnect live prices immediately and refresh missed history
-            // in the background without showing the full-screen loading state.
+            // A background trading tab does not need its own market socket or
+            // continuous chart work. Rehydrate candles and reconnect when visible.
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) {
                     closeLiveStream();
                     return;
                 }
-
-                if (candles.length) {
-                    const symbol = marketSelect.value;
-                    const selectedInterval = interval;
-                    const generation = streamGeneration;
-                    failed = false;
-                    setText('chart-symbol', symbol);
-                    setText('chart-health', 'CONNECTING');
-                    setText('chart-updated', 'Reconnecting to live market…');
-                    draw();
-                    connectLiveStream(symbol, selectedInterval, generation);
-                    refreshCandlesQuietly(symbol, selectedInterval, generation);
-                    return;
-                }
-
                 loadCandles();
             });
 
-            // The market WebSocket is the primary live price source. The last
-            // valid chart remains visible during tab switches and provider retries.
+            // The market WebSocket is the primary live price source. Do not
+            // add a periodic ticker fetch that makes the terminal feel delayed.
             window.addEventListener('beforeunload', closeLiveStream);
 
             function updateTradeCountdowns() {
