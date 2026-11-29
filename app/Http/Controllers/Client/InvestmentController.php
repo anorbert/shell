@@ -60,9 +60,9 @@ class InvestmentController extends Controller
         abort_unless($method && in_array(strtoupper($method->asset), ['USDT', 'USDC'], true)
             && filled($method->wallet_address), 422, 'This crypto deposit method is not currently available.');
 
-        $transactionHash = strtolower(trim($data['transaction_hash']));
+        $transactionHash = preg_replace('/^0x/i', '', strtolower(trim($data['transaction_hash'])));
         $duplicateInWallet = DB::table('wallet_requests')->where('network', $method->network)
-            ->whereRaw('LOWER(transaction_hash) = ?', [$transactionHash])->exists();
+            ->whereIn(DB::raw('LOWER(transaction_hash)'), [$transactionHash, '0x'.$transactionHash])->exists();
         $duplicateInInvestments = DB::table('investment_deposits')->where('network', $method->network)
             ->whereRaw('LOWER(transaction_hash) = ?', [$transactionHash])->exists();
         if ($duplicateInWallet || $duplicateInInvestments) {
