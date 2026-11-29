@@ -8,6 +8,19 @@
 <script>
 (() => {
     const panel=document.getElementById('visitorConsent');
+    const sendEvent=(eventName)=>{
+        fetch(@json(route('visitor.events')),{method:'POST',credentials:'same-origin',keepalive:true,
+            headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''},
+            body:JSON.stringify({event_name:eventName})}).catch(()=>{});
+    };
+    if(location.pathname.replace(/\\/$/,'')==='/register')sendEvent('registration_viewed');
+    document.addEventListener('click',event=>{
+        if(event.target.closest('a[href*="/register"]'))sendEvent('signup_cta_clicked');
+    });
+    document.addEventListener('submit',event=>{
+        const form=event.target;
+        if(form instanceof HTMLFormElement && new URL(form.action,location.href).pathname.replace(/\\/$/,'')==='/register')sendEvent('registration_started');
+    },true);
     const settings=document.getElementById('visitorPrivacySettings');
     settings?.addEventListener('click',()=>{panel.hidden=false;settings.hidden=true});
     document.querySelectorAll('[data-consent-choice]').forEach(button=>button.addEventListener('click',async()=>{
