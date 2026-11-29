@@ -110,6 +110,28 @@ class OperationsController extends Controller
             ->select('user_login_events.*', 'users.name as user_name', 'users.email as user_email')
             ->latest('user_login_events.created_at')->limit(15)->get();
 
+        $highTradeVelocity = DB::table('paper_trades')
+            ->join('users', 'users.id', '=', 'paper_trades.user_id')
+            ->where('paper_trades.created_at', '>=', now()->subMinutes(15))
+            ->select('paper_trades.user_id', 'users.name as user_name', 'users.email as user_email')
+            ->selectRaw('COUNT(*) as trade_count')
+            ->selectRaw("SUM(CASE WHEN paper_trades.account_type = 'real' THEN 1 ELSE 0 END) as real_trade_count")
+            ->selectRaw('MAX(paper_trades.created_at) as latest_trade_at')
+            ->groupBy('paper_trades.user_id', 'users.name', 'users.email')
+            ->havingRaw('COUNT(*) >= 20')
+            ->orderByDesc('trade_count')->limit(10)->get();
+
+        $rapidDepositRequests = DB::table('wallet_requests')
+            ->join('users', 'users.id', '=', 'wallet_requests.user_id')
+            ->where('wallet_requests.type', 'deposit')
+            ->where('wallet_requests.created_at', '>=', now()->subHour())
+            ->select('wallet_requests.user_id', 'users.name as user_name', 'users.email as user_email')
+            ->selectRaw('COUNT(*) as request_count')
+            ->selectRaw('MAX(wallet_requests.created_at) as latest_request_at')
+            ->groupBy('wallet_requests.user_id', 'users.name', 'users.email')
+            ->havingRaw('COUNT(*) >= 5')
+            ->orderByDesc('request_count')->limit(10)->get();
+
         return view('admin.operations', [
             'quotes' => $quotes,
             'staleQuoteCount' => max(0, count(config('shell.market.symbols', [])) - $quotes->where('is_fresh', true)->count()),
@@ -154,6 +176,8 @@ class OperationsController extends Controller
             'suspiciousIps' => $suspiciousIps,
             'securityEvents' => $securityEvents,
             'recentLogins' => $recentLogins,
+            'highTradeVelocity' => $highTradeVelocity,
+            'rapidDepositRequests' => $rapidDepositRequests,
         ]);
     }
 }
