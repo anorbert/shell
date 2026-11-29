@@ -86,7 +86,7 @@
 </details>
 
 <details class="panel ops-section" open style="--ops-accent:#38bdf8;--ops-tint:rgba(56,189,248,.09);--ops-border:rgba(56,189,248,.22)">
-    <summary><div class="panel-head"><div><span class="eyebrow">INFRASTRUCTURE HEALTH</span><h2><span class="ops-heading-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="6" rx="1"/><rect x="3" y="15" width="18" height="6" rx="1"/><path d="M7 6h.01M7 18h.01M11 6h6m-6 12h6"/></svg></span>Queues and service signals</h2></div><span class="table-status {{ $failedQueueJobs===0 && $pendingQueueJobs===0 && $failedJobRuns===0 && $staleQuoteCount===0?'verified':'pending' }}">{{ $failedQueueJobs+$failedJobRuns+$staleQuoteCount===0?'NO RECORDED EXCEPTIONS':'CHECK REQUIRED' }}</span></div></summary>
+    <summary><div class="panel-head"><div><span class="eyebrow">INFRASTRUCTURE HEALTH</span><h2><span class="ops-heading-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="6" rx="1"/><rect x="3" y="15" width="18" height="6" rx="1"/><path d="M7 6h.01M7 18h.01M11 6h6m-6 12h6"/></svg></span>Queues and service signals</h2></div><span class="table-status {{ $failedQueueJobs===0 && $failedJobRuns===0 && $staleQuoteCount===0?'verified':'pending' }}">{{ $failedQueueJobs+$failedJobRuns+$staleQuoteCount===0?'NO RECORDED EXCEPTIONS':'CHECK REQUIRED' }}</span></div></summary>
     <div class="ops-health-grid">
         <article class="ops-health-tile"><span>Failed queued jobs</span><strong>{{ number_format($failedQueueJobs) }}</strong><small>Laravel failed_jobs table</small></article>
         <article class="ops-health-tile"><span>Queued jobs waiting</span><strong>{{ number_format($pendingQueueJobs) }}</strong><small>Pending jobs in database queue</small></article>
