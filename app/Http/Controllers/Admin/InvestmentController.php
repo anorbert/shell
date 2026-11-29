@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use RuntimeException;
 
 class InvestmentController extends Controller
 {
@@ -94,39 +95,45 @@ class InvestmentController extends Controller
             'admin_note' => ['required', 'string', 'min:3', 'max:2000'],
         ]);
 
-        $hasConfirmedDeposit = DB::table('investment_deposits')
-            ->where('investment_application_id', $application)->where('status', 'confirmed')->exists();
+        try {
+            DB::transaction(function () use ($request, $application, $data): void {
+                $applicationRow = DB::table('investment_applications')->where('id', $application)->lockForUpdate()->first();
+                if (!$applicationRow || $applicationRow->status !== 'pending') {
+                    throw new RuntimeException('This application has already been reviewed. Refresh the queue.');
+                }
 
-        if ($data['status'] === 'accepted' && !$hasConfirmedDeposit) {
-            return back()->withErrors(['application' => 'A verified investment deposit is required before accepting this application.']);
+                $deposit = DB::table('investment_deposits')
+                    ->where('investment_application_id', $application)
+                    ->lockForUpdate()->first();
+
+                if ($data['status'] === 'accepted') {
+                    if (!$deposit || $deposit->status !== 'confirmed'
+                        || Decimal::compare((string) $deposit->verified_amount_usd, (string) $applicationRow->amount_usd) !== 0) {
+                        throw new RuntimeException('A confirmed deposit matching the full amount for this application is required before acceptance.');
+                    }
+                }
+
+                if ($data['status'] === 'rejected' && $deposit && $deposit->status !== 'rejected') {
+                    throw new RuntimeException('Review the deposit first. An application with a pending or confirmed payment cannot be rejected until the deposit is rejected or a documented refund is completed.');
+                }
+
+                DB::table('investment_applications')->where('id', $application)->update([
+                    'status' => $data['status'], 'admin_note' => $data['admin_note'],
+                    'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'updated_at' => now(),
+                ]);
+
+                DB::table('investment_audit_logs')->insert([
+                    'application_id' => $application,
+                    'actor_id' => $request->user()->id,
+                    'event' => 'application_'.$data['status'],
+                    'correlation_id' => 'application:'.$application,
+                    'details' => json_encode(['status' => $data['status'], 'admin_note' => $data['admin_note']], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+            }, 3);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['application' => $exception->getMessage()]);
         }
-        if ($data['status'] === 'rejected') {
-            $depositStatus = DB::table('investment_deposits')
-                ->where('investment_application_id', $application)->value('status');
-            if ($depositStatus && $depositStatus !== 'rejected') {
-                return back()->withErrors(['application' => 'Review the deposit first. An application with a pending or confirmed payment cannot be rejected until the deposit is rejected or a documented refund is completed.']);
-            }
-        }
-
-        $updated = DB::table('investment_applications')->where('id', $application)
-            ->where('status', 'pending')
-            ->update([
-                'status' => $data['status'], 'admin_note' => $data['admin_note'],
-                'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'updated_at' => now(),
-            ]);
-
-        if (!$updated) {
-            return back()->withErrors(['application' => 'This application has already been reviewed. Refresh the queue.']);
-        }
-
-        DB::table('investment_audit_logs')->insert([
-            'application_id' => $application,
-            'actor_id' => $request->user()->id,
-            'event' => 'application_'.$data['status'],
-            'correlation_id' => 'application:'.$application,
-            'details' => json_encode(['status' => $data['status'], 'admin_note' => $data['admin_note']], JSON_THROW_ON_ERROR),
-            'created_at' => now(),
-        ]);
 
         return back()->with('status', 'Application marked '.$data['status'].'. No funds or investment returns were transferred.');
     }
@@ -134,7 +141,7 @@ class InvestmentController extends Controller
     public function activate(Request $request, int $application, \App\Services\InvestmentLifecycleService $lifecycle, \App\Services\LedgerService $ledger)
     {
         $data = $request->validate([
-            'period_roi_percent' => ['required', 'numeric', 'gt:0', 'max:100', 'regex:/^\d+(?:\.\d{1,4})?$/'],
+            'period_roi_percent' => ['required', 'string', 'regex:/^\d+(?:\.\d{1,4})?$/'],
         ]);
 
         try {
@@ -166,50 +173,57 @@ class InvestmentController extends Controller
         $data = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'rejected'])],
             'admin_note' => ['required', 'string', 'min:3', 'max:2000'],
-            'verified_amount_usd' => ['required_if:status,confirmed', 'nullable', 'numeric', 'gt:0', 'max:999999999999'],
+            'verified_amount_usd' => ['required_if:status,confirmed', 'nullable', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/'],
         ]);
 
-        if ($data['status'] === 'confirmed') {
-            $depositRow = DB::table('investment_deposits')
-                ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
-                ->where('investment_deposits.id', $deposit)
-                ->select('investment_applications.amount_usd', 'investment_applications.status as application_status')
-                ->first();
-            if (!$depositRow || $depositRow->application_status === 'rejected'
-                || Decimal::compare((string) $data['verified_amount_usd'], (string) $depositRow->amount_usd) !== 0) {
-                return back()->withErrors(['verified_amount_usd' => 'The independently verified USD value must match the requested investment amount. Do not confirm underpayments, overpayments or deposits for rejected applications.']);
-            }
+        try {
+            DB::transaction(function () use ($request, $deposit, $data): void {
+                $depositRow = DB::table('investment_deposits')->where('id', $deposit)->lockForUpdate()->first();
+                if (!$depositRow || $depositRow->status !== 'pending') {
+                    throw new RuntimeException('This investment deposit has already been reviewed. Refresh the queue.');
+                }
+
+                $application = DB::table('investment_applications')
+                    ->where('id', $depositRow->investment_application_id)
+                    ->lockForUpdate()->first();
+                if (!$application || $application->status === 'rejected') {
+                    throw new RuntimeException('The linked application is rejected or unavailable. Do not confirm this transfer as an investment.');
+                }
+
+                $verifiedAmount = null;
+                if ($data['status'] === 'confirmed') {
+                    $verifiedAmount = $this->normalizeUsd($data['verified_amount_usd']);
+                    if (Decimal::compare($verifiedAmount, (string) $application->amount_usd) !== 0) {
+                        throw new RuntimeException('The independently verified USD value must match the requested investment amount. Do not confirm underpayments or overpayments.');
+                    }
+                }
+
+                DB::table('investment_deposits')->where('id', $deposit)->update([
+                    'status' => $data['status'],
+                    'verified_amount_usd' => $verifiedAmount,
+                    'admin_note' => $data['admin_note'],
+                    'reviewed_by' => $request->user()->id,
+                    'reviewed_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('investment_audit_logs')->insert([
+                    'application_id' => (int) $application->id,
+                    'actor_id' => $request->user()->id,
+                    'event' => 'deposit_'.$data['status'],
+                    'correlation_id' => 'deposit:'.$deposit,
+                    'details' => json_encode([
+                        'deposit_id' => $deposit,
+                        'status' => $data['status'],
+                        'verified_amount_usd' => $verifiedAmount,
+                        'admin_note' => $data['admin_note'],
+                    ], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+            }, 3);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['deposit' => $exception->getMessage()]);
         }
-
-        $updated = DB::table('investment_deposits')->where('id', $deposit)->where('status', 'pending')
-            ->update([
-                'status' => $data['status'],
-                'verified_amount_usd' => $data['status'] === 'confirmed'
-                    ? number_format((float) $data['verified_amount_usd'], 2, '.', '') : null,
-                'admin_note' => $data['admin_note'],
-                'reviewed_by' => $request->user()->id,
-                'reviewed_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-        if (!$updated) {
-            return back()->withErrors(['deposit' => 'This investment deposit has already been reviewed. Refresh the queue.']);
-        }
-
-        $applicationId = (int) DB::table('investment_deposits')->where('id', $deposit)->value('investment_application_id');
-        DB::table('investment_audit_logs')->insert([
-            'application_id' => $applicationId,
-            'actor_id' => $request->user()->id,
-            'event' => 'deposit_'.$data['status'],
-            'correlation_id' => 'deposit:'.$deposit,
-            'details' => json_encode([
-                'deposit_id' => $deposit,
-                'status' => $data['status'],
-                'verified_amount_usd' => $data['status'] === 'confirmed' ? $data['verified_amount_usd'] : null,
-                'admin_note' => $data['admin_note'],
-            ], JSON_THROW_ON_ERROR),
-            'created_at' => now(),
-        ]);
 
         return back()->with('status', $data['status'] === 'confirmed'
             ? 'Investment deposit marked as blockchain-verified. No trading wallet was credited.'
@@ -228,13 +242,22 @@ class InvestmentController extends Controller
             'profit_period_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'is_active' => ['required', 'boolean'],
         ]);
-        if ((int) $data['profit_period_days'] > (int) $data['duration_days']
+        if (Decimal::compare((string) $data['min_amount_usd'], (string) $data['max_amount_usd']) >= 0
+            || (int) $data['profit_period_days'] > (int) $data['duration_days']
             || (int) $data['duration_days'] % (int) $data['profit_period_days'] !== 0) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'profit_period_days' => 'Profit period must divide the principal lock duration exactly.',
+                'profit_period_days' => 'Minimum amount must be lower than maximum amount, and the profit period must divide the principal lock duration exactly.',
             ]);
         }
         return $data;
+    }
+
+    private function normalizeUsd(string $amount): string
+    {
+        $units = Decimal::units($amount);
+        $cents = intdiv($units, 1000000);
+
+        return intdiv($cents, 100).'.'.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
     }
 
     private function uniqueSlug(string $name): string
