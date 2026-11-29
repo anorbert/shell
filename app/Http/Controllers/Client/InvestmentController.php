@@ -21,7 +21,7 @@ class InvestmentController extends Controller
             ->select('investment_applications.*', 'investment_packages.name as package_name',
                 'investment_packages.duration_days', 'investment_deposits.status as deposit_status',
                 'investment_deposits.asset as deposit_asset', 'investment_deposits.network as deposit_network',
-                'investment_deposits.asset_amount', 'investment_deposits.proof_path')
+                'investment_deposits.asset_amount', 'investment_deposits.verified_asset_amount', 'investment_deposits.verified_amount_usd', 'investment_deposits.transaction_hash', 'investment_deposits.proof_path')
             ->latest('investment_applications.created_at')->paginate(15);
 
         $depositMethods = DB::table('crypto_payment_methods')->where('deposits_enabled', true)
