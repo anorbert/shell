@@ -14,11 +14,10 @@ class PlatformControlController extends Controller
     {
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
-            'reason' => ['required', 'string', 'min:5', 'max:500'],
         ]);
 
         try {
-            $controls->update($control, (bool) $data['enabled'], $data['reason'], (int) $request->user()->id);
+            $controls->update($control, (bool) $data['enabled'], (int) $request->user()->id);
         } catch (RuntimeException $exception) {
             return back()->withErrors(['platform_control' => $exception->getMessage()]);
         }
