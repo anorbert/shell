@@ -37,7 +37,7 @@
     .ops-health-tile small{display:block;margin-top:5px;color:var(--ops-muted,#94a3b8);line-height:1.45}
     .ops-filter{display:grid;grid-template-columns:minmax(180px,1.5fr) minmax(140px,1fr) minmax(130px,.8fr) repeat(2,minmax(130px,.8fr)) auto;gap:9px;padding:18px 20px;align-items:end}
     .ops-filter label{display:block;color:var(--ops-muted,#94a3b8);font-size:10px;font-weight:800;letter-spacing:.07em;margin-bottom:6px}
-    .ops-filter input{width:100%;min-width:0}
+    .ops-filter input,.ops-filter select{width:100%;min-width:0}
     .ops-filter-actions{display:flex;gap:7px}
     .ops-risk-ip{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700}
     .ops-empty{padding:24px;text-align:center;color:var(--ops-muted,#94a3b8)}
