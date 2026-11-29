@@ -167,3 +167,24 @@ test('admin can confirm an investment deposit without crediting a trading wallet
     ]);
     expect(DB::table('ledger_entries')->count())->toBe($ledgerEntriesBefore);
 });
+
+
+test('admin can record an independently attested SHELL profit reserve', function () {
+    $admin = User::factory()->create();
+    $admin->forceFill(['role' => 'admin'])->save();
+
+    $this->actingAs($admin)->post('/admin/investments/treasury-reconciliations', [
+        'amount_usd' => '25000.00000000',
+        'reference' => 'BANK-RECON-INVEST-001',
+        'admin_note' => 'Verified segregated company treasury statement dated today.',
+        'attestation' => '1',
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('investment_treasury_reconciliations', [
+        'source_type' => 'company_profit_reserve',
+        'reference' => 'BANK-RECON-INVEST-001',
+        'amount_usd' => '25000.00000000',
+        'status' => 'active',
+        'verified_by' => $admin->id,
+    ]);
+});
