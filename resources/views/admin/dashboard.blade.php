@@ -54,7 +54,10 @@
     @if($errors->has('platform_control'))<div class="form-error">{{ $errors->first('platform_control') }}</div>@endif
     <div class="table-wrap"><table class="data-table"><thead><tr><th>CAPABILITY</th><th>STATUS</th><th>DEPLOYMENT GATE</th><th>CONTROL</th></tr></thead><tbody>
     @foreach($controls as $key => $control)
-        <tr><td><strong>{{ $control['label'] }}</strong>@if($control['reason'])<small class="control-reason">{{ $control['reason'] }}</small>@endif</td>
+        <tr><td><strong>{{ $control['label'] }}</strong>
+                @if($control['reason'])<small class="control-reason">{{ $control['reason'] }}</small>@endif
+                @if($control['updated_at'])<small class="control-reason">Changed by {{ $control['updated_by_name'] ?? 'Former administrator' }} · {{ $control['updated_at'] }}</small>@endif
+            </td>
             <td><span class="table-status {{ $control['enabled'] ? 'verified' : 'failed' }}">{{ $control['enabled'] ? 'ENABLED' : 'PAUSED' }}</span></td>
             <td>{{ $control['baseline_enabled'] ? 'Permitted by environment' : 'Disabled by environment' }}</td>
             <td>@if($control['baseline_enabled'])
