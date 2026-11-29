@@ -100,10 +100,17 @@
 
 <details class="panel ops-section" style="--ops-accent:#38bdf8;--ops-tint:rgba(56,189,248,.09);--ops-border:rgba(56,189,248,.22)">
     <summary><div class="panel-head"><div><span class="eyebrow">MARKET PROVIDER</span><h2><span class="ops-heading-icon"><svg viewBox="0 0 24 24"><path d="M3 17 9 11l4 4 8-9"/><path d="M15 6h6v6"/></svg></span>Quote freshness</h2></div><span class="muted">Freshness limit: {{ config('shell.market.max_age_seconds') }} seconds</span></div></summary>
-    <div class="table-wrap"><table class="data-table"><thead><tr><th>PAIR</th><th>PRICE</th><th>PROVIDER</th><th>CAPTURED AT</th><th>HEALTH</th></tr></thead><tbody>
-    @forelse($quotes as $quote)<tr><td><strong>{{ $quote->symbol }}</strong></td><td>@decimal($quote->price) USDT</td><td>{{ $quote->provider }}</td><td>{{ $quote->captured_at }}</td><td><span class="table-status {{ $quote->is_fresh?'verified':'pending' }}">{{ $quote->is_fresh?'FRESH':'STALE' }}</span></td></tr>
-    @empty<tr><td colspan="5" class="table-empty">No market quotes have been captured yet.</td></tr>@endforelse
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>PAIR</th><th>LAST SERVER PRICE</th><th>PROVIDER</th><th>LAST CAPTURED (UTC)</th><th>HEALTH</th></tr></thead><tbody>
+    @forelse($quotes as $quote)<tr>
+        <td><strong>{{ $quote->symbol }}</strong></td>
+        <td>{{ $quote->price !== null ? number_format((float) $quote->price, 8, '.', ',') : '—' }} {{ $quote->price !== null ? 'USDT' : '' }}</td>
+        <td>{{ $quote->provider ?? 'No quote stored' }}</td>
+        <td>{{ $quote->captured_at ?? 'Never captured' }}</td>
+        <td><span class="table-status {{ $quote->is_fresh?'verified':($quote->health==='MISSING'?'failed':'pending') }}">{{ $quote->health }}</span></td>
+    </tr>
+    @empty<tr><td colspan="5" class="table-empty">No configured market pairs are available.</td></tr>@endforelse
     </tbody></table></div>
+    <div class="ops-disclaimer">A missing row means the server has never stored a quote for that configured pair. A stale row means the last server-captured quote is older than the configured freshness limit. Chart/browser feeds are not authoritative for trade execution.</div>
 </details>
 
 <details class="panel ops-section" style="--ops-accent:#3b82f6;--ops-tint:rgba(59,130,246,.09);--ops-border:rgba(59,130,246,.22)">
