@@ -20,6 +20,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::post('/investments/packages', [InvestmentController::class, 'storePackage'])->middleware('throttle:10,1')->name('investments.packages.store');
     Route::put('/investments/packages/{package}', [InvestmentController::class, 'updatePackage'])->whereNumber('package')->middleware('throttle:10,1')->name('investments.packages.update');
     Route::post('/investments/applications/{application}/review', [InvestmentController::class, 'review'])->whereNumber('application')->middleware('throttle:10,1')->name('investments.applications.review');
+    Route::post('/investments/deposits/{deposit}/review', [InvestmentController::class, 'reviewDeposit'])->whereNumber('deposit')->middleware('throttle:10,1')->name('investments.deposits.review');
     Route::get('/operations', OperationsController::class)->name('operations');
     Route::get('/referrals', [ReferralAdminController::class, 'index'])->name('referrals.index');
     Route::post('/referrals/settings', [ReferralAdminController::class, 'save'])->name('referrals.settings');
