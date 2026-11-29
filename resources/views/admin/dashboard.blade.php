@@ -15,6 +15,35 @@
     <article class="metric-card"><span class="metric-label">PENDING WALLET REQUESTS</span><strong>{{ number_format($pendingWalletRequests) }}</strong><small>Deposits and withdrawals awaiting action</small></article>
     <article class="metric-card"><span class="metric-label">PENDING KYC REVIEWS</span><strong>{{ number_format($pendingKycCount) }}</strong><small>Identity submissions awaiting verification</small></article>
 </div>
+<section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">OPERATIONAL EXPOSURE</span><h2>Items requiring attention</h2></div><a class="button button-secondary" href="{{ route('admin.operations') }}">Open operations room</a></div>
+    <div class="metric-grid">
+        <article class="metric-card"><span class="metric-label">PENDING DEPOSITS</span><strong>{{ number_format($pendingDeposits) }}</strong><small>Awaiting verification</small></article>
+        <article class="metric-card"><span class="metric-label">PENDING WITHDRAWALS</span><strong>{{ number_format($pendingWithdrawals) }}</strong><small>Funds reserved for review</small></article>
+        <article class="metric-card"><span class="metric-label">ACTIVE INVESTMENTS</span><strong>{{ number_format($activeInvestments) }}</strong><small>@money($principalOutstanding) USD principal outstanding</small></article>
+        <article class="metric-card"><span class="metric-label">UNPAID INVESTMENT PROFIT</span><strong>@money($profitOutstanding) USD</strong><small>Scheduled obligation, not available cash</small></article>
+        <article class="metric-card"><span class="metric-label">OPEN SUPPORT TICKETS</span><strong>{{ number_format($openSupportTickets) }}</strong><small>Open or pending customer requests</small></article>
+        <article class="metric-card"><span class="metric-label">FAILED BACKGROUND JOBS</span><strong>{{ number_format($failedJobs) }}</strong><small>Latest recorded job state</small></article>
+    </div>
+</section>
+<section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">EMERGENCY CONTROLS</span><h2>Platform availability</h2><p class="muted">Controls are enforced server-side. Deployment-level disabled capabilities cannot be enabled here.</p></div></div>
+    @if($errors->has('platform_control'))<div class="form-error">{{ $errors->first('platform_control') }}</div>@endif
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>CAPABILITY</th><th>STATUS</th><th>DEPLOYMENT GATE</th><th>CONTROL</th></tr></thead><tbody>
+    @foreach($controls as $key => $control)
+        <tr><td><strong>{{ $control['label'] }}</strong>@if($control['reason'])<small>{{ $control['reason'] }}</small>@endif</td>
+            <td><span class="table-status {{ $control['enabled'] ? 'verified' : 'failed' }}">{{ $control['enabled'] ? 'ENABLED' : 'PAUSED' }}</span></td>
+            <td>{{ $control['baseline_enabled'] ? 'Permitted by environment' : 'Disabled by environment' }}</td>
+            <td>@if($control['baseline_enabled'])
+                <form method="POST" action="{{ route('admin.controls.update', $key) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">@csrf
+                    <input type="hidden" name="enabled" value="{{ $control['enabled'] ? '0' : '1' }}">
+                    <input type="text" name="reason" required minlength="5" maxlength="500" placeholder="Reason for change" style="max-width:190px">
+                    <button class="button {{ $control['enabled'] ? 'button-danger' : 'button-primary' }}" type="submit" onclick="return confirm('Confirm {{ $control['enabled'] ? 'pausing' : 'enabling' }} {{ strtolower($control['label']) }}?')">{{ $control['enabled'] ? 'Pause' : 'Enable' }}</button>
+                </form>
+            @else<span class="muted">Requires deployment configuration</span>@endif</td></tr>
+    @endforeach
+    </tbody></table></div>
+</section>
 <section class="panel"><div class="panel-head"><div><span class="eyebrow">OPERATIONS</span><h2>Administration tools</h2></div></div><div class="quick-links">
 <a href="{{ route('admin.clients') }}"><span class="quick-icon">◎</span><span><strong>Client accounts</strong><small>Review account status and access</small></span><b>→</b></a>
 <a href="{{ route('admin.operations') }}"><span class="quick-icon">⌁</span><span><strong>Trading operations</strong><small>Inspect quote freshness, open positions and settlements</small></span><b>→</b></a>
