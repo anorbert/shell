@@ -79,6 +79,7 @@ test('activation snapshots approved terms and creates simple profit periods plus
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'profit')->count())->toBe(3);
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'principal')->count())->toBe(1);
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('is_final', true)->count())->toBe(2);
+    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('is_final', true)->distinct()->count('due_at'))->toBe(1);
     expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'investment_activated')->exists())->toBeTrue();
     expect(DB::table('ledger_entries')->count())->toBe(4);
     expect(DB::table('ledger_entries')->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
@@ -128,4 +129,30 @@ test('due investment payouts are blocked and audited without crediting the real 
     ]);
     expect(DB::table('ledger_entries')->count())->toBe($ledgerBefore);
     expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'payout_blocked_by_safety_gate')->count())->toBe(1);
+});
+
+
+test('maturity blocks final profit and principal together and moves investment to settlement pending', function () {
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $packageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
+    $investmentId = app(InvestmentLifecycleService::class)->activate(
+        $applicationId,
+        $admin,
+        '2.5000',
+        app(LedgerService::class)
+    );
+
+    Carbon::setTestNow(now()->addDays(31));
+    $blocked = app(InvestmentLifecycleService::class)->blockDuePayouts();
+    Carbon::setTestNow();
+
+    expect($blocked)->toBe(4);
+    $this->assertDatabaseHas('investments', [
+        'id' => $investmentId,
+        'status' => 'settlement_pending',
+    ]);
+    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('status', 'blocked')->count())->toBe(4);
+    expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'maturity_reached_waiting_for_settlement')->count())->toBe(1);
 });
