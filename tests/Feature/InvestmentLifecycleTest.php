@@ -331,3 +331,29 @@ test('an unpaid payout reservation can be released and safely reallocated', func
     expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)
         ->where('event', 'payout_funding_released')->exists())->toBeTrue();
 });
+
+
+test('unused company profit reserve can be revoked but allocated reserve cannot', function () {
+    $admin = User::factory()->create();
+    $unusedReserveId = lifecycleTestProfitReserve($admin, '500.00000000');
+    app(InvestmentFundingService::class)->revokeCompanyProfitReserve(
+        $unusedReserveId, $admin, 'This reserve was entered against the wrong treasury account.'
+    );
+    $this->assertDatabaseHas('investment_treasury_reconciliations', [
+        'id' => $unusedReserveId, 'status' => 'revoked',
+    ]);
+
+    $client = User::factory()->create();
+    $packageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
+    $allocatedReserveId = lifecycleTestProfitReserve($admin, '1000.00000000');
+    lifecycleActivate($applicationId, $admin, $allocatedReserveId);
+
+    expect(fn () => app(InvestmentFundingService::class)->revokeCompanyProfitReserve(
+        $allocatedReserveId, $admin, 'Attempt to revoke a reserve already backing payouts.'
+    ))->toThrow(RuntimeException::class, 'Release all unpaid reservations first');
+
+    $this->assertDatabaseHas('investment_treasury_reconciliations', [
+        'id' => $allocatedReserveId, 'status' => 'active',
+    ]);
+});
