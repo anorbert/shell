@@ -36,6 +36,9 @@ class VisitorController extends Controller
             'returning' => DB::table('visitor_profiles')->whereRaw('(select count(*) from visitor_sessions where visitor_sessions.visitor_profile_id = visitor_profiles.id) > 1')->count(),
             'registered' => DB::table('visitor_profiles')->whereNotNull('user_id')->count(),
             'page_views' => DB::table('visitor_events')->where('event_name', 'page_view')->where('occurred_at', '>=', $today)->count(),
+            'conversion_rate' => DB::table('visitor_profiles')->count() > 0
+                ? round((DB::table('visitor_profiles')->whereNotNull('user_id')->count() / DB::table('visitor_profiles')->count()) * 100, 1)
+                : 0,
         ];
 
         return view('admin.visitors.index', compact('visitors', 'stats'));
