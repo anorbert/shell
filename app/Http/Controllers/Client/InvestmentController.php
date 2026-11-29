@@ -17,11 +17,15 @@ class InvestmentController extends Controller
         $applications = DB::table('investment_applications')
             ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
             ->leftJoin('investment_deposits', 'investment_deposits.investment_application_id', '=', 'investment_applications.id')
+            ->leftJoin('investment_deposit_refunds', 'investment_deposit_refunds.deposit_id', '=', 'investment_deposits.id')
             ->where('investment_applications.user_id', $request->user()->id)
             ->select('investment_applications.*', 'investment_packages.name as package_name',
                 'investment_packages.duration_days', 'investment_deposits.status as deposit_status',
                 'investment_deposits.asset as deposit_asset', 'investment_deposits.network as deposit_network',
-                'investment_deposits.asset_amount', 'investment_deposits.verified_asset_amount', 'investment_deposits.verified_amount_usd', 'investment_deposits.transaction_hash', 'investment_deposits.proof_path')
+                'investment_deposits.asset_amount', 'investment_deposits.verified_asset_amount', 'investment_deposits.verified_amount_usd',
+                'investment_deposits.transaction_hash', 'investment_deposits.proof_path',
+                'investment_deposit_refunds.transaction_hash as refund_transaction_hash',
+                'investment_deposit_refunds.refunded_at')
             ->latest('investment_applications.created_at')->paginate(15);
 
         $depositMethods = DB::table('crypto_payment_methods')->where('deposits_enabled', true)
