@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Client\ActivityController;
+use App\Http\Controllers\Client\InvestmentController;
 use App\Http\Controllers\Client\DemoWalletController;
 use App\Http\Controllers\Client\MarketController;
 use App\Http\Controllers\Client\NotificationController;
@@ -19,6 +20,8 @@ use App\Http\Middleware\ResolveActiveWallet;
 Route::get('/r/{code}', [ReferralController::class, 'capture'])->whereAlphaNumeric('code')->name('referral.capture');
 
 Route::middleware(['auth', 'client', 'verified', ResolveActiveWallet::class])->group(function () {
+    Route::get('/investments', [InvestmentController::class, 'index'])->name('investments.index');
+    Route::post('/investments/applications', [InvestmentController::class, 'store'])->middleware('throttle:5,10')->name('investments.applications.store');
     Route::get('/referrals', [ReferralController::class, 'index'])->name('referrals.index');
     Route::get('/markets', [MarketController::class, 'index'])->name('markets.index');
     Route::get('/markets/data', [MarketController::class, 'data'])->name('markets.data');
