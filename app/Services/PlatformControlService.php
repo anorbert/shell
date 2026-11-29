@@ -58,7 +58,8 @@ class PlatformControlService
                 'enabled' => $this->enabled($key),
                 'baseline_enabled' => $definition['baseline'],
                 'reason' => $row?->reason,
-                'updated_at' => $row?->updated_at,\n                'updated_by_name' => $row?->updated_by_name,
+                'updated_at' => $row?->updated_at,
+                'updated_by_name' => $row?->updated_by_name,
             ];
         }
 
