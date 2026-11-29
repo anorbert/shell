@@ -97,6 +97,7 @@ class MarketQuoteService
         ])));
 
         $lastConnectionException = null;
+        $endpointFailures = [];
         foreach ($hosts as $host) {
             try {
                 $response = Http::acceptJson()
@@ -108,7 +109,12 @@ class MarketQuoteService
                         'limit' => $limit,
                     ]);
 
-                if (!$response->successful() || !is_array($response->json())) {
+                if (!$response->successful()) {
+                    $endpointFailures[] = parse_url($host, PHP_URL_HOST) . ': HTTP ' . $response->status();
+                    continue;
+                }
+                if (!is_array($response->json())) {
+                    $endpointFailures[] = parse_url($host, PHP_URL_HOST) . ': invalid JSON';
                     continue;
                 }
 
@@ -147,7 +153,7 @@ class MarketQuoteService
             throw $lastConnectionException;
         }
 
-        throw new MarketDataUnavailableException('Market candle data is temporarily unavailable from all configured Binance endpoints.');
+        throw new MarketDataUnavailableException('Market candle data is temporarily unavailable from all configured Binance endpoints. Failures: ' . implode('; ', $endpointFailures));
     }
 
     public function freshQuotes()
