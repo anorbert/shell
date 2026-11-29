@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified'])->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::post('/controls/{control}', [PlatformControlController::class, 'update'])->whereIn('control', ['demo_trading', 'real_trading', 'deposits', 'withdrawals', 'investment_applications'])->middleware('throttle:10,1')->name('controls.update');
     Route::get('/visitors', [VisitorController::class, 'index'])->name('visitors.index');
     Route::get('/visitors/{visitor}', [VisitorController::class, 'show'])->whereNumber('visitor')->name('visitors.show');
     Route::get('/clients', [ClientController::class, 'index'])->name('clients');
