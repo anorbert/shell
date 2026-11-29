@@ -1,0 +1,55 @@
+@extends('layouts.app')
+@section('title', 'Investment')
+@section('eyebrow', 'CAPITAL OPPORTUNITIES')
+@section('heading', 'Investment')
+
+@push('styles')
+<style>
+.invest-page{display:grid;gap:20px;color:var(--text,#e9edf7)}.invest-intro{padding:20px 22px;border:1px solid var(--line,#263247);border-radius:16px;background:linear-gradient(115deg,rgba(201,145,10,.12),rgba(16,26,43,.8))}.invest-intro h2{margin:0 0 7px;font-size:19px}.invest-intro p{margin:0;color:var(--muted,#91a0b5);font-size:12px;line-height:1.7}.invest-warning{margin-top:12px;padding:11px 13px;border:1px solid rgba(224,174,75,.25);border-radius:10px;color:#e6c681;background:rgba(201,145,10,.07);font-size:11px;line-height:1.6}.invest-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.invest-card{min-width:0;padding:18px;border:1px solid var(--line,#263247);border-radius:15px;background:var(--panel,#101a2b)}.invest-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.invest-card h3{margin:0;font-size:16px}.invest-days{color:#d7bd86;font-size:10px;font-weight:800;white-space:nowrap}.invest-roi{margin:17px 0 4px;color:#67d6a2;font-size:27px;font-weight:850;letter-spacing:-.04em}.invest-label{color:var(--muted,#91a0b5);font-size:9px;font-weight:800;letter-spacing:.1em}.invest-range{margin-top:5px;font-size:14px;font-weight:750}.invest-card form{display:grid;gap:9px;margin-top:15px;padding-top:14px;border-top:1px solid var(--line,#263247)}.invest-card label{display:grid;gap:6px;color:var(--muted,#91a0b5);font-size:10px;font-weight:700}.invest-card input,.invest-card textarea,.invest-admin input,.invest-admin select,.invest-admin textarea{width:100%;min-width:0;padding:10px 11px;border:1px solid var(--line,#34445a);border-radius:8px;background:#0b1423;color:var(--text,#e9edf7);font:inherit;font-size:12px}.invest-card textarea{min-height:54px;resize:vertical}.invest-check{display:flex!important;grid-template-columns:15px 1fr;align-items:start;gap:8px!important;line-height:1.5;font-weight:500!important}.invest-check input{width:14px;margin-top:2px}.invest-btn{border:1px solid #b58a37;border-radius:8px;padding:11px 13px;background:linear-gradient(120deg,#d2a94f,#98702b);color:#111827;font-size:11px;font-weight:850;cursor:pointer}.invest-btn:disabled{opacity:.55;cursor:not-allowed}.invest-panel{overflow:hidden;border:1px solid var(--line,#263247);border-radius:15px;background:var(--panel,#101a2b)}.invest-panel-head{padding:17px 19px;border-bottom:1px solid var(--line,#263247)}.invest-panel-head h2{margin:0;font-size:15px}.invest-table-wrap{overflow-x:auto}.invest-table{width:100%;min-width:690px;border-collapse:collapse}.invest-table th,.invest-table td{padding:13px 15px;border-bottom:1px solid var(--line,#263247);text-align:left;font-size:11px}.invest-table th{color:var(--muted,#91a0b5);font-size:9px;letter-spacing:.1em}.invest-status{display:inline-flex;padding:5px 8px;border-radius:20px;background:rgba(148,163,184,.1);color:#bdc8d7;font-size:9px;font-weight:800;text-transform:uppercase}.invest-status.pending{color:#edc36b;background:rgba(245,158,11,.12)}.invest-status.accepted{color:#67d6a2;background:rgba(34,197,94,.12)}.invest-status.rejected{color:#f28b8b;background:rgba(239,68,68,.12)}.invest-empty{padding:22px;text-align:center;color:var(--muted,#91a0b5);font-size:12px}.invest-flash{padding:12px 14px;border:1px solid rgba(34,197,94,.25);border-radius:10px;color:#7cdaa9;font-size:12px}.invest-error{color:#ff929c;font-size:11px}@media(max-width:950px){.invest-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.invest-grid{grid-template-columns:1fr}.invest-intro{padding:17px}.invest-card{padding:16px}}
+</style>
+@endpush
+
+@section('content')
+<div class="invest-page">
+    @if(session('status'))<div class="invest-flash">{{ session('status') }}</div>@endif
+    @if($errors->any())<div class="invest-error">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
+    <section class="invest-intro">
+        <h2>Explore investment packages</h2>
+        <p>Review the available package terms and submit an application for administrative review. Submitting an application does not reserve funds, debit either trading wallet, or create an active investment.</p>
+        <div class="invest-warning"><strong>Risk and return notice:</strong> ROI ranges shown are proposed package terms only, not guaranteed or independently verified returns. No investment funding, return calculation, maturity payout or withdrawal is enabled in this release.</div>
+    </section>
+
+    @if($packages->isNotEmpty())
+    <div class="invest-grid">
+        @foreach($packages as $package)
+        <article class="invest-card">
+            <div class="invest-card-top"><h3>{{ $package->name }}</h3><span class="invest-days">{{ $package->duration_days }} DAYS</span></div>
+            <div class="invest-roi">{{ number_format((float)$package->roi_min_percent, 2) }}%–{{ number_format((float)$package->roi_max_percent, 2) }}%</div>
+            <div class="invest-label">PROPOSED ROI RANGE</div>
+            <div style="margin-top:15px"><div class="invest-label">INVESTMENT RANGE</div><div class="invest-range">$ {{ number_format((float)$package->min_amount_usd, 2) }} – $ {{ number_format((float)$package->max_amount_usd, 2) }}</div></div>
+            <form method="POST" action="{{ route('investments.applications.store') }}">
+                @csrf
+                <input type="hidden" name="package_id" value="{{ $package->id }}">
+                <label>Requested amount (USD)<input type="number" name="amount_usd" min="{{ $package->min_amount_usd }}" max="{{ $package->max_amount_usd }}" step="0.01" value="{{ old('package_id') == $package->id ? old('amount_usd') : '' }}" placeholder="{{ number_format((float)$package->min_amount_usd,2,'.','') }}" required></label>
+                <label>Note (optional)<textarea name="client_note" maxlength="2000" placeholder="Add a note for the investment team">{{ old('package_id') == $package->id ? old('client_note') : '' }}</textarea></label>
+                <label class="invest-check"><input type="checkbox" name="terms_accepted" value="1" required><span>I understand this is an application only, not a funded or guaranteed investment.</span></label>
+                <button class="invest-btn" type="submit">Submit application</button>
+            </form>
+        </article>
+        @endforeach
+    </div>
+    @else
+        <section class="invest-panel"><div class="invest-empty">There are currently no investment packages open for applications.</div></section>
+    @endif
+
+    <section class="invest-panel">
+        <div class="invest-panel-head"><h2>My investment applications</h2></div>
+        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>REQUESTED AMOUNT</th><th>DURATION</th><th>SUBMITTED</th><th>STATUS</th><th>ADMIN NOTE</th></tr></thead><tbody>
+        @forelse($applications as $application)
+            <tr><td><strong>{{ $application->package_name }}</strong></td><td>$ {{ number_format((float)$application->amount_usd,2) }}</td><td>{{ $application->duration_days }} days</td><td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $application->status }}">{{ $application->status }}</span></td><td>{{ $application->admin_note ?: '—' }}</td></tr>
+        @empty<tr><td colspan="6" class="invest-empty">You have not submitted an investment application.</td></tr>@endforelse
+        </tbody></table></div>
+        <div style="padding:12px 16px">{{ $applications->links() }}</div>
+    </section>
+</div>
+@endsection
