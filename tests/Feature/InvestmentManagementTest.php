@@ -117,3 +117,33 @@ test('admin can manage investment applications while clients cannot access admin
         'reviewed_by' => $admin->id,
     ]);
 });
+
+test('admin can confirm an investment deposit without crediting a trading wallet', function () {
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $admin->forceFill(['role' => 'admin'])->save();
+    $packageId = investmentPackage();
+    $applicationId = DB::table('investment_applications')->insertGetId([
+        'user_id' => $client->id, 'investment_package_id' => $packageId,
+        'amount_usd' => '2000.00', 'status' => 'pending',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $depositId = DB::table('investment_deposits')->insertGetId([
+        'user_id' => $client->id, 'investment_application_id' => $applicationId,
+        'asset' => 'USDT', 'network' => 'TRC20', 'wallet_address' => 'TTestReceivingAddress123456789',
+        'asset_amount' => '2000.00000000', 'transaction_hash' => str_repeat('d', 64),
+        'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $ledgerEntriesBefore = DB::table('ledger_entries')->count();
+
+    $this->actingAs($admin)->post('/admin/investments/deposits/'.$depositId.'/review', [
+        'status' => 'confirmed', 'verified_amount_usd' => '2000.00',
+        'admin_note' => 'Verified on the selected blockchain and destination.',
+    ])->assertSessionHas('status');
+
+    $this->assertDatabaseHas('investment_deposits', [
+        'id' => $depositId, 'status' => 'confirmed', 'verified_amount_usd' => '2000.00',
+        'reviewed_by' => $admin->id,
+    ]);
+    expect(DB::table('ledger_entries')->count())->toBe($ledgerEntriesBefore);
+});
