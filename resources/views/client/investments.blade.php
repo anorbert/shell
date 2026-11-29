@@ -81,9 +81,6 @@
                             <label>Payment screenshot<input name="payment_screenshot" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled required><small>Upload a clear screenshot showing the completed transfer, amount, asset and destination.</small></label>
                         </div>
                     </div>
-                    <label>Note (optional)
-                        <textarea name="client_note" maxlength="2000" placeholder="Add a note for the investment team">{{ old('package_id') == $package->id ? old('client_note') : '' }}</textarea>
-                    </label>
                     <label class="invest-check"><input type="checkbox" name="terms_accepted" value="1" required {{ old('package_id') == $package->id && old('terms_accepted') ? 'checked' : '' }}><span>I understand the deposit remains pending until the payment screenshot and transfer are verified.</span></label>
                     <div class="invest-modal-note">Your crypto transfer is submitted for investment-deposit verification.</div>
                     <button class="invest-btn" type="submit" disabled>Submit investment deposit</button>
