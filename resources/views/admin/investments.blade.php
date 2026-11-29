@@ -53,7 +53,7 @@
     </section>
 
     <section class="ia-panel" id="ia-packages">
-        <div class="ia-head"><div class="ia-head-row"><div><h2>Investment packages</h2><p>Create or edit package terms in a focused dialog. Changes affect future applications only.</p></div><button class="ia-btn" type="button" data-modal-open="ia-create-package">+ Create package</button></div></div>
+        <div class="ia-head"><div class="ia-head-row"><div><h2>Package setup</h2><p>Create new package terms in a focused dialog. Changes affect future applications only.</p></div><button class="ia-btn" type="button" data-modal-open="ia-create-package">+ Create package</button></div></div>
         <div class="ia-body">
             <div class="ia-note">New packages start inactive unless deliberately enabled. Confirm legal, funding and risk approvals before making a package available.</div>
         </div>
@@ -78,7 +78,7 @@
     </section>
 
     <section class="ia-panel">
-        <div class="ia-head"><h2>Investment packages</h2><p>Edit package ranges, proposed ROI and availability. Deactivating a package prevents new applications but does not erase existing records.</p></div>
+        <div class="ia-head"><h2>Configured packages</h2><p>Edit package ranges, proposed ROI and availability. Deactivating a package prevents new applications but does not erase existing records.</p></div>
         <div class="ia-body"><div class="ia-package-list">
             @forelse($packages as $package)
             <article class="ia-package">
