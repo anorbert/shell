@@ -1,0 +1,31 @@
+@extends('layouts.app')
+@section('title','Visitor management')
+@section('eyebrow','ADMINISTRATION')
+@section('heading','Visitor management')
+@section('content')
+<style>
+.visitor-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:18px}.visitor-stat,.visitor-panel{background:#111d2d;border:1px solid #ffffff12;border-radius:13px;padding:17px}.visitor-stat small{display:block;color:#8797aa;font-size:10px;text-transform:uppercase;letter-spacing:.1em}.visitor-stat strong{display:block;color:#f1d69b;font-size:25px;margin-top:8px;font-variant-numeric:tabular-nums}.visitor-filter{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0}.visitor-filter label{display:grid;gap:5px;color:#aab6c6;font-size:11px}.visitor-filter input,.visitor-filter select{background:#0c1726;color:#edf2f8;border:1px solid #ffffff20;border-radius:8px;padding:10px;min-height:39px}.visitor-table{width:100%;border-collapse:collapse}.visitor-table th,.visitor-table td{padding:13px 10px;border-bottom:1px solid #ffffff10;text-align:left;font-size:12px}.visitor-table th{color:#8191a5;font-size:9px;letter-spacing:.12em}.visitor-table td small{display:block;color:#8291a5;margin-top:4px}.visitor-link{color:#e2c17e;text-decoration:none;font-weight:700}.visitor-muted{color:#8d9bad}@media(max-width:900px){.visitor-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.visitor-table-wrap{overflow:auto}}
+</style>
+<div class="visitor-stats">
+@foreach([['All visitors',$stats['total']],['New today',$stats['today']],['Returning',$stats['returning']],['Registered',$stats['registered']],['Page views today',$stats['page_views']]] as $item)
+<div class="visitor-stat"><small>{{ $item[0] }}</small><strong>{{ number_format($item[1]) }}</strong></div>
+@endforeach
+</div>
+<section class="visitor-panel">
+    <div class="panel-head"><div><span class="eyebrow">AUDIENCE ACTIVITY</span><h2>Visitor directory</h2></div></div>
+    <form method="GET" class="visitor-filter">
+        <label>Search<input name="q" value="{{ request('q') }}" placeholder="Visitor reference, client name or email"></label>
+        <label>Identity<select name="status"><option value="">All visitors</option><option value="anonymous" @selected(request('status')==='anonymous')>Anonymous</option><option value="registered" @selected(request('status')==='registered')>Registered</option></select></label>
+        <label>Last seen from<input type="date" name="from" value="{{ request('from') }}"></label>
+        <label>To<input type="date" name="to" value="{{ request('to') }}"></label>
+        <button class="button button-primary" type="submit">Apply filters</button>
+        <a class="text-link" href="{{ route('admin.visitors.index') }}">Reset</a>
+    </form>
+    <div class="visitor-table-wrap"><table class="visitor-table"><thead><tr><th>VISITOR</th><th>IDENTITY</th><th>SESSIONS</th><th>PAGE VIEWS</th><th>FIRST SEEN</th><th>LAST SEEN</th><th></th></tr></thead><tbody>
+    @forelse($visitors as $visitor)
+    <tr><td><strong>{{ $visitor->client_name ?: 'Anonymous visitor' }}</strong><small>{{ substr($visitor->visitor_key,0,8) }}…</small></td><td>{{ $visitor->client_email ?: 'Not linked' }}<small>{{ $visitor->user_id ? 'Registered account' : 'Anonymous' }}</small></td><td>{{ number_format($visitor->session_count) }}</td><td>{{ number_format($visitor->page_views) }}</td><td>{{ \Illuminate\Support\Carbon::parse($visitor->first_seen_at)->format('d M Y, H:i') }}</td><td>{{ \Illuminate\Support\Carbon::parse($visitor->last_seen_at)->diffForHumans() }}</td><td><a class="visitor-link" href="{{ route('admin.visitors.show',$visitor->id) }}">View profile →</a></td></tr>
+    @empty<tr><td colspan="7" class="visitor-muted">No consented visitor records yet. Records appear after a visitor accepts analytics cookies.</td></tr>@endforelse
+    </tbody></table></div>
+    <div class="pagination-wrap">{{ $visitors->links() }}</div>
+</section>
+@endsection
