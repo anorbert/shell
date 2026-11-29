@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Carbon;
 use RuntimeException;
+use App\Exceptions\MarketDataUnavailableException;
 
 class MarketQuoteService
 {
@@ -150,7 +151,7 @@ class MarketQuoteService
             throw $lastConnectionException;
         }
 
-        throw new \\App\\Exceptions\\MarketDataUnavailableException('Market candle data is temporarily unavailable from all configured Binance endpoints.');
+        throw new MarketDataUnavailableException('Market candle data is temporarily unavailable from all configured Binance endpoints.');
     }
 
     public function freshQuotes()
