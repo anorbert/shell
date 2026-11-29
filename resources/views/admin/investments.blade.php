@@ -62,7 +62,24 @@
     </section>
 
     <section class="ia-panel">
-        <div class="ia-head"><h2>Client investment applications</h2><p>Accept or reject each pending application with a recorded administrative note. Accepted means application accepted for follow-up, not funded.</p></div>
+        <div class="ia-head"><h2>Investment crypto deposits</h2><p>Verify the transaction on the correct blockchain, token contract, destination address, amount and confirmation count. This records investment funding evidence only; it never credits a trading wallet.</p></div>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT / PACKAGE</th><th>REQUESTED</th><th>TRANSFER REPORTED</th><th>DESTINATION</th><th>TRANSACTION HASH</th><th>STATUS</th><th>VERIFICATION</th></tr></thead><tbody>
+        @forelse($deposits as $deposit)
+            <tr><td><strong>{{ $deposit->client_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $deposit->client_email }} · {{ $deposit->package_name }}</small></td>
+                <td>$ {{ number_format((float)$deposit->requested_amount_usd,2) }} USD</td><td><strong>{{ number_format((float)$deposit->asset_amount,8) }} {{ $deposit->asset }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $deposit->network }}</small></td>
+                <td style="max-width:180px;overflow-wrap:anywhere"><code>{{ $deposit->wallet_address }}</code>@if($deposit->memo_value)<small style="display:block">{{ $deposit->memo_label }}: {{ $deposit->memo_value }}</small>@endif</td>
+                <td style="max-width:180px;overflow-wrap:anywhere;font-family:monospace">{{ $deposit->transaction_hash }}</td><td><span class="ia-status {{ $deposit->status }}">{{ $deposit->status }}</span>@if($deposit->verified_amount_usd)<small style="display:block">Verified ${{ number_format((float)$deposit->verified_amount_usd,2) }}</small>@endif</td>
+                <td>@if($deposit->status === "pending")
+                    <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review">@csrf
+                        <input name="verified_amount_usd" type="number" min="0.01" step="0.01" placeholder="Verified USD amount">
+                        <textarea name="admin_note" required minlength="3" maxlength="2000" placeholder="Blockchain verification note"></textarea>
+                        <div class="ia-actions"><button class="ia-btn" name="status" value="confirmed" type="submit">Confirm deposit</button><button class="ia-btn secondary" name="status" value="rejected" type="submit" formnovalidate>Reject</button></div>
+                    </form>@else<span>{{ $deposit->reviewer_name ?: "Admin" }}</span><small style="display:block;color:var(--muted,#91a0b5)">{{ $deposit->reviewed_at }} · {{ $deposit->admin_note }}</small>@endif</td></tr>
+        @empty<tr><td colspan="7" class="invest-empty">No investment deposits submitted yet.</td></tr>@endforelse
+        </tbody></table></div><div style="padding:12px 16px">{{ $deposits->links() }}</div>
+    </section>
+    <section class="ia-panel">
+        <div class="ia-head"><h2>Client investment applications</h2><p>Accept or reject each pending application with a recorded note. Acceptance is blocked until its crypto deposit has been independently verified.</p></div>
         <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>PACKAGE</th><th>AMOUNT</th><th>SUBMITTED</th><th>STATUS</th><th>REVIEW ACTION</th></tr></thead><tbody>
         @forelse($applications as $application)
             <tr>
