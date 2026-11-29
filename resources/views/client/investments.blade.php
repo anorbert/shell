@@ -54,7 +54,7 @@
             <div class="invest-card-example" data-card-example data-min-amount="{{ $package->min_amount_usd }}" data-min-roi="{{ $package->roi_min_percent }}" data-max-roi="{{ $package->roi_max_percent }}" data-profit-days="{{ $package->profit_period_days }}" data-lock-days="{{ $package->duration_days }}" data-count="{{ intdiv((int)$package->duration_days, max(1, (int)$package->profit_period_days)) }}">
                 <span>Example at the minimum investment of ${{ ($formatInvestmentNumber)($package->min_amount_usd) }}</span>
                 <span>Estimated profit every {{ $package->profit_period_days }} days: <strong data-card-profit>Calculating…</strong></span>
-                <span class="invest-card-total">Estimated total returned after {{ $package->duration_days }} days: <strong data-card-maturity>Calculating…</strong></span>
+                <span class="invest-card-total">Estimated total received across {{ $package->duration_days }} days: <strong data-card-maturity>Calculating…</strong></span>
             </div>
             <button class="invest-btn" type="button" data-invest-open="invest-modal-{{ $package->id }}">Apply Now</button>
         </article>
@@ -77,7 +77,7 @@
                             <div class="invest-estimate-item"><span>Profit every {{ $package->profit_period_days }} days (minimum rate)</span><strong data-profit-min>—</strong></div>
                             <div class="invest-estimate-item"><span>Profit every {{ $package->profit_period_days }} days (maximum rate)</span><strong data-profit-max>—</strong></div>
                         </div>
-                        <div class="invest-estimate-total"><span class="invest-label">TOTAL PROFIT OVER {{ $package->duration_days }} DAYS</span><strong data-total-range>Enter an amount within the package range</strong><div class="invest-estimate-item" style="margin-top:8px"><span>Estimated total returned at maturity (your original amount + total profit)</span><strong data-maturity-range style="color:#f1d28e">—</strong></div></div>
+                        <div class="invest-estimate-total"><span class="invest-label">TOTAL PROFIT OVER {{ $package->duration_days }} DAYS</span><strong data-total-range>Enter an amount within the package range</strong><div class="invest-estimate-item" style="margin-top:8px"><span>Total expected received over the full lock (original amount + all profit payouts)</span><strong data-maturity-range style="color:#f1d28e">—</strong></div></div>
                         <small style="color:var(--muted,#91a0b5);font-size:9px;line-height:1.5">Illustrative estimate only. The administrator confirms the final rate when activating your investment. Profit is scheduled every {{ $package->profit_period_days }} days; the final profit and original amount are paid together at maturity after {{ $package->duration_days }} days.</small>
                     </div>
                     <input type="hidden" name="method_id" value="" data-invest-method-id>
