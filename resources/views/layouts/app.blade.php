@@ -87,7 +87,7 @@
             </button>
         </div>
         <div class="sidebar-label">MAIN MENU</div>
-        <nav class="side-nav" aria-label="Primary navigation">
+        <nav class="side-nav {{ auth()->user()->role === 'client' ? 'client-primary-nav' : '' }}" aria-label="Primary navigation">
             @if(auth()->user()->role==='admin')
                 <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard')?'active':'' }}"><svg class="nav-icon"><use href="#i-grid"/></svg><span>Overview</span></a>
                 <a href="{{ route('admin.visitors.index') }}" class="{{ request()->routeIs('admin.visitors.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-users"/></svg><span>Visitors</span></a>
@@ -101,7 +101,7 @@
                 <a href="{{ route('trading.index') }}" class="{{ request()->routeIs('trading.*','activity.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-clock"/></svg><span>Trade</span></a>
                 <a href="{{ route('wallet-requests.index') }}" class="{{ request()->routeIs('wallet-requests.*','statement.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-wallet"/></svg><span>Wallet</span></a>
                 <a href="{{ route('referrals.index') }}" class="{{ request()->routeIs('referrals.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-gift"/></svg><span>Referral</span></a>
-                <a href="{{ route('markets.index') }}" class="{{ request()->routeIs('markets.*','convert.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-chart"/></svg><span>Markets</span></a>
+                <a href="{{ route('markets.index') }}" class="client-markets-nav-link {{ request()->routeIs('markets.*','convert.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-chart"/></svg><span>Markets</span></a>
                 <a href="{{ route('investments.index') }}" class="{{ request()->routeIs('investments.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-briefcase"/></svg><span>Investment</span></a>
             @endif
         </nav>
