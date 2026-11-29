@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Http\\Controllers\\Admin;
+namespace App\Http\Controllers\Admin;
 
-use App\\Http\\Controllers\\Controller;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class VisitorController extends Controller
 {
@@ -18,7 +18,7 @@ class VisitorController extends Controller
             ->selectSub(fn ($q) => $q->from('support_tickets')->whereNull('user_id')->whereRaw('1 = 0')->selectRaw('count(*)'), 'unused_support_count');
 
         if ($request->filled('q')) {
-            $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim($request->string('q')->toString())).'%';
+            $term = '%'.str_replace(['%', '_'], ['\%', '\_'], trim($request->string('q')->toString())).'%';
             $query->where(function ($q) use ($term) {
                 $q->where('u.name', 'like', $term)->orWhere('u.email', 'like', $term)->orWhere('vp.visitor_key', 'like', $term);
             });
