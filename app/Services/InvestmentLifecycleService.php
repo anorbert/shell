@@ -159,13 +159,14 @@ class InvestmentLifecycleService
 
             $count = 0;
             foreach ($due as $payout) {
-                                $allApprovalsPresent = config('shell.investments.payouts_enabled')
+                $approvalsReady = config('shell.investments.payouts_enabled')
                     && config('shell.investments.legal_approval')
                     && config('shell.investments.funding_reconciled')
                     && config('shell.investments.ledger_signoff');
-                $reason = $allApprovalsPresent
-                    ? 'Payout execution remains disabled in this release; production funding reservation and atomic ledger settlement must be enabled after sign-off.'
-                    : 'Automatic payouts are held: legal approval, reconciled funding, ledger sign-off and the payout enable switch are all required.';
+                $reason = $approvalsReady
+                    ? 'Payout held: production settlement execution is not enabled in this release.'
+                    : 'Payout held: legal approval, reconciled funding, ledger sign-off and the payout enable switch are all required.';
+
                 DB::table('investment_payouts')->where('id', $payout->id)->update([
                     'status' => 'blocked',
                     'failure_reason' => $reason,
@@ -175,7 +176,11 @@ class InvestmentLifecycleService
                     'investment_id' => $payout->investment_id,
                     'event' => 'payout_blocked_by_safety_gate',
                     'correlation_id' => 'payout:'.$payout->id,
-                    'details' => json_encode(['payout_id' => $payout->id, 'payout_type' => $payout->payout_type, 'reason' => $reason], JSON_THROW_ON_ERROR),
+                    'details' => json_encode([
+                        'payout_id' => $payout->id,
+                        'payout_type' => $payout->payout_type,
+                        'reason' => $reason,
+                    ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ]);
                 $count++;
