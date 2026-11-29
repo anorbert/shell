@@ -584,9 +584,10 @@ class InvestmentController extends Controller
         ]);
         if (Decimal::compare((string) $data['min_amount_usd'], (string) $data['max_amount_usd']) >= 0
             || (int) $data['profit_period_days'] > (int) $data['duration_days']
-            || (int) $data['duration_days'] % (int) $data['profit_period_days'] !== 0) {
+            || (int) $data['duration_days'] % (int) $data['profit_period_days'] !== 0
+            || intdiv((int) $data['duration_days'], (int) $data['profit_period_days']) > 365) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'profit_period_days' => 'Minimum amount must be lower than maximum amount, and the profit period must divide the principal lock duration exactly.',
+                'profit_period_days' => 'The profit period must divide the principal lock duration exactly and produce no more than 365 scheduled payouts. The minimum amount must also be lower than the maximum amount.',
             ]);
         }
         return $data;
