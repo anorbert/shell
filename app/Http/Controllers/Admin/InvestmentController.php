@@ -463,6 +463,21 @@ class InvestmentController extends Controller
         return back()->with('status', 'Company profit reserve reconciliation #'.$id.' recorded. It must match segregated external funds.');
     }
 
+    public function revokeProfitReserve(Request $request, int $reconciliation, \App\Services\InvestmentFundingService $funding)
+    {
+        $data = $request->validate([
+            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
+        ]);
+
+        try {
+            $funding->revokeCompanyProfitReserve($reconciliation, $request->user(), $data['admin_note']);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['funding' => $exception->getMessage()]);
+        }
+
+        return back()->with('status', 'Unused company profit reserve revoked. Its unallocated amount is no longer available for investment payouts.');
+    }
+
     public function reservePayout(Request $request, int $payout, \App\Services\InvestmentFundingService $funding)
     {
         $data = $request->validate([
