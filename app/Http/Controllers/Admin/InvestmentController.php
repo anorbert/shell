@@ -20,13 +20,18 @@ class InvestmentController extends Controller
             ->leftJoin('users as reviewers', 'reviewers.id', '=', 'investment_applications.reviewed_by')
             ->leftJoin('investments', 'investments.application_id', '=', 'investment_applications.id')
             ->leftJoin('investment_deposits as application_deposits', 'application_deposits.investment_application_id', '=', 'investment_applications.id')
+            ->leftJoin('investment_treasury_reconciliations as application_principal_reconciliations', function ($join): void {
+                $join->on('application_principal_reconciliations.deposit_id', '=', 'application_deposits.id')
+                    ->where('application_principal_reconciliations.source_type', '=', 'investment_principal');
+            })
             ->select('investment_applications.*', 'users.name as client_name', 'users.email as client_email',
                 'investment_packages.name as package_name', 'investment_packages.duration_days', 'investment_packages.profit_period_days',
                 'investment_packages.roi_min_percent', 'investment_packages.roi_max_percent',
                 'reviewers.name as reviewer_name', 'investments.id as investment_id',
                 'application_deposits.id as linked_deposit_id', 'application_deposits.status as deposit_status',
                 'application_deposits.verified_amount_usd as deposit_verified_amount',
-                'application_deposits.asset as deposit_asset', 'application_deposits.network as deposit_network')
+                'application_deposits.asset as deposit_asset', 'application_deposits.network as deposit_network',
+                'application_principal_reconciliations.id as principal_reconciliation_id')
             ->orderByRaw("CASE WHEN investment_applications.status = 'pending' THEN 0 ELSE 1 END")
             ->latest('investment_applications.created_at')->paginate(25, ['*'], 'applications_page');
 
@@ -154,9 +159,13 @@ class InvestmentController extends Controller
                     ->lockForUpdate()->first();
 
                 if ($data['status'] === 'accepted') {
-                    if (!$deposit || $deposit->status !== 'confirmed'
+                    $principalReconciliation = $deposit
+                        ? DB::table('investment_treasury_reconciliations')->where('deposit_id', $deposit->id)
+                            ->where('source_type', 'investment_principal')->where('status', 'active')->exists()
+                        : false;
+                    if (!$deposit || $deposit->status !== 'confirmed' || !$principalReconciliation
                         || Decimal::compare((string) $deposit->verified_amount_usd, (string) $applicationRow->amount_usd) !== 0) {
-                        throw new RuntimeException('A confirmed deposit matching the full amount for this application is required before acceptance.');
+                        throw new RuntimeException('A blockchain-verified deposit with an active principal reconciliation matching the full application amount is required before acceptance.');
                     }
                 }
 
