@@ -28,7 +28,16 @@ class InvestmentController extends Controller
             ->whereIn(DB::raw('UPPER(asset)'), ['USDT', 'USDC'])
             ->orderBy('asset')->orderBy('network')->get();
 
-        return view('client.investments', compact('packages', 'applications', 'depositMethods'));
+        $investments = DB::table('investments')->join('investment_applications', 'investment_applications.id', '=', 'investments.application_id')
+            ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
+            ->where('investments.user_id', $request->user()->id)
+            ->select('investments.*', 'investment_packages.name as package_name')
+            ->latest('investments.activated_at')->get();
+        $investmentPayouts = DB::table('investment_payouts')->join('investments', 'investments.id', '=', 'investment_payouts.investment_id')
+            ->where('investments.user_id', $request->user()->id)
+            ->select('investment_payouts.*')->orderBy('investment_payouts.due_at')->get();
+
+        return view('client.investments', compact('packages', 'applications', 'depositMethods', 'investments', 'investmentPayouts'));
     }
 
     public function store(Request $request)
