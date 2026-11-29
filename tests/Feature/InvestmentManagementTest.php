@@ -102,11 +102,20 @@ test('admin can manage investment applications while clients cannot access admin
         'updated_at' => now(),
     ]);
 
-    DB::table('investment_deposits')->insert([
+    $depositId = DB::table('investment_deposits')->insertGetId([
         'user_id' => $client->id, 'investment_application_id' => $applicationId,
         'asset' => 'USDT', 'network' => 'TRC20', 'wallet_address' => 'TTestReceivingAddress123456789',
-        'asset_amount' => '2000.00000000', 'transaction_hash' => str_repeat('c', 64),
+        'asset_amount' => '2000.00000000', 'verified_asset_amount' => '2000.00000000',
+        'transaction_hash' => str_repeat('c', 64),
         'status' => 'confirmed', 'verified_amount_usd' => '2000.00',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('investment_treasury_reconciliations')->insert([
+        'source_type' => 'investment_principal', 'deposit_id' => $depositId,
+        'reference' => 'investment-deposit:'.$depositId, 'amount_usd' => '2000.00',
+        'currency' => 'USD', 'status' => 'active',
+        'admin_note' => 'Verified test principal reconciliation.',
+        'verified_by' => $admin->id, 'verified_at' => now(),
         'created_at' => now(), 'updated_at' => now(),
     ]);
 
