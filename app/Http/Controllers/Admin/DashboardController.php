@@ -28,6 +28,14 @@ class DashboardController extends Controller
             'configuredMarketCount' => count(config('shell.market.symbols', [])),
             'openTradeCount' => DB::table('paper_trades')->where('status', 'open')->count(),
             'settledTradeCount' => DB::table('paper_trades')->whereIn('status', ['won', 'lost', 'void'])->count(),
+            'pendingDeposits' => DB::table('wallet_requests')->where('type', 'deposit')->where('status', 'pending')->count(),
+            'pendingWithdrawals' => DB::table('wallet_requests')->where('type', 'withdrawal')->where('status', 'pending')->count(),
+            'activeInvestments' => DB::table('investments')->whereIn('status', ['active', 'settlement_pending'])->count(),
+            'principalOutstanding' => $investmentExposure->principal_outstanding ?? '0',
+            'profitOutstanding' => $investmentExposure->profit_outstanding ?? '0',
+            'openSupportTickets' => DB::table('support_tickets')->whereIn('status', ['open', 'pending'])->count(),
+            'failedJobs' => DB::table('system_job_runs')->where('status', 'failed')->count(),
+            'controls' => $controls->states(),
             'latestTrades' => DB::table('paper_trades')
                 ->join('users', 'users.id', '=', 'paper_trades.user_id')
                 ->select('paper_trades.*', 'users.name as client_name', 'users.email as client_email')
