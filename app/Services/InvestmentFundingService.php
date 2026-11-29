@@ -54,6 +54,41 @@ class InvestmentFundingService
         }, 3);
     }
 
+    public function revokeCompanyProfitReserve(int $reconciliationId, User $admin, string $note): void
+    {
+        DB::transaction(function () use ($reconciliationId, $admin, $note): void {
+            $reconciliation = DB::table('investment_treasury_reconciliations')
+                ->where('id', $reconciliationId)->lockForUpdate()->first();
+            if (!$reconciliation || $reconciliation->source_type !== 'company_profit_reserve'
+                || $reconciliation->status !== 'active') {
+                throw new RuntimeException('Only an active company profit reserve can be revoked.');
+            }
+
+            if (DB::table('investment_funding_reservations')
+                ->where('reconciliation_reference', $reconciliation->reference)
+                ->whereIn('status', ['reserved', 'consumed'])->exists()) {
+                throw new RuntimeException('Release all unpaid reservations first. A reserve backing a paid or reserved payout cannot be revoked.');
+            }
+
+            DB::table('investment_treasury_reconciliations')->where('id', $reconciliationId)->update([
+                'status' => 'revoked',
+                'updated_at' => now(),
+            ]);
+            DB::table('investment_audit_logs')->insert([
+                'actor_id' => $admin->id,
+                'event' => 'company_profit_reserve_revoked',
+                'correlation_id' => 'treasury-reconciliation:'.$reconciliationId,
+                'details' => json_encode([
+                    'reconciliation_id' => $reconciliationId,
+                    'reference' => $reconciliation->reference,
+                    'amount_usd' => (string) $reconciliation->amount_usd,
+                    'admin_note' => $note,
+                ], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+            ]);
+        }, 3);
+    }
+
     public function reservePayout(int $payoutId, User $admin, int $reconciliationId): int
     {
         return DB::transaction(function () use ($payoutId, $admin, $reconciliationId): int {
