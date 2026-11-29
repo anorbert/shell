@@ -39,7 +39,6 @@ class InvestmentController extends Controller
             'method_id' => ['required', 'integer', 'exists:crypto_payment_methods,id'],
             'asset_amount' => ['required', 'numeric', 'gt:0', 'max:1000000000000000', 'regex:/^(?:[0-9]+)(?:\\.[0-9]{1,8})?$/'],
             'payment_screenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'client_note' => ['nullable', 'string', 'max:2000'],
             'terms_accepted' => ['required', 'accepted'],
         ], [
             'payment_screenshot.required' => 'Upload a screenshot showing your completed crypto transfer.',
@@ -73,7 +72,6 @@ class InvestmentController extends Controller
                     'investment_package_id' => $package->id,
                     'amount_usd' => number_format((float) $data['amount_usd'], 2, '.', ''),
                     'status' => 'pending',
-                    'client_note' => $data['client_note'] ?? null,
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
 
@@ -90,7 +88,6 @@ class InvestmentController extends Controller
                     'transaction_hash' => null,
                     'proof_path' => $proofPath,
                     'status' => 'pending',
-                    'client_note' => $data['client_note'] ?? null,
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
             });
