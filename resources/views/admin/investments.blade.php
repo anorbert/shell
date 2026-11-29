@@ -20,8 +20,8 @@
         <article class="ia-stat"><small>PENDING REVIEW</small><strong>{{ number_format((int)$stats->pending) }}</strong><span>Awaiting admin decision</span></article>
         <article class="ia-stat"><small>ACCEPTED REQUESTS</small><strong>{{ number_format((int)$stats->accepted) }}</strong><span>Application acceptance only</span></article>
         <article class="ia-stat"><small>ACCEPTED REQUEST VALUE</small><strong>$ {{ number_format((float)$stats->accepted_requested_usd,2) }}</strong><span>Not funds received or invested</span></article>
-        <article class="ia-stat primary"><small>ACTIVE INVESTMENTS</small><strong>{{ number_format((int)($investmentStats->active_count ?? 0)) }}</strong><span>Activated contracts</span></article>
-        <article class="ia-stat"><small>PRINCIPAL OUTSTANDING</small><strong>$ {{ number_format((float)($investmentStats->principal_outstanding ?? 0),2) }}</strong><span>Still locked</span></article>
+        <article class="ia-stat primary"><small>OPEN INVESTMENTS</small><strong>{{ number_format((int)($investmentStats->active_count ?? 0)) }}</strong><span>Activated contracts</span></article>
+        <article class="ia-stat"><small>PRINCIPAL OUTSTANDING</small><strong>$ {{ number_format((float)($investmentStats->principal_outstanding ?? 0),2) }}</strong><span>Outstanding client principal</span></article>
         <article class="ia-stat alert"><small>UNPAID PROFIT OBLIGATION</small><strong>$ {{ number_format((float)($investmentStats->profit_outstanding ?? 0),2) }}</strong><span>Projected under activated terms</span></article>
         <article class="ia-stat"><small>PROFIT ALREADY PAID</small><strong>$ {{ number_format((float)($investmentStats->profit_paid ?? 0),2) }}</strong><span>Ledger-confirmed payout total</span></article>
     </div>
