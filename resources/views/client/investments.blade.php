@@ -103,6 +103,7 @@
     @endif
 
 
+    @if($investments->isNotEmpty())
     <section class="invest-panel">
         <div class="invest-panel-head"><h2>My active investments</h2></div>
         @if($investments->isEmpty())
@@ -131,6 +132,8 @@
         @empty<tr><td colspan="6" class="invest-empty">No payout schedule is available yet.</td></tr>@endforelse
         </tbody></table></div>
     </section>
+
+    @endif
 
     <section class="invest-panel">
         <div class="invest-panel-head"><h2>My investment applications</h2></div>
