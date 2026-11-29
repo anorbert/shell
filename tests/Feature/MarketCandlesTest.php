@@ -8,6 +8,9 @@ test('verified clients can request candles for configured market symbols', funct
     $client->markEmailAsVerified();
 
     Http::fake([
+        'data-api.binance.vision/api/v3/klines*' => Http::response([
+            [1730000000000, '90000.00', '90500.00', '89900.00', '90300.00', '12.50', 1730000059999],
+        ], 200),
         'api.binance.com/api/v3/klines*' => Http::response([
             [1730000000000, '90000.00', '90500.00', '89900.00', '90300.00', '12.50', 1730000059999],
         ], 200),
