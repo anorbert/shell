@@ -6,6 +6,13 @@ return [
         'max_age_seconds' => (int) env('SHELL_MARKET_MAX_AGE', 90),
         'symbols' => ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'ADAUSDT', 'DOGEUSDT', 'AVAXUSDT', 'DOTUSDT', 'LTCUSDT', 'LINKUSDT', 'UNIUSDT', 'ATOMUSDT', 'XLMUSDT', 'ALGOUSDT', 'NEARUSDT', 'AAVEUSDT', 'TRXUSDT', 'ETCUSDT', 'BCHUSDT'],
     ],
+    'investments' => [
+        // Live investment payouts remain OFF until legal approval, funding reconciliation,
+        // and production ledger sign-off have all been completed.
+        'payouts_enabled' => (bool) env('SHELL_INVESTMENT_PAYOUTS_ENABLED', false),
+        'legal_approval' => (bool) env('SHELL_INVESTMENT_LEGAL_APPROVED', false),
+        'funding_reconciled' => (bool) env('SHELL_INVESTMENT_FUNDING_RECONCILED', false),
+    ],
     'paper' => [
         'enabled' => (bool) env('SHELL_PAPER_TRADING_ENABLED', true),
         // Real-money execution is a separate, explicit production decision.
