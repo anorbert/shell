@@ -19,3 +19,8 @@ Schedule::command('shell:markets:refresh')
 Schedule::command('shell:paper:settle')
     ->everySecond()
     ->withoutOverlapping(1);
+
+// Investment payout execution is intentionally safety-gated; due rows are blocked and audited until approval.
+Schedule::command('investments:process-payouts')
+    ->everyMinute()
+    ->withoutOverlapping(2);
