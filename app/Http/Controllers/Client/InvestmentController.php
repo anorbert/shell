@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Support\Decimal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -51,14 +52,16 @@ class InvestmentController extends Controller
 
         $data = $request->validate([
             'package_id' => ['required', 'integer', 'exists:investment_packages,id'],
-            'amount_usd' => ['required', 'numeric', 'min:1', 'max:5000000'],
+            'amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/'],
             'method_id' => ['required', 'integer', 'exists:crypto_payment_methods,id'],
-            'asset_amount' => ['required', 'numeric', 'gt:0', 'max:1000000000000000', 'regex:/^(?:[0-9]+)(?:\\.[0-9]{1,8})?$/'],
+            'asset_amount' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,8})?$/'],
             'payment_screenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'terms_accepted' => ['required', 'accepted'],
         ], [
             'payment_screenshot.required' => 'Upload a screenshot showing your completed crypto transfer.',
             'payment_screenshot.image' => 'The payment proof must be a valid image.',
+            'amount_usd.regex' => 'Enter a USD amount with no more than two decimal places.',
+            'asset_amount.regex' => 'Enter a crypto amount with no more than eight decimal places.',
         ]);
 
         $package = DB::table('investment_packages')->where('id', $data['package_id'])
@@ -66,10 +69,18 @@ class InvestmentController extends Controller
         if (!$package) {
             return back()->withErrors(['package_id' => 'This investment package is no longer available.'])->withInput();
         }
-        if ((float) $data['amount_usd'] < (float) $package->min_amount_usd
-            || (float) $data['amount_usd'] > (float) $package->max_amount_usd) {
+
+        $amountUsd = $this->normalizeUsd($data['amount_usd']);
+        if (Decimal::compare($amountUsd, (string) $package->min_amount_usd) < 0
+            || Decimal::compare($amountUsd, (string) $package->max_amount_usd) > 0) {
             return back()->withErrors(['amount_usd' => 'The requested amount is outside this package range.'])->withInput();
         }
+
+        $assetUnits = Decimal::units($data['asset_amount']);
+        if ($assetUnits <= 0) {
+            return back()->withErrors(['asset_amount' => 'The crypto transfer amount must be greater than zero.'])->withInput();
+        }
+        $assetAmount = Decimal::fromUnits($assetUnits);
 
         $method = DB::table('crypto_payment_methods')->where('id', $data['method_id'])
             ->where('deposits_enabled', true)->first();
@@ -82,14 +93,16 @@ class InvestmentController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($request, $data, $package, $method, $proofPath): void {
+            DB::transaction(function () use ($request, $amountUsd, $assetAmount, $package, $method, $proofPath): void {
                 $applicationId = DB::table('investment_applications')->insertGetId([
                     'user_id' => $request->user()->id,
                     'investment_package_id' => $package->id,
-                    'amount_usd' => number_format((float) $data['amount_usd'], 2, '.', ''),
+                    'amount_usd' => $amountUsd,
                     'terms_snapshot' => json_encode([
                         'package_id' => (int) $package->id,
                         'package_name' => (string) $package->name,
+                        'package_min_amount_usd' => (string) $package->min_amount_usd,
+                        'package_max_amount_usd' => (string) $package->max_amount_usd,
                         'principal_lock_days' => (int) $package->duration_days,
                         'profit_period_days' => (int) $package->profit_period_days,
                         'roi_min_percent' => (string) $package->roi_min_percent,
@@ -111,13 +124,13 @@ class InvestmentController extends Controller
                     'wallet_address' => $method->wallet_address,
                     'memo_label' => $method->memo_label,
                     'memo_value' => $method->memo_value,
-                    'asset_amount' => number_format((float) $data['asset_amount'], 8, '.', ''),
+                    'asset_amount' => $assetAmount,
                     'transaction_hash' => null,
                     'proof_path' => $proofPath,
                     'status' => 'pending',
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
-            });
+            }, 3);
         } catch (\Throwable $exception) {
             Storage::disk('local')->delete($proofPath);
             throw $exception;
@@ -125,5 +138,13 @@ class InvestmentController extends Controller
 
         return redirect()->route('investments.index')
             ->with('status', 'Investment deposit submitted. It will remain pending until the blockchain transfer is verified by the operations team.');
+    }
+
+    private function normalizeUsd(string $amount): string
+    {
+        $units = Decimal::units($amount);
+        $cents = intdiv($units, 1000000);
+
+        return intdiv($cents, 100).'.'.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
     }
 }
