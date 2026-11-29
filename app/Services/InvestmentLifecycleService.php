@@ -64,6 +64,9 @@ class InvestmentLifecycleService
 
             $roiNumerator = $this->roiNumerator($approvedPeriodRoi);
             $periodCount = intdiv($lockDays, $periodDays);
+            if ($periodCount > 365) {
+                throw new RuntimeException('This release supports a maximum of 365 scheduled profit periods per investment.');
+            }
             $periodProfit = $this->multiplyRatioSafely((string) $application->amount_usd, $roiNumerator, 1000000);
             $periodProfitUnits = Decimal::units($periodProfit);
             // Check before multiplication so PHP cannot overflow into a float.
