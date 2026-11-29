@@ -19,12 +19,6 @@ class OperationsController extends Controller
         $jobRuns = DB::table('system_job_runs')->orderBy('job_key')->get();
         $marketJob = $jobRuns->firstWhere('job_key', 'market_quotes_refresh');
 
-        $ledgerTotals = DB::table('ledger_entries')->selectRaw(
-            "COALESCE(SUM(CASE WHEN side = 'debit' THEN amount ELSE 0 END), 0) as debit_total"
-        )->selectRaw(
-            "COALESCE(SUM(CASE WHEN side = 'credit' THEN amount ELSE 0 END), 0) as credit_total"
-        )->first();
-
         $unbalancedLedgerTransactions = DB::table(DB::raw(
             "(SELECT ledger_transaction_id, SUM(CASE WHEN side = 'debit' THEN amount ELSE -amount END) AS imbalance
               FROM ledger_entries GROUP BY ledger_transaction_id
@@ -62,7 +56,7 @@ class OperationsController extends Controller
             'audit_action' => ['nullable', 'string', 'max:80'],
             'audit_admin' => ['nullable', 'integer', 'min:1'],
             'audit_from' => ['nullable', 'date_format:Y-m-d'],
-            'audit_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:audit_from'],
+            'audit_to' => array_values(array_filter(['nullable', 'date_format:Y-m-d', $request->filled('audit_from') ? 'after_or_equal:audit_from' : null])),
         ]);
         $auditSearch = trim((string) ($auditInput['audit_q'] ?? ''));
         $auditAction = trim((string) ($auditInput['audit_action'] ?? ''));
