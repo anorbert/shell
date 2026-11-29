@@ -49,7 +49,6 @@
     <section class="invest-intro">
         <h2>Explore investment packages</h2>
         <p>Review the available package terms and submit an application for administrative review. Submit your investment amount and payment screenshot in the package modal.</p>
-        <div class="invest-warning"><strong>Risk and return notice:</strong> ROI ranges shown are proposed package terms only, not guaranteed or independently verified returns. Crypto deposits remain pending until an administrator verifies the transaction. Investment deposits are reviewed by the operations team before they are confirmed.</div>
     </section>
 
     @if($packages->isNotEmpty())
