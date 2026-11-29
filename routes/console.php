@@ -20,7 +20,7 @@ Schedule::command('shell:paper:settle')
     ->everySecond()
     ->withoutOverlapping(1);
 
-// Investment payout execution is intentionally safety-gated; due rows are blocked and audited until approval.
+// Investment payouts settle only after each payout has a funding reservation and all production safety gates pass.
 Schedule::command('investments:process-payouts')
     ->everyMinute()
     ->withoutOverlapping(2);
