@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\Cookie;
+use Illuminate\Support\Facades\DB;
 
 class VisitorConsentController extends Controller
 {
