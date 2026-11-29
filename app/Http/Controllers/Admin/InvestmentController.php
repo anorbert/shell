@@ -383,8 +383,10 @@ class InvestmentController extends Controller
                         throw new RuntimeException('The independently verified on-chain asset amount must match the amount reported by the client.');
                     }
                     if (DB::table('investment_deposits')->where('network', $depositRow->network)
-                        ->where('transaction_hash', $transactionHash)->where('id', '<>', $deposit)->exists()) {
-                        throw new RuntimeException('This blockchain transaction hash has already been used for another investment deposit.');
+                        ->where('transaction_hash', $transactionHash)->where('id', '<>', $deposit)->exists()
+                        || DB::table('investment_deposit_refunds')->where('network', $depositRow->network)
+                            ->where('transaction_hash', $transactionHash)->exists()) {
+                        throw new RuntimeException('This blockchain transaction hash has already been used for another deposit or refund.');
                     }
                 }
 
@@ -518,8 +520,10 @@ class InvestmentController extends Controller
                     throw new RuntimeException('The verified USD and on-chain asset amounts must match the original confirmed deposit.');
                 }
                 if (DB::table('investment_deposits')->where('network', $depositRow->network)
-                    ->where('transaction_hash', $hash)->where('id', '<>', $deposit)->exists()) {
-                    throw new RuntimeException('This blockchain transaction hash has already been used.');
+                    ->where('transaction_hash', $hash)->where('id', '<>', $deposit)->exists()
+                    || DB::table('investment_deposit_refunds')->where('network', $depositRow->network)
+                        ->where('transaction_hash', $hash)->exists()) {
+                    throw new RuntimeException('This blockchain transaction hash has already been used for another deposit or refund.');
                 }
                 if ($depositRow->transaction_hash && strtolower($depositRow->transaction_hash) !== $hash) {
                     throw new RuntimeException('The verified transaction hash must match the existing deposit record.');
