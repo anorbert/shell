@@ -21,6 +21,7 @@ class RegisteredUserController extends Controller
         $code = strtoupper(trim((string) $request->query('ref', '')));
         if ($code !== '' && DB::table('users')->where('referral_code', $code)->where('role', 'client')->exists()) {
             $request->session()->put('referral_code', $code);
+            app(\App\Services\VisitorTrackingService::class)->recordEventForRequest($request, 'referral_captured', ['source' => 'query']);
         }
         return view('auth.register');
     }
@@ -104,6 +105,7 @@ class RegisteredUserController extends Controller
         event(new Registered($user));
         Auth::login($user);
         $request->session()->regenerate();
+        app(\App\Services\VisitorTrackingService::class)->recordEventForRequest($request, 'registration_completed', ['method' => 'email']);
 
         return to_route('dashboard');
     }
