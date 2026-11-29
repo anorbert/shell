@@ -26,14 +26,18 @@
 @media(max-width:760px){.admin-dashboard{gap:14px}.admin-dashboard .quick-links{grid-template-columns:1fr;padding:0 12px 14px}.admin-dashboard .table-wrap{margin:0 12px 14px}.admin-dashboard .panel-head{padding-left:12px;padding-right:12px}.admin-dashboard>.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="admin-dashboard">
-<div class="notice-banner"><span class="notice-icon">!</span><div><strong>Operations control center</strong><p>Monitor demo trading, client accounts, identity reviews and real-wallet requests from one workspace. Verify incoming transfers before crediting deposits and record payout details after funds are sent. Demo trading and real-wallet operations remain separately accounted for.</p></div><span class="mode-tag">MANUAL FUNDING · PAPER TRADING</span></div>
+<div class="notice-banner"><span class="notice-icon">!</span><div><strong>Operations control center</strong><p>Monitor market integrity, client liabilities, identity reviews and platform controls. Wallet totals are ledger balances, not proof of company cash or external reserves. Investment principal and unpaid returns are obligations that must be funded independently.</p><small style="display:block;margin-top:6px;color:#d4a843;font-weight:800;letter-spacing:.08em">IWAWE TECHNOLOGY LTD</small></div><span class="mode-tag">CONTROLLED OPERATIONS</span></div>
 <div class="metric-grid">
     <article class="metric-card"><span class="metric-label">CLIENT ACCOUNTS</span><strong>{{ number_format($clientCount) }}</strong><small>Registered clients</small></article>
     <article class="metric-card"><span class="metric-label">ADMIN ACCOUNTS</span><strong>{{ number_format($adminCount) }}</strong><small>Privileged operators</small></article>
-    <article class="metric-card"><span class="metric-label">FRESH MARKET PAIRS</span><strong>{{ number_format($freshQuoteCount) }}/{{ number_format($configuredMarketCount) }}</strong><small>Quotes within freshness limit</small></article>
+    <article class="metric-card"><span class="metric-label">FRESH MARKET PAIRS</span><strong>{{ number_format($freshQuoteCount) }}/{{ number_format($configuredMarketCount) }}</strong><small>{{ $staleMarketSymbols->count() }} stale or missing</small><a href="{{ route('admin.operations') }}" class="control-reason">Inspect affected pairs →</a></article>
     <article class="metric-card"><span class="metric-label">OPEN PAPER TRADES</span><strong>{{ number_format($openTradeCount) }}</strong><small>{{ number_format($settledTradeCount) }} settled overall</small></article>
-    <article class="metric-card"><span class="metric-label">CLIENT DEMO WALLET BALANCES</span><strong>@money($demoWalletTotal ?? 0) USD</strong><small>Non-cash simulation credits</small></article>
-    <article class="metric-card"><span class="metric-label">CLIENT REAL WALLET BALANCES</span><strong>@money($realWalletTotal ?? 0) USD</strong><small>Confirmed client real-wallet ledger balances</small></article>
+    <article class="metric-card"><span class="metric-label">DEMO WALLET LIABILITY · SIMULATION</span>
+        @forelse($walletLiabilities->where('code', 'PAPER_WALLET') as $wallet)<strong>@money($wallet->balance) {{ $wallet->currency }}</strong>@empty<strong>—</strong>@endforelse
+        <small>Virtual client balances only; not cash</small></article>
+    <article class="metric-card"><span class="metric-label">CLIENT REAL-WALLET LIABILITY</span>
+        @forelse($walletLiabilities->where('code', 'REAL_WALLET') as $wallet)<strong>@money($wallet->balance) {{ $wallet->currency }}</strong>@empty<strong>—</strong>@endforelse
+        <small>Ledger-recorded client balances owed; not company reserves</small></article>
     <article class="metric-card"><span class="metric-label">VERIFIED CLIENTS</span><strong>{{ number_format($verifiedCount) }}</strong><small>Email-verified client accounts</small></article>
     <article class="metric-card"><span class="metric-label">PENDING WALLET REQUESTS</span><strong>{{ number_format($pendingWalletRequests) }}</strong><small>Deposits and withdrawals awaiting action</small></article>
     <article class="metric-card"><span class="metric-label">PENDING KYC REVIEWS</span><strong>{{ number_format($pendingKycCount) }}</strong><small>Identity submissions awaiting verification</small></article>
@@ -44,7 +48,8 @@
         <article class="metric-card"><span class="metric-label">PENDING DEPOSITS</span><strong>{{ number_format($pendingDeposits) }}</strong><small>Awaiting verification</small></article>
         <article class="metric-card"><span class="metric-label">PENDING WITHDRAWALS</span><strong>{{ number_format($pendingWithdrawals) }}</strong><small>Funds reserved for review</small></article>
         <article class="metric-card"><span class="metric-label">ACTIVE INVESTMENTS</span><strong>{{ number_format($activeInvestments) }}</strong><small>@money($principalOutstanding) USD principal outstanding</small></article>
-        <article class="metric-card"><span class="metric-label">UNPAID INVESTMENT PROFIT</span><strong>@money($profitOutstanding) USD</strong><small>Scheduled obligation, not available cash</small></article>
+        <article class="metric-card"><span class="metric-label">UNPAID INVESTMENT PROFIT LIABILITY</span><strong>@money($profitOutstanding) USD</strong><small>Scheduled obligation; not available cash or verified funding</small></article>
+        <article class="metric-card"><span class="metric-label">EXTERNAL RESERVES</span><strong>NOT VERIFIED</strong><small>No connected bank, custodian or blockchain reserve reconciliation is displayed here</small></article>
         <article class="metric-card"><span class="metric-label">OPEN SUPPORT TICKETS</span><strong>{{ number_format($openSupportTickets) }}</strong><small>Open or pending customer requests</small></article>
         <article class="metric-card"><span class="metric-label">FAILED BACKGROUND JOBS</span><strong>{{ number_format($failedJobs) }}</strong><small>Latest recorded job state</small></article>
     </div>
