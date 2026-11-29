@@ -24,3 +24,9 @@ Schedule::command('shell:paper:settle')
 Schedule::command('investments:process-payouts')
     ->everyMinute()
     ->withoutOverlapping(2);
+
+
+// Remove detailed browsing events after 90 days and inactive anonymous profiles after 13 months.
+Schedule::command('shell:visitors:prune')
+    ->dailyAt('03:20')
+    ->withoutOverlapping(10);
