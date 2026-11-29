@@ -34,14 +34,14 @@ test('client can submit an investment application without moving wallet funds', 
     $client = User::factory()->create();
     $packageId = investmentPackage();
     $methodId = investmentCryptoMethod();
-    $ledgerEntriesBefore = DB::table('ledger_entries')->count();
+    Storage::fake('local');\n    $ledgerEntriesBefore = DB::table('ledger_entries')->count();
 
     $this->actingAs($client)->post('/investments/applications', [
         'package_id' => $packageId,
         'amount_usd' => '2500.00',
         'method_id' => $methodId,
         'asset_amount' => '2500.00000000',
-        'transaction_hash' => str_repeat('a', 64),
+        'payment_screenshot' => UploadedFile::fake()->image('transfer-proof.png'),
         'terms_accepted' => '1',
     ])->assertRedirect('/investments')
       ->assertSessionHas('status');
@@ -54,7 +54,7 @@ test('client can submit an investment application without moving wallet funds', 
     ]);
     $this->assertDatabaseHas('investment_deposits', [
         'user_id' => $client->id, 'asset' => 'USDT', 'network' => 'TRC20',
-        'transaction_hash' => str_repeat('a', 64), 'status' => 'pending',
+        'transaction_hash' => null, 'status' => 'pending',
     ]);
     $this->assertDatabaseCount('wallet_requests', 0);
     expect(DB::table('ledger_entries')->count())->toBe($ledgerEntriesBefore);
@@ -70,7 +70,7 @@ test('client cannot apply for an amount outside the selected package range', fun
         'amount_usd' => '900.00',
         'method_id' => $methodId,
         'asset_amount' => '900.00000000',
-        'transaction_hash' => str_repeat('b', 64),
+        'payment_screenshot' => UploadedFile::fake()->image('transfer-proof.png'),
         'terms_accepted' => '1',
     ])->assertSessionHasErrors('amount_usd');
 
