@@ -10,9 +10,9 @@ use RuntimeException;
 
 class InvestmentLifecycleService
 {
-    public function activate(int $applicationId, User $admin, string $approvedPeriodRoi, LedgerService $ledger): int
+    public function activate(int $applicationId, User $admin, string $approvedPeriodRoi, int $profitReconciliationId, LedgerService $ledger, InvestmentFundingService $funding): int
     {
-        return DB::transaction(function () use ($applicationId, $admin, $approvedPeriodRoi, $ledger): int {
+        return DB::transaction(function () use ($applicationId, $admin, $approvedPeriodRoi, $profitReconciliationId, $ledger, $funding): int {
             $application = DB::table('investment_applications')->where('id', $applicationId)->lockForUpdate()->first();
             if (!$application || $application->status !== 'accepted') {
                 throw new RuntimeException('Only an accepted application can be activated.');
@@ -21,6 +21,25 @@ class InvestmentLifecycleService
             if (!$deposit || $deposit->status !== 'confirmed' || Decimal::compare((string) $deposit->verified_amount_usd, (string) $application->amount_usd) !== 0) {
                 throw new RuntimeException('A confirmed deposit matching the full application amount is required.');
             }
+
+            $principalReconciliation = DB::table('investment_treasury_reconciliations')
+                ->where('deposit_id', $deposit->id)
+                ->where('source_type', 'investment_principal')
+                ->where('status', 'active')
+                ->lockForUpdate()->first();
+            if (!$principalReconciliation) {
+                throw new RuntimeException('The verified principal deposit has not been reconciled for this investment.');
+            }
+
+            $profitReconciliation = DB::table('investment_treasury_reconciliations')
+                ->where('id', $profitReconciliationId)
+                ->where('source_type', 'company_profit_reserve')
+                ->where('status', 'active')
+                ->lockForUpdate()->first();
+            if (!$profitReconciliation) {
+                throw new RuntimeException('Select an active, independently reconciled SHELL profit reserve before activation.');
+            }
+
             if (DB::table('investments')->where('application_id', $applicationId)->exists()) {
                 throw new RuntimeException('This application has already been activated.');
             }
@@ -150,6 +169,15 @@ class InvestmentLifecycleService
                 'created_at' => now(), 'updated_at' => now(),
             ]);
 
+            // Reserve every scheduled profit period against the selected SHELL reserve,
+            // and reserve principal against the exact verified deposit reconciliation.
+            $funding->reserveForActivation(
+                $investmentId,
+                (int) $principalReconciliation->id,
+                (int) $profitReconciliation->id,
+                $admin
+            );
+
             DB::table('investment_audit_logs')->insert([
                 'investment_id' => $investmentId,
                 'application_id' => $applicationId,
@@ -164,61 +192,12 @@ class InvestmentLifecycleService
         }, 3);
     }
 
-    public function blockDuePayouts(): int
-    {
-        return DB::transaction(function (): int {
-            $due = DB::table('investment_payouts')
-                ->where('status', 'scheduled')
-                ->where('due_at', '<=', now())
-                ->lockForUpdate()
-                ->get(['id', 'investment_id', 'payout_type', 'is_final']);
-
-            $count = 0;
-            foreach ($due as $payout) {
-                $approvalsReady = config('shell.investments.payouts_enabled')
-                    && config('shell.investments.legal_approval')
-                    && config('shell.investments.funding_reconciled')
-                    && config('shell.investments.ledger_signoff');
-                $reason = $approvalsReady
-                    ? 'Payout held: production settlement execution is not enabled in this release.'
-                    : 'Payout held: legal approval, reconciled funding, ledger sign-off and the payout enable switch are all required.';
-
-                DB::table('investment_payouts')->where('id', $payout->id)->update([
-                    'status' => 'blocked',
-                    'failure_reason' => $reason,
-                    'updated_at' => now(),
-                ]);
-                if ($payout->is_final) {
-                    $maturityUpdated = DB::table('investments')
-                        ->where('id', $payout->investment_id)
-                        ->where('status', 'active')
-                        ->update(['status' => 'settlement_pending', 'updated_at' => now()]);
-                    if ($maturityUpdated) {
-                        DB::table('investment_audit_logs')->insert([
-                            'investment_id' => $payout->investment_id,
-                            'event' => 'maturity_reached_waiting_for_settlement',
-                            'correlation_id' => 'investment:'.$payout->investment_id,
-                            'details' => json_encode(['reason' => 'Principal and final profit are due together; settlement is held by the payout safety gate.'], JSON_THROW_ON_ERROR),
-                            'created_at' => now(),
-                        ]);
-                    }
-                }
-                DB::table('investment_audit_logs')->insert([
-                    'investment_id' => $payout->investment_id,
-                    'event' => 'payout_blocked_by_safety_gate',
-                    'correlation_id' => 'payout:'.$payout->id,
-                    'details' => json_encode([
-                        'payout_id' => $payout->id,
-                        'payout_type' => $payout->payout_type,
-                        'reason' => $reason,
-                    ], JSON_THROW_ON_ERROR),
-                    'created_at' => now(),
-                ]);
-                $count++;
-            }
-
-            return $count;
-        }, 3);
+    public function processDuePayouts(
+        LedgerService $ledger,
+        InvestmentFundingService $funding,
+        ManualWalletService $notifications
+    ): int {
+        return $funding->processDuePayouts($ledger, $notifications);
     }
 
     private function multiplyRatioSafely(string $amount, int $numerator, int $denominator): string
