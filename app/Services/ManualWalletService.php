@@ -9,7 +9,7 @@ use RuntimeException;
 
 class ManualWalletService
 {
-    public function __construct(private readonly LedgerService $ledger) {}
+    public function __construct(private readonly LedgerService $ledger, private readonly PlatformControlService $controls) {}
 
     public function notifyUser(User $user, string $key, string $title, string $body, array $data = []): void
     {
