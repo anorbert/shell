@@ -18,10 +18,14 @@ class InvestmentController extends Controller
             ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
             ->leftJoin('users as reviewers', 'reviewers.id', '=', 'investment_applications.reviewed_by')
             ->leftJoin('investments', 'investments.application_id', '=', 'investment_applications.id')
+            ->leftJoin('investment_deposits as application_deposits', 'application_deposits.investment_application_id', '=', 'investment_applications.id')
             ->select('investment_applications.*', 'users.name as client_name', 'users.email as client_email',
                 'investment_packages.name as package_name', 'investment_packages.duration_days', 'investment_packages.profit_period_days',
                 'investment_packages.roi_min_percent', 'investment_packages.roi_max_percent',
-                'reviewers.name as reviewer_name', 'investments.id as investment_id')
+                'reviewers.name as reviewer_name', 'investments.id as investment_id',
+                'application_deposits.id as linked_deposit_id', 'application_deposits.status as deposit_status',
+                'application_deposits.verified_amount_usd as deposit_verified_amount',
+                'application_deposits.asset as deposit_asset', 'application_deposits.network as deposit_network')
             ->orderByRaw("CASE WHEN investment_applications.status = 'pending' THEN 0 ELSE 1 END")
             ->latest('investment_applications.created_at')->paginate(25, ['*'], 'applications_page');
 
