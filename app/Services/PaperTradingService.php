@@ -12,7 +12,8 @@ class PaperTradingService
 {
     public function __construct(
         private LedgerService $ledger,
-        private MarketQuoteService $markets
+        private MarketQuoteService $markets,
+        private PlatformControlService $controls
     ) {}
 
     public function open(User $user, string $symbol, string $direction, string $stake, int $duration, string $key, string $environment = 'demo'): int
