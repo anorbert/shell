@@ -220,6 +220,112 @@ class InvestmentController extends Controller
         ]);
     }
 
+    public function refundDeposit(Request $request, int $deposit)
+    {
+        $data = $request->validate([
+            'refund_amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,2})?$/'],
+            'refund_asset_amount' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,8})?$/'],
+            'transaction_hash' => ['required', 'string', 'regex:/^(?:0x)?[A-Fa-f0-9]{64}$/'],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
+            'refund_sent' => ['required', 'accepted'],
+        ]);
+
+        try {
+            DB::transaction(function () use ($request, $deposit, $data): void {
+                $depositRow = DB::table('investment_deposits')->where('id', $deposit)->lockForUpdate()->first();
+                if (!$depositRow || $depositRow->status !== 'confirmed'
+                    || DB::table('investment_deposit_refunds')->where('deposit_id', $deposit)->exists()) {
+                    throw new RuntimeException('Only a confirmed, not-yet-refunded investment deposit can be refunded.');
+                }
+
+                $application = DB::table('investment_applications')
+                    ->where('id', $depositRow->investment_application_id)->lockForUpdate()->first();
+                if (!$application || !in_array($application->status, ['pending', 'accepted'], true)
+                    || DB::table('investments')->where('application_id', $application->id)->exists()) {
+                    throw new RuntimeException('This application has already been rejected or activated. Activated principal must follow its maturity terms.');
+                }
+
+                $principalReconciliation = DB::table('investment_treasury_reconciliations')
+                    ->where('deposit_id', $deposit)->where('source_type', 'investment_principal')
+                    ->where('status', 'active')->lockForUpdate()->first();
+                if (!$principalReconciliation || !$depositRow->transaction_hash || !$depositRow->verified_asset_amount) {
+                    throw new RuntimeException('Verify and reconcile the original blockchain deposit before recording its refund.');
+                }
+
+                if (DB::table('investment_funding_reservations')
+                    ->where('reconciliation_reference', $principalReconciliation->reference)
+                    ->whereIn('status', ['reserved', 'consumed'])->exists()) {
+                    throw new RuntimeException('This principal is already reserved for an activated investment and cannot use the pre-activation refund path.');
+                }
+
+                $refundUsd = $this->normalizeUsd($data['refund_amount_usd']);
+                $refundAsset = Decimal::fromUnits(Decimal::units($data['refund_asset_amount']));
+                $refundHash = strtolower($data['transaction_hash']);
+                if (Decimal::compare($refundUsd, (string) $depositRow->verified_amount_usd) !== 0
+                    || Decimal::compare($refundAsset, (string) $depositRow->verified_asset_amount) !== 0) {
+                    throw new RuntimeException('The refund must return the full independently verified USD value and original crypto asset amount.');
+                }
+                if (DB::table('investment_deposit_refunds')->where('network', $depositRow->network)
+                    ->where('transaction_hash', $refundHash)->exists()) {
+                    throw new RuntimeException('This refund transaction hash has already been recorded.');
+                }
+
+                DB::table('investment_deposit_refunds')->insert([
+                    'deposit_id' => $deposit,
+                    'asset' => strtoupper($depositRow->asset),
+                    'network' => $depositRow->network,
+                    'refund_asset_amount' => $refundAsset,
+                    'refund_amount_usd' => $refundUsd,
+                    'transaction_hash' => $refundHash,
+                    'reference' => $data['reference'] ? trim($data['reference']) : null,
+                    'admin_note' => $data['admin_note'],
+                    'refunded_by' => $request->user()->id,
+                    'refunded_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('investment_deposits')->where('id', $deposit)->update([
+                    'status' => 'refunded',
+                    'updated_at' => now(),
+                ]);
+                DB::table('investment_treasury_reconciliations')->where('id', $principalReconciliation->id)->update([
+                    'status' => 'revoked',
+                    'updated_at' => now(),
+                ]);
+                DB::table('investment_applications')->where('id', $application->id)->update([
+                    'status' => 'rejected',
+                    'admin_note' => 'Refund completed before activation: '.$data['admin_note'],
+                    'reviewed_by' => $request->user()->id,
+                    'reviewed_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('investment_audit_logs')->insert([
+                    'application_id' => $application->id,
+                    'actor_id' => $request->user()->id,
+                    'event' => 'deposit_refunded_and_application_rejected',
+                    'correlation_id' => 'deposit:'.$deposit,
+                    'details' => json_encode([
+                        'deposit_id' => $deposit,
+                        'refund_transaction_hash' => $refundHash,
+                        'refund_asset_amount' => $refundAsset,
+                        'refund_amount_usd' => $refundUsd,
+                        'refund_reference' => $data['reference'] ?? null,
+                        'principal_reconciliation_reference' => $principalReconciliation->reference,
+                        'admin_note' => $data['admin_note'],
+                    ], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+            }, 3);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['deposit' => $exception->getMessage()]);
+        }
+
+        return back()->with('status', 'External crypto refund recorded and the unactivated application rejected. No trading wallet was credited.');
+    }
+
     public function reviewDeposit(Request $request, int $deposit)
     {
         $data = $request->validate([
