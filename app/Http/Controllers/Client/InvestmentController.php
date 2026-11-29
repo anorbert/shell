@@ -80,6 +80,17 @@ class InvestmentController extends Controller
                     'user_id' => $request->user()->id,
                     'investment_package_id' => $package->id,
                     'amount_usd' => number_format((float) $data['amount_usd'], 2, '.', ''),
+                    'terms_snapshot' => json_encode([
+                        'package_id' => (int) $package->id,
+                        'package_name' => (string) $package->name,
+                        'principal_lock_days' => (int) $package->duration_days,
+                        'profit_period_days' => (int) $package->profit_period_days,
+                        'roi_min_percent' => (string) $package->roi_min_percent,
+                        'roi_max_percent' => (string) $package->roi_max_percent,
+                        'calculation_method' => 'simple',
+                        'payout_frequency_control' => 'admin',
+                        'loss_allocation' => 'shell',
+                    ], JSON_THROW_ON_ERROR),
                     'status' => 'pending',
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
