@@ -134,6 +134,7 @@ class GoogleAuthController extends Controller
 
             Auth::login($user);
             $request->session()->regenerate();
+            app(\App\Services\VisitorTrackingService::class)->recordEventForRequest($request, 'login_completed', ['method' => 'google']);
 
             DB::table('user_login_events')->insert([
                 'user_id' => $user->id,
