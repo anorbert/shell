@@ -109,7 +109,7 @@
         @if($investments->isEmpty())
             <div class="invest-empty">No investment has been activated yet. An application becomes active only after payment verification, application approval and admin activation.</div>
         @else
-        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>PRINCIPAL LOCKED</th><th>ROI EVERY {{ $investment->profit_period_days ?? 'N' }} DAYS</th><th>PAYOUT INTERVAL</th><th>PROJECTED PROFIT</th><th>PROFIT PAID</th><th>MATURITY</th><th>STATUS</th></tr></thead><tbody>
+        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>PRINCIPAL LOCKED</th><th>APPROVED ROI RATE</th><th>PROFIT EVERY</th><th>PROJECTED PROFIT</th><th>PROFIT PAID</th><th>MATURITY</th><th>STATUS</th></tr></thead><tbody>
         @foreach($investments as $investment)
             @php($investmentTerms = json_decode($investment->terms_snapshot, true) ?: [])
             <tr><td><strong>{{ $investmentTerms['package_name'] ?? $investment->package_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">#{{ $investment->id }}</small></td>
@@ -128,7 +128,7 @@
             <tr><td>{{ strtoupper($payout->payout_type) }}{{ $payout->is_final ? ' · FINAL' : '' }}</td><td>{{ $payout->sequence_number }}</td>
             <td>{{ \Illuminate\Support\Carbon::parse($payout->due_at)->format('d M Y, H:i') }}</td><td>$ {{ ($formatInvestmentNumber)($payout->amount_due) }}</td>
             <td><span class="invest-status {{ $payout->status === 'blocked' ? 'rejected' : ($payout->status === 'paid' ? 'confirmed' : 'pending') }}">{{ $payout->status }}</span></td>
-            <td>{{ $payout->failure_reason ?: ($payout->is_final ? 'Final profit and principal are scheduled for one maturity settlement' : 'Scheduled profit period') }}</td></tr>
+            <td>{{ $payout->failure_reason ?: ($payout->is_final ? 'Final profit and principal are scheduled for one maturity settlement' : 'Scheduled profit payout') }}</td></tr>
         @empty<tr><td colspan="6" class="invest-empty">No payout schedule is available yet.</td></tr>@endforelse
         </tbody></table></div>
     </section>
@@ -137,10 +137,10 @@
 
     <section class="invest-panel">
         <div class="invest-panel-head"><h2>My investment applications</h2></div>
-        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>REQUESTED AMOUNT</th><th>LOCK / PROFIT PERIOD</th><th>SUBMITTED</th><th>APPLICATION</th><th>DEPOSIT</th><th>ASSET / NETWORK</th><th>PAYMENT PROOF</th><th>ADMIN NOTE</th></tr></thead><tbody>
+        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>REQUESTED AMOUNT</th><th>LOCK / PROFIT SCHEDULE</th><th>SUBMITTED</th><th>APPLICATION</th><th>DEPOSIT</th><th>ASSET / NETWORK</th><th>PAYMENT PROOF</th><th>ADMIN NOTE</th></tr></thead><tbody>
         @forelse($applications as $application)
             @php($applicationTerms = $application->terms_snapshot ? json_decode($application->terms_snapshot, true) : [])
-            <tr><td><strong>{{ $applicationTerms['package_name'] ?? $application->package_name }}</strong></td><td>$ {{ ($formatInvestmentNumber)($application->amount_usd) }}</td><td>{{ $applicationTerms['principal_lock_days'] ?? $application->duration_days }} / {{ $applicationTerms['profit_period_days'] ?? $application->duration_days }} days</td><td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $application->status }}">{{ $application->status }}</span></td><td><span class="invest-status {{ $application->deposit_status }}">{{ $application->deposit_status ?: 'not submitted' }}</span></td><td>{{ $application->deposit_asset ? $application->deposit_asset . ' · ' . $application->deposit_network : '—' }}</td><td style="max-width:220px;overflow-wrap:anywhere">{{ $application->proof_path ? 'Screenshot submitted' : '—' }}@if($application->transaction_hash)<small style="display:block;color:#67d6a2">On-chain transfer verified</small><code style="font-size:9px">{{ substr($application->transaction_hash, 0, 16) }}…</code><small style="display:block">Verified {{ $application->verified_asset_amount }} {{ $application->deposit_asset }} · USD {{ $application->verified_amount_usd }}</small>@endif</td><td>{{ $application->admin_note ?: '—' }}</td></tr>
+            <tr><td><strong>{{ $applicationTerms['package_name'] ?? $application->package_name }}</strong></td><td>$ {{ ($formatInvestmentNumber)($application->amount_usd) }}</td><td>{{ $applicationTerms['principal_lock_days'] ?? $application->duration_days }} days lock · every {{ $applicationTerms['profit_period_days'] ?? $application->duration_days }} days</td><td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $application->status }}">{{ $application->status }}</span></td><td><span class="invest-status {{ $application->deposit_status }}">{{ $application->deposit_status ?: 'not submitted' }}</span></td><td>{{ $application->deposit_asset ? $application->deposit_asset . ' · ' . $application->deposit_network : '—' }}</td><td style="max-width:220px;overflow-wrap:anywhere">{{ $application->proof_path ? 'Screenshot submitted' : '—' }}@if($application->transaction_hash)<small style="display:block;color:#67d6a2">On-chain transfer verified</small><code style="font-size:9px">{{ substr($application->transaction_hash, 0, 16) }}…</code><small style="display:block">Verified {{ $application->verified_asset_amount }} {{ $application->deposit_asset }} · USD {{ $application->verified_amount_usd }}</small>@endif</td><td>{{ $application->admin_note ?: '—' }}</td></tr>
         @empty<tr><td colspan="9" class="invest-empty">You have not submitted an investment application.</td></tr>@endforelse
         </tbody></table></div>
         <div style="padding:12px 16px">{{ $applications->links() }}</div>
