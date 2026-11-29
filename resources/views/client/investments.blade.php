@@ -98,10 +98,10 @@
 
     <section class="invest-panel">
         <div class="invest-panel-head"><h2>My investment applications</h2></div>
-        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>REQUESTED AMOUNT</th><th>DURATION</th><th>SUBMITTED</th><th>STATUS</th><th>ADMIN NOTE</th></tr></thead><tbody>
+        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>REQUESTED AMOUNT</th><th>DURATION</th><th>SUBMITTED</th><th>APPLICATION</th><th>DEPOSIT</th><th>ASSET / NETWORK</th><th>TRANSACTION HASH</th><th>ADMIN NOTE</th></tr></thead><tbody>
         @forelse($applications as $application)
             <tr><td><strong>{{ $application->package_name }}</strong></td><td>$ {{ ($formatInvestmentNumber)($application->amount_usd) }}</td><td>{{ $application->duration_days }} days</td><td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $application->status }}">{{ $application->status }}</span></td><td>{{ $application->admin_note ?: '—' }}</td></tr>
-        @empty<tr><td colspan="6" class="invest-empty">You have not submitted an investment application.</td></tr>@endforelse
+        @empty<tr><td colspan="9" class="invest-empty">You have not submitted an investment application.</td></tr>@endforelse
         </tbody></table></div>
         <div style="padding:12px 16px">{{ $applications->links() }}</div>
     </section>
@@ -190,6 +190,7 @@ document.addEventListener('DOMContentLoaded', function () {
             form.querySelector('[data-invest-method-id]').value = button.dataset.methodId || '';
             details.hidden = false;
             details.querySelectorAll("input").forEach(el => el.disabled = false);
+            details.querySelectorAll("input").forEach(el => el.disabled = false);
             details.querySelector('[data-invest-asset]').textContent = button.dataset.asset || '';
             details.querySelector('[data-invest-network]').textContent = button.dataset.network || '';
             details.querySelector('[data-invest-address]').textContent = button.dataset.address || '';
@@ -212,3 +213,6 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endsection
+@push('scripts')
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+@endpush
