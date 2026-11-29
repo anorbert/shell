@@ -110,7 +110,8 @@
         @else
         <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>PRINCIPAL LOCKED</th><th>ROI / PERIOD</th><th>PROFIT PERIOD</th><th>PROJECTED PROFIT</th><th>PROFIT PAID</th><th>MATURITY</th><th>STATUS</th></tr></thead><tbody>
         @foreach($investments as $investment)
-            <tr><td><strong>{{ $investment->package_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">#{{ $investment->id }}</small></td>
+            @php($investmentTerms = json_decode($investment->terms_snapshot, true) ?: [])
+            <tr><td><strong>{{ $investmentTerms['package_name'] ?? $investment->package_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">#{{ $investment->id }}</small></td>
             <td>$ {{ ($formatInvestmentNumber)($investment->principal_amount) }} · {{ $investment->principal_lock_days }} days</td>
             <td>{{ ($formatInvestmentNumber)($investment->period_roi_percent) }}%</td><td>Every {{ $investment->profit_period_days }} days</td>
             <td>$ {{ ($formatInvestmentNumber)($investment->total_profit_due) }}</td><td>$ {{ ($formatInvestmentNumber)($investment->total_profit_paid) }}</td>
