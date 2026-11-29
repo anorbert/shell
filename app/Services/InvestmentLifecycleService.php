@@ -73,6 +73,9 @@ class InvestmentLifecycleService
                     'period_profit' => $periodProfit,
                     'total_profit_due' => $totalProfit,
                     'activation_rule' => 'periods_start_at_activation',
+                    'payout_frequency_control' => 'admin',
+                    'payout_rule' => 'profit_due_at_each_completed_period; final_profit_combined_with_principal_at_maturity',
+                    'loss_allocation' => 'shell',
                 ], JSON_THROW_ON_ERROR),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
