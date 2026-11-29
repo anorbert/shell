@@ -1,7 +1,7 @@
 @php($analyticsChoice = request()->cookie('shell_analytics_consent'))
 <div id="visitorConsent" role="dialog" aria-label="Analytics preferences" @if($analyticsChoice) hidden @endif style="position:fixed;z-index:9999;left:18px;bottom:18px;width:min(440px,calc(100vw - 36px));padding:18px;background:#101d2d;border:1px solid #c7a45e55;border-radius:14px;box-shadow:0 18px 60px #0009;color:#eaf0f7">
     <strong style="display:block;font-size:13px;margin-bottom:7px">Your privacy choices</strong>
-    <p style="font-size:11px;line-height:1.55;color:#aab7c7;margin:0 0 13px">SHELL can use optional analytics to understand website visits and improve the experience. Analytics uses a pseudonymous browser identifier. We do not store raw IP addresses or full browsing query strings. Detailed activity is retained for up to 90 days; inactive anonymous profiles are removed after 13 months. Essential site functions work either way.</p>
+    <p style="font-size:11px;line-height:1.55;color:#aab7c7;margin:0 0 13px">We use optional analytics to improve SHELL. You can accept or reject analytics; essential site features work either way.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-consent-choice="accepted" class="button button-primary">Allow analytics</button><button type="button" data-consent-choice="rejected" class="button button-quiet">Reject optional analytics</button></div>
 </div>
 <button type="button" id="visitorPrivacySettings" @if(!$analyticsChoice) hidden @endif style="position:fixed;z-index:9998;left:18px;bottom:18px;border:1px solid #c7a45e66;border-radius:20px;padding:8px 12px;background:#101d2d;color:#d7bd86;font-size:10px;cursor:pointer">Privacy settings</button>
