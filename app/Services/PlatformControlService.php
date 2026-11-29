@@ -45,7 +45,10 @@ class PlatformControlService
 
     public function states(): array
     {
-        $rows = DB::table('platform_controls')->get()->keyBy('control_key');
+        $rows = DB::table('platform_controls')
+            ->leftJoin('users', 'users.id', '=', 'platform_controls.updated_by')
+            ->select('platform_controls.*', 'users.name as updated_by_name')
+            ->get()->keyBy('control_key');
         $states = [];
 
         foreach ($this->defaults() as $key => $definition) {
@@ -55,7 +58,7 @@ class PlatformControlService
                 'enabled' => $this->enabled($key),
                 'baseline_enabled' => $definition['baseline'],
                 'reason' => $row?->reason,
-                'updated_at' => $row?->updated_at,
+                'updated_at' => $row?->updated_at,\n                'updated_by_name' => $row?->updated_by_name,
             ];
         }
 
@@ -72,15 +75,21 @@ class PlatformControlService
             throw new RuntimeException('This capability is disabled by the deployment safety configuration and cannot be enabled from the dashboard.');
         }
 
-        DB::table('platform_controls')->updateOrInsert(
-            ['control_key' => $key],
-            [
-                'is_enabled' => $enabled,
-                'reason' => trim($reason),
-                'updated_by' => $adminId,
+        $values = [
+            'is_enabled' => $enabled,
+            'reason' => trim($reason),
+            'updated_by' => $adminId,
+            'updated_at' => now(),
+        ];
+
+        $exists = DB::table('platform_controls')->where('control_key', $key)->exists();
+        if ($exists) {
+            DB::table('platform_controls')->where('control_key', $key)->update($values);
+        } else {
+            DB::table('platform_controls')->insert($values + [
+                'control_key' => $key,
                 'created_at' => now(),
-                'updated_at' => now(),
-            ]
-        );
+            ]);
+        }
     }
 }
