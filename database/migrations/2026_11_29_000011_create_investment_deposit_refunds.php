@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('deposit_id')->unique()->constrained('investment_deposits')->restrictOnDelete();
             $table->string('asset', 12);
-            $table->string('network', 40);
+            $table->string('network', 80);
             $table->decimal('refund_asset_amount', 30, 8);
             $table->decimal('refund_amount_usd', 20, 8);
             $table->string('transaction_hash', 100);
