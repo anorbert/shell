@@ -224,7 +224,7 @@ test('profit periods credit the real wallet once and maturity combines final pro
     expect(app(LedgerService::class)->normalBalanceUnits($walletId))->toBe(5000000000);
 
     Carbon::setTestNow(now()->addDays(31));
-    expect(lifecycleProcessDue())->toBe(2);
+    expect(lifecycleProcessDue())->toBe(3);
     expect(lifecycleProcessDue())->toBe(0);
     Carbon::setTestNow();
 
