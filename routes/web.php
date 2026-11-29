@@ -4,10 +4,12 @@ use App\Http\Controllers\Client\DashboardController as ClientDashboardController
 use App\Http\Controllers\Guests\HomeController;
 use App\Http\Controllers\Guests\SupportChatController;
 use App\Http\Controllers\Guests\VisitorConsentController;
+use App\Http\Controllers\Guests\VisitorEventController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
 Route::post('/visitor/consent', [VisitorConsentController::class, 'update'])->middleware('throttle:10,1')->name('visitor.consent');
+Route::post('/visitor/events', [VisitorEventController::class, 'store'])->middleware('throttle:30,1')->name('visitor.events');
 
 Route::prefix('support/chat')->name('guest.support.')->controller(SupportChatController::class)->group(function () {
     Route::post('/', 'start')->middleware('throttle:3,1')->name('start');
