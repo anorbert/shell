@@ -3,6 +3,29 @@
 @section('eyebrow', 'ADMINISTRATION')
 @section('heading', 'Platform overview')
 @section('content')
+<style>
+.admin-dashboard{display:grid;gap:20px}
+.admin-dashboard>.notice-banner{border:1px solid rgba(212,168,67,.22);background:linear-gradient(115deg,rgba(212,168,67,.09),rgba(15,23,42,.22))}
+.admin-dashboard>.metric-grid{gap:13px}
+.admin-dashboard>.metric-grid .metric-card{min-height:116px;border:1px solid rgba(148,163,184,.12);background:linear-gradient(145deg,rgba(30,41,59,.78),rgba(15,23,42,.62));transition:transform .18s ease,border-color .18s ease}
+.admin-dashboard>.metric-grid .metric-card:hover{transform:translateY(-2px);border-color:rgba(212,168,67,.3)}
+.admin-dashboard .panel{border:1px solid rgba(148,163,184,.13);background:linear-gradient(145deg,rgba(15,23,42,.92),rgba(10,18,34,.88));overflow:hidden}
+.admin-dashboard .panel-head{align-items:center;gap:12px;flex-wrap:wrap}
+.admin-dashboard .panel-head h2{letter-spacing:-.02em}
+.admin-dashboard .metric-card strong{font-variant-numeric:tabular-nums}
+.admin-dashboard .quick-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 20px 20px}
+.admin-dashboard .quick-links>a{border:1px solid rgba(148,163,184,.13);border-radius:12px;background:rgba(30,41,59,.35);padding:14px;transition:border-color .18s ease,background .18s ease,transform .18s ease}
+.admin-dashboard .quick-links>a:hover{border-color:rgba(212,168,67,.36);background:rgba(212,168,67,.06);transform:translateY(-1px)}
+.admin-dashboard .quick-links .quick-icon{width:38px;height:38px;border-radius:11px;background:rgba(212,168,67,.1);color:#d4a843;display:grid;place-items:center;font-size:18px}
+.admin-dashboard .table-wrap{margin:0 20px 18px;border-radius:12px}
+.admin-dashboard .data-table th,.admin-dashboard .table-status{white-space:nowrap}
+.admin-dashboard .control-reason{display:block;margin-top:4px;color:#94a3b8;font-size:11px;max-width:260px;white-space:normal}
+.admin-dashboard .control-form{min-width:260px}
+.admin-dashboard .control-form input[type=text]{min-width:150px;max-width:190px}
+.admin-dashboard .panel .muted{max-width:620px;line-height:1.5}
+@media(max-width:760px){.admin-dashboard{gap:14px}.admin-dashboard .quick-links{grid-template-columns:1fr;padding:0 12px 14px}.admin-dashboard .table-wrap{margin:0 12px 14px}.admin-dashboard .panel-head{padding-left:12px;padding-right:12px}.admin-dashboard>.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="admin-dashboard">
 <div class="notice-banner"><span class="notice-icon">!</span><div><strong>Operations control center</strong><p>Monitor demo trading, client accounts, identity reviews and real-wallet requests from one workspace. Verify incoming transfers before crediting deposits and record payout details after funds are sent. Demo trading and real-wallet operations remain separately accounted for.</p></div><span class="mode-tag">MANUAL FUNDING · PAPER TRADING</span></div>
 <div class="metric-grid">
     <article class="metric-card"><span class="metric-label">CLIENT ACCOUNTS</span><strong>{{ number_format($clientCount) }}</strong><small>Registered clients</small></article>
@@ -15,7 +38,7 @@
     <article class="metric-card"><span class="metric-label">PENDING WALLET REQUESTS</span><strong>{{ number_format($pendingWalletRequests) }}</strong><small>Deposits and withdrawals awaiting action</small></article>
     <article class="metric-card"><span class="metric-label">PENDING KYC REVIEWS</span><strong>{{ number_format($pendingKycCount) }}</strong><small>Identity submissions awaiting verification</small></article>
 </div>
-<section class="panel">
+<section class="panel admin-attention-panel">
     <div class="panel-head"><div><span class="eyebrow">OPERATIONAL EXPOSURE</span><h2>Items requiring attention</h2></div><a class="button button-secondary" href="{{ route('admin.operations') }}">Open operations room</a></div>
     <div class="metric-grid">
         <article class="metric-card"><span class="metric-label">PENDING DEPOSITS</span><strong>{{ number_format($pendingDeposits) }}</strong><small>Awaiting verification</small></article>
@@ -26,16 +49,16 @@
         <article class="metric-card"><span class="metric-label">FAILED BACKGROUND JOBS</span><strong>{{ number_format($failedJobs) }}</strong><small>Latest recorded job state</small></article>
     </div>
 </section>
-<section class="panel">
+<section class="panel admin-control-panel">
     <div class="panel-head"><div><span class="eyebrow">EMERGENCY CONTROLS</span><h2>Platform availability</h2><p class="muted">Controls are enforced server-side. Deployment-level disabled capabilities cannot be enabled here.</p></div></div>
     @if($errors->has('platform_control'))<div class="form-error">{{ $errors->first('platform_control') }}</div>@endif
     <div class="table-wrap"><table class="data-table"><thead><tr><th>CAPABILITY</th><th>STATUS</th><th>DEPLOYMENT GATE</th><th>CONTROL</th></tr></thead><tbody>
     @foreach($controls as $key => $control)
-        <tr><td><strong>{{ $control['label'] }}</strong>@if($control['reason'])<small>{{ $control['reason'] }}</small>@endif</td>
+        <tr><td><strong>{{ $control['label'] }}</strong>@if($control['reason'])<small class="control-reason">{{ $control['reason'] }}</small>@endif</td>
             <td><span class="table-status {{ $control['enabled'] ? 'verified' : 'failed' }}">{{ $control['enabled'] ? 'ENABLED' : 'PAUSED' }}</span></td>
             <td>{{ $control['baseline_enabled'] ? 'Permitted by environment' : 'Disabled by environment' }}</td>
             <td>@if($control['baseline_enabled'])
-                <form method="POST" action="{{ route('admin.controls.update', $key) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">@csrf
+                <form class="control-form" method="POST" action="{{ route('admin.controls.update', $key) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">@csrf
                     <input type="hidden" name="enabled" value="{{ $control['enabled'] ? '0' : '1' }}">
                     <input type="text" name="reason" required minlength="5" maxlength="500" placeholder="Reason for change" style="max-width:190px">
                     <button class="button {{ $control['enabled'] ? 'button-danger' : 'button-primary' }}" type="submit" onclick="return confirm('Confirm {{ $control['enabled'] ? 'pausing' : 'enabling' }} {{ strtolower($control['label']) }}?')">{{ $control['enabled'] ? 'Pause' : 'Enable' }}</button>
@@ -58,4 +81,5 @@
 @forelse($latestTrades as $trade)<tr><td><strong>{{ $trade->client_name }}</strong><small>{{ $trade->client_email }}</small></td><td>{{ $trade->symbol }}</td><td>{{ $trade->direction }}</td><td>@money($trade->stake) {{ $trade->wallet_currency ?? config('shell.paper.currency','USD') }}</td><td>{{ $trade->opened_at }}</td><td><span class="table-status {{ $trade->status === 'open' ? 'pending' : 'verified' }}">{{ strtoupper($trade->status) }}</span></td></tr>
 @empty<tr><td colspan="6" class="table-empty">No paper trades have been opened.</td></tr>@endforelse
 </tbody></table></div></section>
+</div>
 @endsection
