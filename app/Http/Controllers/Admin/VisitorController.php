@@ -50,6 +50,13 @@ class VisitorController extends Controller
             ->first();
         abort_unless($profile, 404);
 
+        DB::table('visitor_access_audit_logs')->insert([
+            'admin_id' => auth()->id(),
+            'visitor_profile_id' => $profile->id,
+            'visitor_key' => $profile->visitor_key,
+            'accessed_at' => now(),
+        ]);
+
         $sessions = DB::table('visitor_sessions')->where('visitor_profile_id', $visitor)->orderByDesc('started_at')->limit(50)->get();
         $events = DB::table('visitor_events')->where('visitor_profile_id', $visitor)->orderByDesc('occurred_at')->limit(150)->get();
         $support = DB::table('support_tickets')
