@@ -114,7 +114,7 @@
             <td>$ {{ ($formatInvestmentNumber)($investment->principal_amount) }} · {{ $investment->principal_lock_days }} days</td>
             <td>{{ ($formatInvestmentNumber)($investment->period_roi_percent) }}%</td><td>Every {{ $investment->profit_period_days }} days</td>
             <td>$ {{ ($formatInvestmentNumber)($investment->total_profit_due) }}</td><td>$ {{ ($formatInvestmentNumber)($investment->total_profit_paid) }}</td>
-            <td>{{ \Illuminate\Support\Carbon::parse($investment->matures_at)->format('d M Y, H:i') }}</td><td><span class="invest-status accepted">{{ $investment->status }}</span></td></tr>
+            <td>{{ \Illuminate\Support\Carbon::parse($investment->matures_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $investment->status }}">{{ str_replace("_", " ", $investment->status) }}</span></td></tr>
         @endforeach
         </tbody></table></div>
         @endif
