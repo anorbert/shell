@@ -53,7 +53,7 @@
                 <div class="ia-modal-actions"><button class="ia-btn" type="submit">Record verified profit reserve</button></div>
             </form>
         </div>
-        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>SOURCE</th><th>REFERENCE</th><th>RECONCILED</th><th>ALLOCATED</th><th>AVAILABLE</th><th>STATUS</th><th>VERIFIED BY</th></tr></thead><tbody>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>SOURCE</th><th>REFERENCE</th><th>RECONCILED</th><th>ALLOCATED</th><th>AVAILABLE</th><th>STATUS</th><th>VERIFIED BY</th><th>ACTION</th></tr></thead><tbody>
         @forelse($fundingReconciliations as $reconciliation)
             <tr><td>{{ $reconciliation->source_type === 'company_profit_reserve' ? 'SHELL profit reserve' : 'Investment principal' }}</td>
                 <td><strong>{{ $reconciliation->reference }}</strong><small class="ia-subtle">{{ $reconciliation->admin_note }}</small></td>
@@ -61,8 +61,26 @@
                 <td>$ {{ number_format((float)$reconciliation->allocated_amount, 2) }} USD</td>
                 <td><strong>$ {{ number_format((float)$reconciliation->available_amount, 2) }}</strong></td>
                 <td><span class="ia-status {{ $reconciliation->status }}">{{ $reconciliation->status }}</span></td>
-                <td>{{ $reconciliation->verifier_name ?: 'Administrator' }}<small class="ia-subtle">{{ $reconciliation->verified_at }}</small></td></tr>
-        @empty<tr><td colspan="7" class="ia-empty">No investment treasury reconciliations recorded.</td></tr>@endforelse
+                <td>{{ $reconciliation->verifier_name ?: 'Administrator' }}<small class="ia-subtle">{{ $reconciliation->verified_at }}</small></td>
+                <td>
+                    @if($reconciliation->source_type === 'company_profit_reserve' && $reconciliation->status === 'active' && (float)$reconciliation->allocated_amount <= 0)
+                        <button class="ia-btn danger" type="button" data-modal-open="ia-revoke-reserve-{{ $reconciliation->id }}">Revoke reserve</button>
+                        <dialog class="ia-modal" id="ia-revoke-reserve-{{ $reconciliation->id }}">
+                            <div class="ia-modal-head"><div><h2>Revoke unused profit reserve</h2><p>{{ $reconciliation->reference }}</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
+                            <div class="ia-modal-body">
+                                <form method="POST" action="{{ route('admin.investments.treasury-reconciliations.revoke', $reconciliation->id) }}" class="ia-review">@csrf
+                                    <textarea name="admin_note" minlength="10" maxlength="2000" placeholder="Why is this reconciliation being revoked?" required></textarea>
+                                    <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn danger" type="submit">Revoke reserve</button></div>
+                                </form>
+                            </div>
+                        </dialog>
+                    @elseif($reconciliation->status === 'revoked')
+                        <small class="ia-subtle">Revoked</small>
+                    @else
+                        <small class="ia-subtle">Allocated to payout obligations</small>
+                    @endif
+                </td></tr>
+        @empty<tr><td colspan="8" class="ia-empty">No investment treasury reconciliations recorded.</td></tr>@endforelse
         </tbody></table></div>
     </section>
 
