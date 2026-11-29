@@ -24,9 +24,15 @@ class SupportChatController extends Controller
 
         $token = Str::random(64);
         $now = now();
-        $ticketId = DB::transaction(function () use ($data, $token, $now) {
+        $visitorProfileId = null;
+        $visitorKey = (string) $request->cookie('shell_visitor_id', '');
+        if ($request->cookie('shell_analytics_consent') === 'accepted' && Str::isUuid($visitorKey)) {
+            $visitorProfileId = DB::table('visitor_profiles')->where('visitor_key', $visitorKey)->value('id');
+        }
+        $ticketId = DB::transaction(function () use ($data, $token, $now, $visitorProfileId) {
             $id = DB::table('support_tickets')->insertGetId([
                 'user_id' => null,
+                'visitor_profile_id' => $visitorProfileId,
                 'guest_name' => trim($data['name']),
                 'guest_email' => strtolower(trim($data['email'])),
                 'guest_access_token_hash' => hash('sha256', $token),
@@ -51,6 +57,7 @@ class SupportChatController extends Controller
         });
 
         $request->session()->put($this->sessionKey($ticketId), $token);
+        app(\App\Services\VisitorTrackingService::class)->recordEventForRequest($request, 'support_chat_started', ['source' => 'website']);
         $this->sendConversationCopies($ticketId, 'New website support enquiry');
 
         return response()->json([
@@ -100,6 +107,7 @@ class SupportChatController extends Controller
             ]);
         });
 
+        app(\App\Services\VisitorTrackingService::class)->recordEventForRequest($request, 'support_message_sent');
         $this->sendConversationCopies($ticket, 'New visitor message');
 
         return response()->json(['messages' => $this->conversation($ticket)]);
