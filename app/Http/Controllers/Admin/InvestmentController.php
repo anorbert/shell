@@ -296,7 +296,7 @@ class InvestmentController extends Controller
                     'refund_asset_amount' => $refundAsset,
                     'refund_amount_usd' => $refundUsd,
                     'transaction_hash' => $refundHash,
-                    'reference' => $data['reference'] ? trim($data['reference']) : null,
+                    'reference' => filled($data['reference'] ?? null) ? trim((string) $data['reference']) : null,
                     'admin_note' => $data['admin_note'],
                     'refunded_by' => $request->user()->id,
                     'refunded_at' => now(),
