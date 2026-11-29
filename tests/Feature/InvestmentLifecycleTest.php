@@ -1,11 +1,30 @@
 <?php
 
 use App\\Models\\User;
-use App\\Services\\InvestmentLifecycleService;\nuse App\\Services\\LedgerService;
-use Illuminate\\Support\\Facades\\DB;
+use App\\Services\\InvestmentLifecycleService;
+use App\\Services\\LedgerService;
 use Illuminate\\Support\\Carbon;
+use Illuminate\\Support\\Facades\\DB;
 
-function lifecycleApplication(User $client, int $packageId, string $amount = '2000.00'): int
+function lifecycleTestPackage(array $overrides = []): int
+{
+    return DB::table('investment_packages')->insertGetId(array_merge([
+        'name' => 'Lifecycle Test',
+        'slug' => 'lifecycle-test-'.bin2hex(random_bytes(4)),
+        'min_amount_usd' => '1000.00',
+        'max_amount_usd' => '5000.00',
+        'roi_min_percent' => '2.0000',
+        'roi_max_percent' => '3.0000',
+        'duration_days' => 30,
+        'profit_period_days' => 10,
+        'is_active' => true,
+        'sort_order' => 10,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ], $overrides));
+}
+
+function lifecycleTestApplication(User $client, int $packageId, string $amount = '2000.00'): int
 {
     $applicationId = DB::table('investment_applications')->insertGetId([
         'user_id' => $client->id,
@@ -36,16 +55,16 @@ function lifecycleApplication(User $client, int $packageId, string $amount = '20
 
 test('activation snapshots approved terms and creates simple profit periods plus maturity principal', function () {
     $client = User::factory()->create();
-    $admin = User::factory()->create(['role' => 'admin']);
-    $packageId = investmentPackage([
-        'duration_days' => 30,
-        'profit_period_days' => 10,
-        'roi_min_percent' => '2.0000',
-        'roi_max_percent' => '3.0000',
-    ]);
-    $applicationId = lifecycleApplication($client, $packageId, '2000.00');
+    $admin = User::factory()->create();
+    $packageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
 
-    $investmentId = app(InvestmentLifecycleService::class)->activate($applicationId, $admin, '2.5000', app(LedgerService::class));
+    $investmentId = app(InvestmentLifecycleService::class)->activate(
+        $applicationId,
+        $admin,
+        '2.5000',
+        app(LedgerService::class)
+    );
 
     $this->assertDatabaseHas('investments', [
         'id' => $investmentId,
@@ -61,36 +80,39 @@ test('activation snapshots approved terms and creates simple profit periods plus
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'principal')->count())->toBe(1);
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('is_final', true)->count())->toBe(2);
     expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'investment_activated')->exists())->toBeTrue();
-    expect(DB::table('ledger_entries')->count())->toBe(4);\n    expect(DB::table('ledger_entries')->whereIn('ledger_account_id', DB::table('ledger_accounts')->where('code', 'REAL_WALLET')->pluck('id'))->count())->toBe(0);
+    expect(DB::table('ledger_entries')->count())->toBe(4);
+    expect(DB::table('ledger_entries')->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
+        ->where('ledger_accounts.code', 'REAL_WALLET')->count())->toBe(0);
 });
 
 test('activation rejects profit periods that do not divide the principal lock exactly', function () {
     $client = User::factory()->create();
-    $admin = User::factory()->create(['role' => 'admin']);
-    $packageId = investmentPackage([
-        'duration_days' => 30,
-        'profit_period_days' => 7,
-        'roi_min_percent' => '2.0000',
-        'roi_max_percent' => '3.0000',
-    ]);
-    $applicationId = lifecycleApplication($client, $packageId, '2000.00');
+    $admin = User::factory()->create();
+    $packageId = lifecycleTestPackage(['profit_period_days' => 7]);
+    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
 
-    expect(fn () => app(InvestmentLifecycleService::class)->activate($applicationId, $admin, '2.5000', app(LedgerService::class)))
-        ->toThrow(RuntimeException::class, 'must divide');
+    expect(fn () => app(InvestmentLifecycleService::class)->activate(
+        $applicationId,
+        $admin,
+        '2.5000',
+        app(LedgerService::class)
+    ))->toThrow(RuntimeException::class, 'must divide');
+
     $this->assertDatabaseCount('investments', 0);
+    expect(DB::table('ledger_entries')->count())->toBe(0);
 });
 
 test('due investment payouts are blocked and audited without crediting the real wallet', function () {
     $client = User::factory()->create();
-    $admin = User::factory()->create(['role' => 'admin']);
-    $packageId = investmentPackage([
-        'duration_days' => 30,
-        'profit_period_days' => 10,
-        'roi_min_percent' => '2.0000',
-        'roi_max_percent' => '3.0000',
-    ]);
-    $applicationId = lifecycleApplication($client, $packageId, '2000.00');
-    $investmentId = app(InvestmentLifecycleService::class)->activate($applicationId, $admin, '2.5000');
+    $admin = User::factory()->create();
+    $packageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
+    $investmentId = app(InvestmentLifecycleService::class)->activate(
+        $applicationId,
+        $admin,
+        '2.5000',
+        app(LedgerService::class)
+    );
     $ledgerBefore = DB::table('ledger_entries')->count();
 
     Carbon::setTestNow(now()->addDays(11));
