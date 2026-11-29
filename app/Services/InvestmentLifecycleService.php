@@ -179,6 +179,21 @@ class InvestmentLifecycleService
                     'failure_reason' => $reason,
                     'updated_at' => now(),
                 ]);
+                if ($payout->is_final) {
+                    $maturityUpdated = DB::table('investments')
+                        ->where('id', $payout->investment_id)
+                        ->where('status', 'active')
+                        ->update(['status' => 'settlement_pending', 'updated_at' => now()]);
+                    if ($maturityUpdated) {
+                        DB::table('investment_audit_logs')->insert([
+                            'investment_id' => $payout->investment_id,
+                            'event' => 'maturity_reached_waiting_for_settlement',
+                            'correlation_id' => 'investment:'.$payout->investment_id,
+                            'details' => json_encode(['reason' => 'Principal and final profit are due together; settlement is held by the payout safety gate.'], JSON_THROW_ON_ERROR),
+                            'created_at' => now(),
+                        ]);
+                    }
+                }
                 DB::table('investment_audit_logs')->insert([
                     'investment_id' => $payout->investment_id,
                     'event' => 'payout_blocked_by_safety_gate',
