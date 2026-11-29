@@ -1554,6 +1554,7 @@
             let plot = null,
                 liveSocket = null,
                 reconnectTimer = null,
+                tickerFallbackTimer = null,
                 retryTimer = null,
                 reconnectAttempts = 0,
                 streamGeneration = 0,
@@ -1947,6 +1948,10 @@
                     window.clearTimeout(reconnectTimer);
                     reconnectTimer = null;
                 }
+                if (tickerFallbackTimer) {
+                    window.clearTimeout(tickerFallbackTimer);
+                    tickerFallbackTimer = null;
+                }
                 if (retryTimer) {
                     window.clearTimeout(retryTimer);
                     retryTimer = null;
@@ -2087,6 +2092,7 @@
                     }
                     if (connectTimeout) { window.clearTimeout(connectTimeout); connectTimeout = null; }
                     reconnectAttempts = 0;
+                    if (tickerFallbackTimer) { window.clearTimeout(tickerFallbackTimer); tickerFallbackTimer = null; }
                     setText('chart-health', 'LIVE');
                     setText('chart-updated', 'Live stream connected');
                 };
@@ -2113,9 +2119,24 @@
                 };
             }
 
+            function schedulePublicTickerFallback(symbol, generation) {
+                if (generation !== streamGeneration || tickerFallbackTimer) return;
+                tickerFallbackTimer = window.setTimeout(async () => {
+                    tickerFallbackTimer = null;
+                    if (generation !== streamGeneration || !marketSelect.value || marketSelect.value !== symbol) return;
+                    if (!liveSocket || liveSocket.readyState !== WebSocket.OPEN) {
+                        await pollPublicTicker(symbol);
+                        schedulePublicTickerFallback(symbol, generation);
+                    }
+                }, 2000);
+            }
+
             function scheduleStreamReconnect(symbol, selectedInterval, generation) {
                 if (generation !== streamGeneration) return;
-                setText('chart-health', 'RECONNECTING');
+                // Keep the chart updating over HTTP while WebSocket access is blocked.
+                // WebSocket remains preferred and is retried with bounded backoff.
+                schedulePublicTickerFallback(symbol, generation);
+                setText('chart-health', 'HTTP FALLBACK');
                 const delay = Math.min(30000, 1000 * Math.pow(2, Math.min(reconnectAttempts, 5)) + Math.random() * 750);
                 reconnectAttempts++;
                 reconnectTimer = window.setTimeout(() => connectLiveStream(symbol, selectedInterval, generation, 0),
@@ -2174,9 +2195,9 @@
             // The public trade WebSocket is the live tick source. The HTTP ticker
             // helper is retained only as an unused compatibility fallback; it is not
             // polled on a timer and never authorizes a trade or settlement.
-            async function pollPublicTicker() {
-                if (tickerFallbackBusy || !marketSelect.value) return;
-                const symbol = marketSelect.value;
+            async function pollPublicTicker(requestedSymbol = marketSelect.value) {
+                if (tickerFallbackBusy || !requestedSymbol || marketSelect.value !== requestedSymbol) return;
+                const symbol = requestedSymbol;
                 tickerFallbackBusy = true;
                 const query = new URLSearchParams({ symbol });
                 const endpoints = [
@@ -2229,10 +2250,10 @@
                         setText('chart-current-price', formatPrice(price));
                     }
                     window.dispatchEvent(new CustomEvent('shell:market-price', {
-                        detail: { symbol, price }
+                        detail: { symbol, price, source: 'public-http' }
                     }));
-                    setText('chart-health', 'LIVE');
-                    setText('chart-updated', 'Live price · ' + new Date().toLocaleTimeString());
+                    setText('chart-health', 'HTTP LIVE');
+                    setText('chart-updated', 'Public ticker · ' + new Date().toLocaleTimeString());
                 } finally {
                     tickerFallbackBusy = false;
                 }
