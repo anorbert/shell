@@ -16,6 +16,11 @@ class VisitorConsentController extends Controller
         $accepted = $data['choice'] === 'accepted';
         $visitorId = $accepted ? ($request->cookie('shell_visitor_id') ?: (string) Str::uuid()) : '';
 
+        if (!$accepted && $request->cookie('shell_visitor_id')) {
+            $existingId = DB::table('visitor_profiles')->where('visitor_key', $request->cookie('shell_visitor_id'))->value('id');
+            if ($existingId) DB::table('visitor_profiles')->where('id', $existingId)->delete();
+        }
+
         $response = response()->json(['saved' => true, 'choice' => $data['choice']]);
         $response->withCookie(cookie('shell_analytics_consent', $data['choice'], 60 * 24 * 180, '/', null, $request->isSecure(), true, false, 'Lax'));
 
