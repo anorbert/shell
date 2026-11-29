@@ -94,17 +94,14 @@ class MarketQuoteService
             'https://data-api.binance.vision',
             'https://api.binance.com',
             'https://api1.binance.com',
-            'https://api2.binance.com',
-            'https://api3.binance.com',
         ])));
 
         $lastConnectionException = null;
         foreach ($hosts as $host) {
             try {
                 $response = Http::acceptJson()
-                    ->connectTimeout(3)
-                    ->timeout(6)
-                    ->retry(1, 150)
+                    ->connectTimeout(2)
+                    ->timeout(4)
                     ->get($host . '/api/v3/klines', [
                         'symbol' => $symbol,
                         'interval' => $interval,
@@ -143,7 +140,6 @@ class MarketQuoteService
                 }
             } catch (\Illuminate\Http\Client\ConnectionException $exception) {
                 $lastConnectionException = $exception;
-                report($exception);
             }
         }
 
