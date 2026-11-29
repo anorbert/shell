@@ -182,7 +182,7 @@ class InvestmentController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'min_amount_usd' => ['required', 'numeric', 'min:1', 'max:999999999999'],
-            'max_amount_usd' => ['required', 'numeric', 'gt:min_amount_usd', 'max:999999999999'],
+            'max_amount_usd' => ['required', 'numeric', 'gt:min_amount_usd', 'max:5000000'],
             'roi_min_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'roi_max_percent' => ['required', 'numeric', 'gte:roi_min_percent', 'max:100'],
             'duration_days' => ['required', 'integer', 'min:1', 'max:3650'],
