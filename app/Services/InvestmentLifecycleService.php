@@ -217,6 +217,10 @@ class InvestmentLifecycleService
             throw new RuntimeException('ROI must be a positive percentage with up to four decimal places.');
         }
         [$whole, $fraction] = array_pad(explode('.', $roi, 2), 2, '');
-        return ((int) $whole * 10000) + (int) str_pad($fraction, 4, '0');
+        $numerator = ((int) $whole * 10000) + (int) str_pad($fraction, 4, '0');
+        if ($numerator <= 0) {
+            throw new RuntimeException('ROI per period must be greater than zero.');
+        }
+        return $numerator;
     }
 }
