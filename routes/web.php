@@ -3,6 +3,7 @@
 use App\Http\Controllers\Client\DashboardController as ClientDashboardController;
 use App\Http\Controllers\Guests\HomeController;
 use App\Http\Controllers\Guests\SupportChatController;
+use App\Http\Controllers\Guests\VisitorConsentController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
