@@ -39,7 +39,7 @@ class WalletRequestController extends Controller
         return view('client.wallet-requests', compact('methods', 'requests', 'kycVerified', 'selectedAccount', 'selectedBalance', 'demoBalance', 'realBalance', 'currency'));
     }
 
-    public function deposit(Request $request, ManualWalletService $wallets, \\App\\Services\\PlatformControlService $controls)
+    public function deposit(Request $request, ManualWalletService $wallets, \App\Services\PlatformControlService $controls)
     {
         if (!$controls->enabled('deposits')) {
             return back()->withErrors(['deposit' => 'Deposits are temporarily paused by platform operations.']);
