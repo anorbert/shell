@@ -89,7 +89,8 @@
         <div class="ia-head"><h2>Active investment register</h2><p>Terms are snapshotted at activation. The schedule is immutable; package edits affect new investments only.</p></div>
         <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT / PACKAGE</th><th>PRINCIPAL</th><th>LOCK / PROFIT PERIOD</th><th>ROI PER PERIOD</th><th>ACTIVATED</th><th>MATURITY</th><th>PROJECTED PROFIT</th><th>STATUS</th></tr></thead><tbody>
         @forelse($investments as $investment)
-            <tr><td><strong>{{ $investment->client_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $investment->package_name }} · #{{ $investment->id }}</small></td>
+            @php($investmentTerms = json_decode($investment->terms_snapshot, true) ?: [])
+            <tr><td><strong>{{ $investment->client_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $investmentTerms['package_name'] ?? $investment->package_name }} · #{{ $investment->id }}</small></td>
             <td>$ {{ number_format((float)$investment->principal_amount,2) }}</td><td>{{ $investment->principal_lock_days }} days / {{ $investment->profit_period_days }} days</td>
             <td>{{ rtrim(rtrim(number_format((float)$investment->period_roi_percent,4), '0'), '.') }}%</td><td>{{ $investment->activated_at }}</td><td>{{ $investment->matures_at }}</td><td>$ {{ number_format((float)$investment->total_profit_due,2) }}</td><td><span class="ia-status {{ $investment->status }}">{{ str_replace("_", " ", $investment->status) }}</span></td></tr>
         @empty<tr><td colspan="8" class="invest-empty">No investments activated.</td></tr>@endforelse
