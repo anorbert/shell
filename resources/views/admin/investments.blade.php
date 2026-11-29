@@ -32,8 +32,8 @@
                 <label class="ia-field">Minimum ROI (%)<input type="number" name="roi_min_percent" min="0" max="100" step="0.0001" required></label>
                 <label class="ia-field">Maximum ROI (%)<input type="number" name="roi_max_percent" min="0" max="100" step="0.0001" required></label>
                 <label class="ia-field">Duration (days)<input type="number" name="duration_days" min="1" max="3650" step="1" required></label>
-                <label class="ia-check"><input type="checkbox" name="is_active" value="1"> Make package available immediately</label>
                 <input type="hidden" name="is_active" value="0">
+                <label class="ia-check"><input type="checkbox" name="is_active" value="1"> Make package available immediately</label>
                 <div><button class="ia-btn" type="submit">Create package</button></div>
             </form>
         </div>
@@ -53,8 +53,8 @@
                     <label class="ia-field">Minimum ROI (%)<input type="number" name="roi_min_percent" value="{{ $package->roi_min_percent }}" min="0" max="100" step="0.0001" required></label>
                     <label class="ia-field">Maximum ROI (%)<input type="number" name="roi_max_percent" value="{{ $package->roi_max_percent }}" min="0" max="100" step="0.0001" required></label>
                     <label class="ia-field">Duration (days)<input type="number" name="duration_days" value="{{ $package->duration_days }}" min="1" max="3650" step="1" required></label>
-                    <label class="ia-check"><input type="checkbox" name="is_active" value="1" {{ $package->is_active ? 'checked' : '' }}> Available to clients</label>
                     <input type="hidden" name="is_active" value="0">
+                    <label class="ia-check"><input type="checkbox" name="is_active" value="1" {{ $package->is_active ? 'checked' : '' }}> Available to clients</label>
                 </div>
             </form>
             @empty<div class="invest-empty">No packages configured.</div>@endforelse
