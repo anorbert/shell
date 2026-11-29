@@ -190,7 +190,6 @@ document.addEventListener('DOMContentLoaded', function () {
             form.querySelector('[data-invest-method-id]').value = button.dataset.methodId || '';
             details.hidden = false;
             details.querySelectorAll("input").forEach(el => el.disabled = false);
-            details.querySelectorAll("input").forEach(el => el.disabled = false);
             details.querySelector('[data-invest-asset]').textContent = button.dataset.asset || '';
             details.querySelector('[data-invest-network]').textContent = button.dataset.network || '';
             details.querySelector('[data-invest-address]').textContent = button.dataset.address || '';
