@@ -215,18 +215,24 @@
                       </div>
                     </dialog>
                     @elseif($application->status === 'accepted' && !$application->investment_id)
-                    <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review" onsubmit="return confirm('Activate this investment and generate its frozen payout schedule?')">@csrf
-                        <input name="period_roi_percent" type="number" min="{{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}" max="{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}" step="0.0001" required placeholder="Approved ROI per period">
-                        <select name="profit_reconciliation_id" required>
-                            <option value="">Select reconciled SHELL profit reserve</option>
-                            @foreach($profitFundingOptions as $fundingOption)
-                                <option value="{{ $fundingOption->id }}">{{ $fundingOption->reference }} · USD {{ $fundingOption->available_amount }} available</option>
-                            @endforeach
-                        </select>
-                        <small>Allowed package range: {{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}%–{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}% per period.</small>
-                        <button class="ia-btn" type="submit">Activate & schedule</button>
-                        <small>Starts both timelines now. The approved rate is frozen for this investment.</small>
-                    </form>
+                    <button class="ia-btn secondary" type="button" data-modal-open="ia-activate-application-{{ $application->id }}">Activate investment</button>
+                    <dialog class="ia-modal" id="ia-activate-application-{{ $application->id }}">
+                        <div class="ia-modal-head"><div><h2>Activate investment</h2><p>{{ $application->client_name }} · {{ $application->package_name }}</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
+                        <div class="ia-modal-body">
+                            <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review" onsubmit="return confirm('Activate this investment and reserve its full payout schedule?')">
+                                @csrf
+                                <label class="ia-field">Approved ROI per completed period (%)<input name="period_roi_percent" type="number" min="{{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}" max="{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}" step="0.0001" required></label>
+                                <label class="ia-field">SHELL profit reserve<select name="profit_reconciliation_id" required>
+                                    <option value="">Select reconciled profit funding</option>
+                                    @foreach($profitFundingOptions as $fundingOption)
+                                        <option value="{{ $fundingOption->id }}">{{ $fundingOption->reference }} · USD {{ $fundingOption->available_amount }} available</option>
+                                    @endforeach
+                                </select></label>
+                                <small class="ia-subtle">Activation reserves the full projected profit obligation and the verified principal deposit. No REAL wallet credit occurs at activation.</small>
+                                <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn" type="submit">Activate & reserve schedule</button></div>
+                            </form>
+                        </div>
+                    </dialog>
                     @else
                     <span>{{ $application->investment_id ? 'Activated as investment #'.$application->investment_id : ($application->reviewer_name ?: 'Admin') }}</span><small style="display:block;color:var(--muted,#91a0b5)">{{ $application->reviewed_at }} · {{ $application->admin_note }}</small>
                     @endif
