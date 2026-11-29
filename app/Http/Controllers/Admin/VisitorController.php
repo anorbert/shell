@@ -15,13 +15,23 @@ class VisitorController extends Controller
             ->select('vp.*', 'u.name as client_name', 'u.email as client_email')
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->selectRaw('count(*)'), 'session_count')
             ->selectSub(fn ($q) => $q->from('visitor_events')->whereColumn('visitor_profile_id', 'vp.id')->where('event_name', 'page_view')->selectRaw('count(*)'), 'page_views')
-            ;
+            ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('device_type'), 'last_device')
+            ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->selectRaw('COALESCE(utm_source, referrer_domain)'), 'last_source');
 
         if ($request->filled('q')) {
             $term = '%'.str_replace(['%', '_'], ['\%', '\_'], trim($request->string('q')->toString())).'%';
             $query->where(function ($q) use ($term) {
                 $q->where('u.name', 'like', $term)->orWhere('u.email', 'like', $term)->orWhere('vp.visitor_key', 'like', $term);
             });
+        }
+        if ($request->filled('device')) {
+            $query->whereExists(fn ($q) => $q->selectRaw('1')->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->where('device_type', $request->input('device')));
+        }
+        if ($request->filled('source')) {
+            $source = '%'.trim($request->input('source')).'%';
+            $query->whereExists(fn ($q) => $q->selectRaw('1')->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->where(function ($sub) use ($source) {
+                $sub->where('utm_source', 'like', $source)->orWhere('referrer_domain', 'like', $source);
+            }));
         }
         if ($request->input('status') === 'registered') $query->whereNotNull('vp.user_id');
         if ($request->input('status') === 'anonymous') $query->whereNull('vp.user_id');
