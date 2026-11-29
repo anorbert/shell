@@ -56,9 +56,11 @@ class InvestmentController extends Controller
             ->leftJoin('users as reviewers', 'reviewers.id', '=', 'investment_deposits.reviewed_by')
             ->leftJoin('investments as linked_investments', 'linked_investments.application_id', '=', 'investment_applications.id')
             ->leftJoin('investment_deposit_refunds', 'investment_deposit_refunds.deposit_id', '=', 'investment_deposits.id')
+            ->leftJoin('investment_treasury_reconciliations as principal_reconciliations', 'principal_reconciliations.deposit_id', '=', 'investment_deposits.id')
             ->select('investment_deposits.*', 'users.name as client_name', 'users.email as client_email',
                 'investment_applications.amount_usd as requested_amount_usd', 'investment_applications.status as application_status',
                 'investment_packages.name as package_name', 'linked_investments.id as linked_investment_id',
+                'principal_reconciliations.id as principal_reconciliation_id',
                 'investment_deposit_refunds.transaction_hash as refund_transaction_hash',
                 'investment_deposit_refunds.refunded_at', 'reviewers.name as reviewer_name')
             ->orderByRaw("CASE WHEN investment_deposits.status = 'pending' THEN 0 ELSE 1 END")
