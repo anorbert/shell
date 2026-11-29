@@ -66,6 +66,15 @@
                     <label>Requested amount (USD)
                         <input class="invest-amount-input" type="number" name="amount_usd" min="{{ $package->min_amount_usd }}" max="{{ $package->max_amount_usd }}" step="0.01" value="{{ old('package_id') == $package->id ? old('amount_usd') : '' }}" placeholder="{{ number_format((float)$package->min_amount_usd,2,'.','') }}" data-min-roi="{{ $package->roi_min_percent }}" data-max-roi="{{ $package->roi_max_percent }}" data-min-amount="{{ $package->min_amount_usd }}" data-max-amount="{{ $package->max_amount_usd }}" data-duration="{{ $package->duration_days }}" data-period-count="{{ intdiv((int)$package->duration_days, max(1, (int)$package->profit_period_days)) }}" required>
                     </label>
+                    <div class="invest-estimate">
+                        <div class="invest-estimate-title">PROJECTED RETURNS · SIMPLE, NON-COMPOUNDING</div>
+                        <div class="invest-estimate-grid">
+                            <div class="invest-estimate-item"><span>Profit per completed period</span><strong data-profit-min>—</strong></div>
+                            <div class="invest-estimate-item"><span>Profit per completed period</span><strong data-profit-max>—</strong></div>
+                        </div>
+                        <div class="invest-estimate-total"><span class="invest-label">TOTAL PROJECTED PROFIT FOR ALL PERIODS</span><strong data-total-range>Enter an amount within the package range</strong></div>
+                        <small style="color:var(--muted,#91a0b5);font-size:9px;line-height:1.5">Illustrative only. The approved rate is fixed by an administrator at activation. Final profit is paid with principal at maturity.</small>
+                    </div>
                     <input type="hidden" name="method_id" value="" data-invest-method-id>
                     <div class="invest-crypto-section">
                         <strong>Choose crypto deposit network</strong>
