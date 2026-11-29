@@ -125,7 +125,8 @@ class InvestmentLifecycleService
                 'user_id' => (int) $application->user_id,
                 'verified_asset' => strtoupper((string) $deposit->asset),
                 'verified_network' => (string) $deposit->network,
-                'verified_asset_amount' => (string) $deposit->asset_amount,
+                'verified_asset_amount' => (string) $deposit->verified_asset_amount,
+                'verified_transaction_hash' => (string) $deposit->transaction_hash,
                 'verified_usd_amount' => (string) $deposit->verified_amount_usd,
                 'admin_id' => $admin->id,
             ];
