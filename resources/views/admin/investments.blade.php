@@ -29,8 +29,8 @@
                 <label class="ia-field">Package name<input name="name" required maxlength="60" placeholder="e.g. Starter"></label>
                 <label class="ia-field">Minimum amount (USD)<input type="number" name="min_amount_usd" min="1" step="0.01" required></label>
                 <label class="ia-field">Maximum amount (USD)<input type="number" name="max_amount_usd" min="1" step="0.01" required></label>
-                <label class="ia-field">Minimum ROI (%)<input type="number" name="roi_min_percent" min="0" max="100" step="0.0001" required></label>
-                <label class="ia-field">Maximum ROI (%)<input type="number" name="roi_max_percent" min="0" max="100" step="0.0001" required></label>
+                <label class="ia-field">Minimum ROI per period (%)<input type="number" name="roi_min_percent" min="0" max="100" step="0.0001" required></label>
+                <label class="ia-field">Maximum ROI per period (%)<input type="number" name="roi_max_percent" min="0" max="100" step="0.0001" required></label>
                 <label class="ia-field">Principal lock (days)<input type="number" name="duration_days" min="1" max="3650" step="1" required></label>
                 <label class="ia-field">Profit period (days)<input type="number" name="profit_period_days" min="1" max="3650" step="1" required></label>
                 <input type="hidden" name="is_active" value="0">
