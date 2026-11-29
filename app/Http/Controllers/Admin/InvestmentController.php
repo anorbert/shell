@@ -115,6 +115,15 @@ class InvestmentController extends Controller
             return back()->withErrors(['application' => 'This application has already been reviewed. Refresh the queue.']);
         }
 
+        DB::table('investment_audit_logs')->insert([
+            'application_id' => $application,
+            'actor_id' => $request->user()->id,
+            'event' => 'application_'.$data['status'],
+            'correlation_id' => 'application:'.$application,
+            'details' => json_encode(['status' => $data['status'], 'admin_note' => $data['admin_note']], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+
         return back()->with('status', 'Application marked '.$data['status'].'. No funds or investment returns were transferred.');
     }
 
@@ -182,6 +191,21 @@ class InvestmentController extends Controller
         if (!$updated) {
             return back()->withErrors(['deposit' => 'This investment deposit has already been reviewed. Refresh the queue.']);
         }
+
+        $applicationId = (int) DB::table('investment_deposits')->where('id', $deposit)->value('investment_application_id');
+        DB::table('investment_audit_logs')->insert([
+            'application_id' => $applicationId,
+            'actor_id' => $request->user()->id,
+            'event' => 'deposit_'.$data['status'],
+            'correlation_id' => 'deposit:'.$deposit,
+            'details' => json_encode([
+                'deposit_id' => $deposit,
+                'status' => $data['status'],
+                'verified_amount_usd' => $data['status'] === 'confirmed' ? $data['verified_amount_usd'] : null,
+                'admin_note' => $data['admin_note'],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
 
         return back()->with('status', $data['status'] === 'confirmed'
             ? 'Investment deposit marked as blockchain-verified. No trading wallet was credited.'
