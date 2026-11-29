@@ -45,6 +45,12 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
+        $visitorKey = (string) $request->cookie('shell_visitor_id', '');
+        if ($visitorKey !== '') {
+            DB::table('visitor_profiles')->where('visitor_key', $visitorKey)
+                ->where('user_id', $request->user()?->id)->update(['user_id' => null, 'updated_at' => now()]);
+        }
+
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
