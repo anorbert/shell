@@ -238,7 +238,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const highTotalProfit = highProfit * periodCount;
         profitMin.textContent = money.format(lowProfit);
         profitMax.textContent = money.format(highProfit);
-        totalRange.textContent = money.format(lowTotalProfit) + ' – ' + money.format(highTotalProfit) + ' over ' + (profitDays * periodCount) + ' days (' + periodCount + ' payouts)';
+        totalRange.textContent = money.format(lowTotalProfit) + ' – ' + money.format(highTotalProfit);
         maturityRange.textContent = money.format(amount + lowTotalProfit) + ' – ' + money.format(amount + highTotalProfit);
     }
     document.querySelectorAll('.invest-amount-input').forEach(function (input) {
