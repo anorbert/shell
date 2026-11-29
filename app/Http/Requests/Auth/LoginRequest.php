@@ -43,6 +43,7 @@ class LoginRequest extends FormRequest
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
+            $this->recordSecurityEvent('login_failed');
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
@@ -64,6 +65,7 @@ class LoginRequest extends FormRequest
         }
 
         event(new Lockout($this));
+        $this->recordSecurityEvent('login_throttled');
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
@@ -72,6 +74,26 @@ class LoginRequest extends FormRequest
                 'seconds' => $seconds,
                 'minutes' => ceil($seconds / 60),
             ]),
+        ]);
+    }
+
+    /**
+     * Record a privacy-conscious authentication security event. Unknown email
+     * addresses are represented only by a keyed digest; raw credentials are never stored.
+     */
+    private function recordSecurityEvent(string $eventType): void
+    {
+        $email = mb_strtolower(trim((string) $this->input('email')));
+        $userId = DB::table('users')->whereRaw('LOWER(email) = ?', [$email])->value('id');
+
+        DB::table('security_events')->insert([
+            'user_id' => $userId,
+            'event_type' => $eventType,
+            'identifier_hash' => $email !== '' ? hash_hmac('sha256', $email, (string) config('app.key')) : null,
+            'ip_address' => $this->ip(),
+            'user_agent' => substr((string) $this->userAgent(), 0, 5000),
+            'details' => json_encode(['guard' => 'web'], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
         ]);
     }
 
