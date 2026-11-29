@@ -8,9 +8,13 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function __invoke()
+    public function __invoke(\\App\\Services\\PlatformControlService $controls)
     {
         $freshAfter = now()->subSeconds((int) config('shell.market.max_age_seconds', 90));
+        $investmentExposure = DB::table('investments')
+            ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'settled' THEN principal_amount - principal_returned ELSE 0 END), 0) as principal_outstanding")
+            ->selectRaw('COALESCE(SUM(total_profit_due - total_profit_paid), 0) as profit_outstanding')
+            ->first();
 
         return view('admin.dashboard', [
             'clientCount' => User::where('role', 'client')->count(),
