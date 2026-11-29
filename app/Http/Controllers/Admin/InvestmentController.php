@@ -86,7 +86,9 @@ class InvestmentController extends Controller
             }
             $totalUnits = Decimal::units((string) $reconciliation->amount_usd);
             $reconciliation->allocated_amount = Decimal::fromUnits($allocatedUnits);
-            $reconciliation->available_amount = Decimal::fromUnits(max(0, $totalUnits - $allocatedUnits));
+            $reconciliation->available_amount = $reconciliation->status === 'active'
+                ? Decimal::fromUnits(max(0, $totalUnits - $allocatedUnits))
+                : '0.00000000';
         }
         $profitFundingOptions = $fundingReconciliations->where('source_type', 'company_profit_reserve')
             ->where('status', 'active')->filter(fn ($row) => Decimal::units($row->available_amount) > 0)->values();
