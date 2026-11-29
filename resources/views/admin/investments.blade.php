@@ -123,7 +123,8 @@
                     </form>
                     @elseif($application->status === 'accepted' && !$application->investment_id)
                     <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review">@csrf
-                        <input name="period_roi_percent" type="number" min="0.0001" max="100" step="0.0001" required placeholder="Approved ROI per period">
+                        <input name="period_roi_percent" type="number" min="{{ $application->roi_min_percent }}" max="{{ $application->roi_max_percent }}" step="0.0001" required placeholder="Approved ROI per period">
+                        <small>Allowed package range: {{ $application->roi_min_percent }}%–{{ $application->roi_max_percent }}% per period.</small>
                         <button class="ia-btn" type="submit">Activate & schedule</button>
                         <small>Starts both timelines now. The approved rate is frozen for this investment.</small>
                     </form>
