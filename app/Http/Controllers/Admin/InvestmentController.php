@@ -340,6 +340,21 @@ class InvestmentController extends Controller
         return back()->with('status', 'Funding reserved for payout #'.$payout.'. The scheduler may settle it only after all production gates are approved.');
     }
 
+    public function releasePayoutReservation(Request $request, int $payout, \App\\Services\\InvestmentFundingService $funding)
+    {
+        $data = $request->validate([
+            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
+        ]);
+
+        try {
+            $funding->releasePayoutReservation($payout, $request->user(), $data['admin_note']);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['funding' => $exception->getMessage()]);
+        }
+
+        return back()->with('status', 'Funding reservation released for payout #'.$payout.'. The reconciliation allocation is available again.');
+    }
+
     public function reconcileLegacyPrincipal(Request $request, int $deposit)
     {
         $data = $request->validate([
