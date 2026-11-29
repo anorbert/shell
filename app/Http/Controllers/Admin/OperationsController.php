@@ -3,20 +3,102 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class OperationsController extends Controller
 {
-    public function __invoke()
+    public function __invoke(Request $request)
     {
         $freshAfter = now()->subSeconds((int) config('shell.market.max_age_seconds', 90));
         $quotes = DB::table('market_quotes')->orderBy('symbol')->get()->map(function ($quote) use ($freshAfter) {
             $quote->is_fresh = $quote->captured_at >= $freshAfter;
-
             return $quote;
         });
         $jobRuns = DB::table('system_job_runs')->orderBy('job_key')->get();
         $marketJob = $jobRuns->firstWhere('job_key', 'market_quotes_refresh');
+
+        $ledgerTotals = DB::table('ledger_entries')->selectRaw(
+            "COALESCE(SUM(CASE WHEN side = 'debit' THEN amount ELSE 0 END), 0) as debit_total"
+        )->selectRaw(
+            "COALESCE(SUM(CASE WHEN side = 'credit' THEN amount ELSE 0 END), 0) as credit_total"
+        )->first();
+
+        $unbalancedLedgerTransactions = DB::table(DB::raw(
+            "(SELECT ledger_transaction_id, SUM(CASE WHEN side = 'debit' THEN amount ELSE -amount END) AS imbalance
+              FROM ledger_entries GROUP BY ledger_transaction_id
+              HAVING ABS(imbalance) > 0.00000001) as ledger_checks"
+        ))->count();
+
+        $negativeWalletCount = DB::table('ledger_entries')
+            ->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
+            ->whereIn('ledger_accounts.code', ['PAPER_WALLET', 'REAL_WALLET'])
+            ->groupBy('ledger_accounts.id', 'ledger_accounts.owner_key', 'ledger_accounts.code', 'ledger_accounts.currency')
+            ->havingRaw("SUM(CASE WHEN ledger_entries.side = 'credit' THEN ledger_entries.amount ELSE -ledger_entries.amount END) < -0.00000001")
+            ->count();
+
+        $ledgerTransactionCount = DB::table('ledger_transactions')->count();
+        $failedQueueJobs = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0;
+        $pendingQueueJobs = Schema::hasTable('jobs') ? DB::table('jobs')->count() : 0;
+        $failedJobRuns = $jobRuns->where('status', 'failed')->count();
+        $providerCount = DB::table('market_quotes')->distinct('provider')->count('provider');
+
+        $auditQuery = DB::table('admin_audit_logs')
+            ->leftJoin('users', 'users.id', '=', 'admin_audit_logs.actor_user_id')
+            ->select('admin_audit_logs.*', 'users.name as actor_name', 'users.email as actor_email');
+
+        $auditSearch = trim((string) $request->query('audit_q', ''));
+        $auditAction = trim((string) $request->query('audit_action', ''));
+        $auditAdmin = $request->query('audit_admin');
+        $auditFrom = $request->query('audit_from');
+        $auditTo = $request->query('audit_to');
+
+        if ($auditSearch !== '') {
+            $auditQuery->where(function ($query) use ($auditSearch) {
+                $query->where('admin_audit_logs.action', 'like', '%'.$auditSearch.'%')
+                    ->orWhere('admin_audit_logs.path', 'like', '%'.$auditSearch.'%')
+                    ->orWhere('admin_audit_logs.ip_address', 'like', '%'.$auditSearch.'%')
+                    ->orWhere('users.name', 'like', '%'.$auditSearch.'%')
+                    ->orWhere('users.email', 'like', '%'.$auditSearch.'%');
+            });
+        }
+        if ($auditAction !== '') $auditQuery->where('admin_audit_logs.action', 'like', '%'.$auditAction.'%');
+        if (is_numeric($auditAdmin)) $auditQuery->where('admin_audit_logs.actor_user_id', (int) $auditAdmin);
+        if ($auditFrom) $auditQuery->whereDate('admin_audit_logs.created_at', '>=', $auditFrom);
+        if ($auditTo) $auditQuery->whereDate('admin_audit_logs.created_at', '<=', $auditTo);
+
+        $auditLogs = $auditQuery->latest('admin_audit_logs.created_at')
+            ->paginate(20, ['*'], 'audit_page')->withQueryString();
+
+        $securityWindow = now()->subHours(24);
+        $failedLoginCount = DB::table('security_events')
+            ->whereIn('event_type', ['login_failed', 'login_throttled'])
+            ->where('created_at', '>=', $securityWindow)->count();
+
+        $suspiciousIps = DB::table('security_events')
+            ->select('ip_address')
+            ->selectRaw('COUNT(*) as attempts')
+            ->selectRaw('MAX(created_at) as latest_attempt')
+            ->whereIn('event_type', ['login_failed', 'login_throttled'])
+            ->whereNotNull('ip_address')
+            ->where('created_at', '>=', $securityWindow)
+            ->groupBy('ip_address')
+            ->havingRaw('COUNT(*) >= 5')
+            ->orderByDesc('attempts')
+            ->limit(10)->get();
+
+        $securityEvents = DB::table('security_events')
+            ->leftJoin('users', 'users.id', '=', 'security_events.user_id')
+            ->select('security_events.*', 'users.name as user_name', 'users.email as user_email')
+            ->latest('security_events.created_at')
+            ->paginate(20, ['*'], 'security_page')->withQueryString();
+
+        $recentLogins = DB::table('user_login_events')
+            ->join('users', 'users.id', '=', 'user_login_events.user_id')
+            ->where('user_login_events.created_at', '>=', $securityWindow)
+            ->select('user_login_events.*', 'users.name as user_name', 'users.email as user_email')
+            ->latest('user_login_events.created_at')->limit(15)->get();
 
         return view('admin.operations', [
             'quotes' => $quotes,
@@ -36,21 +118,32 @@ class OperationsController extends Controller
                 ->join('users', 'users.id', '=', 'paper_trades.user_id')
                 ->whereIn('paper_trades.status', ['won', 'lost', 'void'])
                 ->select('paper_trades.*', 'users.name as client_name', 'users.email as client_email')
-                ->latest('paper_trades.settled_at')
-                ->limit(30)
-                ->get(),
+                ->latest('paper_trades.settled_at')->limit(30)->get(),
             'jobRuns' => $jobRuns,
             'recentConversions' => DB::table('paper_conversions')
                 ->join('users', 'users.id', '=', 'paper_conversions.user_id')
                 ->select('paper_conversions.*', 'users.name as client_name')
-                ->latest('paper_conversions.created_at')
-                ->limit(30)
-                ->get(),
-            'auditLogs' => DB::table('admin_audit_logs')
-                ->leftJoin('users', 'users.id', '=', 'admin_audit_logs.actor_user_id')
-                ->select('admin_audit_logs.*', 'users.name as actor_name', 'users.email as actor_email')
-                ->latest('admin_audit_logs.created_at')
-                ->paginate(25, ['*'], 'audit_page'),
+                ->latest('paper_conversions.created_at')->limit(30)->get(),
+            'auditLogs' => $auditLogs,
+            'auditFilters' => [
+                'q' => $auditSearch, 'action' => $auditAction, 'admin' => $auditAdmin,
+                'from' => $auditFrom, 'to' => $auditTo,
+            ],
+            'ledgerHealth' => [
+                'transactions' => $ledgerTransactionCount,
+                'unbalanced' => $unbalancedLedgerTransactions,
+                'negative_wallets' => $negativeWalletCount,
+                'debits' => $ledgerTotals->debit_total ?? '0',
+                'credits' => $ledgerTotals->credit_total ?? '0',
+            ],
+            'failedQueueJobs' => $failedQueueJobs,
+            'pendingQueueJobs' => $pendingQueueJobs,
+            'failedJobRuns' => $failedJobRuns,
+            'providerCount' => $providerCount,
+            'failedLoginCount' => $failedLoginCount,
+            'suspiciousIps' => $suspiciousIps,
+            'securityEvents' => $securityEvents,
+            'recentLogins' => $recentLogins,
         ]);
     }
 }
