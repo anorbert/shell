@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('investment_deposits', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('investment_application_id')->constrained('investment_applications')->cascadeOnDelete();
+            $table->foreignId('investment_application_id')->unique()->constrained('investment_applications')->cascadeOnDelete();
             $table->unsignedBigInteger('crypto_payment_method_id')->nullable()->index();
             $table->string('asset', 12);
             $table->string('network', 80);
