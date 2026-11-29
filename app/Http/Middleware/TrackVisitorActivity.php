@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Middleware;
+namespace App\Http\Middleware;
 
-use App\\Services\\VisitorTrackingService;
+use App\Services\VisitorTrackingService;
 use Closure;
-use Illuminate\\Http\\Request;
-use Symfony\\Component\\HttpFoundation\\Response;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class TrackVisitorActivity
 {
@@ -18,7 +18,7 @@ class TrackVisitorActivity
             && $response->isSuccessful() && str_contains((string) $response->headers->get('Content-Type'), 'text/html')) {
             try {
                 app(VisitorTrackingService::class)->recordPageView($request);
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 report($exception);
             }
         }
