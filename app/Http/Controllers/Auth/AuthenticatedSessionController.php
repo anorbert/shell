@@ -20,6 +20,7 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
         $request->session()->regenerate();
+        app(\App\Services\VisitorTrackingService::class)->recordEventForRequest($request, 'login_completed', ['method' => 'email']);
 
         DB::table('user_login_events')->insert([
             'user_id' => $request->user()->id,
