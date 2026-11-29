@@ -126,7 +126,7 @@
             <tr><td>{{ strtoupper($payout->payout_type) }}{{ $payout->is_final ? ' · FINAL' : '' }}</td><td>{{ $payout->sequence_number }}</td>
             <td>{{ \Illuminate\Support\Carbon::parse($payout->due_at)->format('d M Y, H:i') }}</td><td>$ {{ ($formatInvestmentNumber)($payout->amount_due) }}</td>
             <td><span class="invest-status {{ $payout->status === 'blocked' ? 'rejected' : ($payout->status === 'paid' ? 'confirmed' : 'pending') }}">{{ $payout->status }}</span></td>
-            <td>{{ $payout->failure_reason ?: ($payout->is_final ? 'Paid together with principal at maturity' : 'Scheduled profit period') }}</td></tr>
+            <td>{{ $payout->failure_reason ?: ($payout->is_final ? 'Final profit and principal are scheduled for one maturity settlement' : 'Scheduled profit period') }}</td></tr>
         @empty<tr><td colspan="6" class="invest-empty">No payout schedule is available yet.</td></tr>@endforelse
         </tbody></table></div>
     </section>
