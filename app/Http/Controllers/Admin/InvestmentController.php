@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class InvestmentController extends Controller
@@ -91,6 +92,21 @@ class InvestmentController extends Controller
         }
 
         return back()->with('status', 'Application marked '.$data['status'].'. No funds or investment returns were transferred.');
+    }
+
+    public function paymentProof(int $deposit)
+    {
+        $record = DB::table('investment_deposits')->where('id', $deposit)->first();
+        abort_unless($record && $record->proof_path, 404);
+
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($record->proof_path), 404);
+
+        return response()->file($disk->path($record->proof_path), [
+            'Content-Type' => $disk->mimeType($record->proof_path) ?: 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function reviewDeposit(Request $request, int $deposit)
