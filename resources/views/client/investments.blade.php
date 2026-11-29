@@ -186,8 +186,13 @@ document.addEventListener('DOMContentLoaded', function () {
             const modal = button.closest('.invest-modal');
             const details = modal.querySelector('[data-invest-crypto-details]');
             const form = button.closest('form');
+            const methodInput = form.querySelector('[data-invest-method-id]');
+            if (methodInput.value && methodInput.value !== String(button.dataset.methodId)) {
+                details.querySelector('[name="asset_amount"]').value = '';
+                details.querySelector('[name="transaction_hash"]').value = '';
+            }
             modal.querySelectorAll('[data-invest-crypto-method]').forEach(el => el.classList.toggle('is-selected', el === button));
-            form.querySelector('[data-invest-method-id]').value = button.dataset.methodId || '';
+            methodInput.value = button.dataset.methodId || '';
             form.querySelector('button[type="submit"]').disabled = false;
             details.hidden = false;
             details.querySelectorAll("input").forEach(el => el.disabled = false);
