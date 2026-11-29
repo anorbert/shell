@@ -1,0 +1,91 @@
+@extends('layouts.app')
+@section('title', 'Investment management')
+@section('eyebrow', 'CAPITAL OPERATIONS')
+@section('heading', 'Investment management')
+
+@push('styles')
+<style>
+.invest-admin{display:grid;gap:19px;color:var(--text,#e9edf7)}.ia-flash{padding:12px 14px;border:1px solid rgba(34,197,94,.25);border-radius:10px;color:#7cdaa9;font-size:12px}.ia-errors{color:#ff929c;font-size:11px}.ia-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.ia-stat,.ia-panel{min-width:0;border:1px solid var(--line,#263247);border-radius:15px;background:var(--panel,#101a2b)}.ia-stat{padding:15px}.ia-stat small{display:block;color:var(--muted,#91a0b5);font-size:9px;font-weight:800;letter-spacing:.09em}.ia-stat strong{display:block;margin-top:9px;font-size:23px;font-weight:850;letter-spacing:-.04em}.ia-stat span{color:var(--muted,#91a0b5);font-size:10px}.ia-panel{overflow:hidden}.ia-head{padding:17px 19px;border-bottom:1px solid var(--line,#263247)}.ia-head h2{margin:0;font-size:15px}.ia-head p{margin:5px 0 0;color:var(--muted,#91a0b5);font-size:11px;line-height:1.55}.ia-body{padding:18px}.ia-form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.ia-field{display:grid;gap:6px;color:var(--muted,#91a0b5);font-size:10px;font-weight:700}.ia-field input,.ia-field textarea,.ia-field select{width:100%;min-width:0;padding:10px;border:1px solid var(--line,#34445a);border-radius:8px;background:#0b1423;color:var(--text,#e9edf7);font:inherit;font-size:12px}.ia-check{display:flex;align-items:center;gap:8px;color:var(--muted,#91a0b5);font-size:11px}.ia-check input{width:15px}.ia-btn{border:1px solid #b58a37;border-radius:8px;padding:10px 13px;background:linear-gradient(120deg,#d2a94f,#98702b);color:#111827;font-size:10px;font-weight:850;cursor:pointer}.ia-btn.secondary{border-color:var(--line,#34445a);background:#172337;color:#e8edf5}.ia-package-list{display:grid;gap:11px}.ia-package{padding:15px;border:1px solid var(--line,#263247);border-radius:12px;background:rgba(8,17,31,.35)}.ia-package-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.ia-package-head strong{font-size:13px}.ia-package-head small{display:block;margin-top:3px;color:var(--muted,#91a0b5);font-size:10px}.ia-table-wrap{overflow-x:auto}.ia-table{width:100%;min-width:940px;border-collapse:collapse}.ia-table th,.ia-table td{padding:12px 13px;border-bottom:1px solid var(--line,#263247);text-align:left;vertical-align:top;font-size:11px}.ia-table th{color:var(--muted,#91a0b5);font-size:9px;letter-spacing:.1em}.ia-status{display:inline-flex;padding:5px 8px;border-radius:20px;background:rgba(148,163,184,.1);color:#bdc8d7;font-size:9px;font-weight:800;text-transform:uppercase}.ia-status.pending{color:#edc36b;background:rgba(245,158,11,.12)}.ia-status.accepted{color:#67d6a2;background:rgba(34,197,94,.12)}.ia-status.rejected{color:#f28b8b;background:rgba(239,68,68,.12)}.ia-review{display:grid;gap:7px;min-width:190px}.ia-review textarea{min-height:52px;resize:vertical;padding:8px;border:1px solid var(--line,#34445a);border-radius:7px;background:#0b1423;color:var(--text,#e9edf7);font:inherit;font-size:10px}.ia-actions{display:flex;gap:6px;flex-wrap:wrap}.ia-note{padding:12px 14px;border:1px solid rgba(224,174,75,.25);border-radius:10px;background:rgba(201,145,10,.06);color:#e6c681;font-size:11px;line-height:1.6}@media(max-width:1000px){.ia-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ia-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.ia-stats{gap:8px}.ia-stat{padding:12px}.ia-stat strong{font-size:19px}.ia-form-grid{grid-template-columns:1fr}.ia-body{padding:13px}.ia-package-head{align-items:flex-start;flex-direction:column}}
+</style>
+@endpush
+
+@section('content')
+<div class="invest-admin">
+    @if(session('status'))<div class="ia-flash">{{ session('status') }}</div>@endif
+    @if($errors->any())<div class="ia-errors">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
+    <div class="ia-stats">
+        <article class="ia-stat"><small>TOTAL APPLICATIONS</small><strong>{{ number_format((int)$stats->total) }}</strong><span>All client submissions</span></article>
+        <article class="ia-stat"><small>PENDING REVIEW</small><strong>{{ number_format((int)$stats->pending) }}</strong><span>Awaiting admin decision</span></article>
+        <article class="ia-stat"><small>ACCEPTED REQUESTS</small><strong>{{ number_format((int)$stats->accepted) }}</strong><span>Application acceptance only</span></article>
+        <article class="ia-stat"><small>ACCEPTED REQUEST VALUE</small><strong>$ {{ number_format((float)$stats->accepted_requested_usd,2) }}</strong><span>Not funds received or invested</span></article>
+    </div>
+    <div class="ia-note"><strong>Real-money operations are disabled.</strong> This module manages package definitions and application decisions only. Accepting an application does not debit a client wallet, confirm receipt of capital, create a funded investment, or authorize ROI payments. The displayed ROI ranges are proposed terms, not verified or guaranteed returns.</div>
+
+    <section class="ia-panel">
+        <div class="ia-head"><h2>Create investment package</h2><p>New packages are inactive by default. Activate only after the product's legal, funding and risk terms have been approved.</p></div>
+        <div class="ia-body">
+            <form method="POST" action="{{ route('admin.investments.packages.store') }}" class="ia-form-grid">
+                @csrf
+                <label class="ia-field">Package name<input name="name" required maxlength="60" placeholder="e.g. Starter"></label>
+                <label class="ia-field">Minimum amount (USD)<input type="number" name="min_amount_usd" min="1" step="0.01" required></label>
+                <label class="ia-field">Maximum amount (USD)<input type="number" name="max_amount_usd" min="1" step="0.01" required></label>
+                <label class="ia-field">Minimum ROI (%)<input type="number" name="roi_min_percent" min="0" max="100" step="0.0001" required></label>
+                <label class="ia-field">Maximum ROI (%)<input type="number" name="roi_max_percent" min="0" max="100" step="0.0001" required></label>
+                <label class="ia-field">Duration (days)<input type="number" name="duration_days" min="1" max="3650" step="1" required></label>
+                <label class="ia-check"><input type="checkbox" name="is_active" value="1"> Make package available immediately</label>
+                <input type="hidden" name="is_active" value="0">
+                <div><button class="ia-btn" type="submit">Create package</button></div>
+            </form>
+        </div>
+    </section>
+
+    <section class="ia-panel">
+        <div class="ia-head"><h2>Investment packages</h2><p>Edit package ranges, proposed ROI and availability. Deactivating a package prevents new applications but does not erase existing records.</p></div>
+        <div class="ia-body"><div class="ia-package-list">
+            @forelse($packages as $package)
+            <form method="POST" action="{{ route('admin.investments.packages.update', $package->id) }}" class="ia-package">
+                @csrf @method('PUT')
+                <div class="ia-package-head"><div><strong>{{ $package->name }}</strong><small>{{ $package->duration_days }} days · {{ $package->is_active ? 'Available to clients' : 'Inactive' }}</small></div><button class="ia-btn secondary" type="submit">Save {{ $package->name }}</button></div>
+                <div class="ia-form-grid">
+                    <label class="ia-field">Package name<input name="name" value="{{ $package->name }}" maxlength="60" required></label>
+                    <label class="ia-field">Minimum amount (USD)<input type="number" name="min_amount_usd" value="{{ $package->min_amount_usd }}" min="1" step="0.01" required></label>
+                    <label class="ia-field">Maximum amount (USD)<input type="number" name="max_amount_usd" value="{{ $package->max_amount_usd }}" min="1" step="0.01" required></label>
+                    <label class="ia-field">Minimum ROI (%)<input type="number" name="roi_min_percent" value="{{ $package->roi_min_percent }}" min="0" max="100" step="0.0001" required></label>
+                    <label class="ia-field">Maximum ROI (%)<input type="number" name="roi_max_percent" value="{{ $package->roi_max_percent }}" min="0" max="100" step="0.0001" required></label>
+                    <label class="ia-field">Duration (days)<input type="number" name="duration_days" value="{{ $package->duration_days }}" min="1" max="3650" step="1" required></label>
+                    <label class="ia-check"><input type="checkbox" name="is_active" value="1" {{ $package->is_active ? 'checked' : '' }}> Available to clients</label>
+                    <input type="hidden" name="is_active" value="0">
+                </div>
+            </form>
+            @empty<div class="invest-empty">No packages configured.</div>@endforelse
+        </div></div>
+    </section>
+
+    <section class="ia-panel">
+        <div class="ia-head"><h2>Client investment applications</h2><p>Accept or reject each pending application with a recorded administrative note. Accepted means application accepted for follow-up, not funded.</p></div>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>PACKAGE</th><th>AMOUNT</th><th>SUBMITTED</th><th>STATUS</th><th>REVIEW ACTION</th></tr></thead><tbody>
+        @forelse($applications as $application)
+            <tr>
+                <td><strong>{{ $application->client_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $application->client_email }}</small></td>
+                <td>{{ $application->package_name }}<small style="display:block;color:var(--muted,#91a0b5)">{{ $application->duration_days }} days</small></td>
+                <td><strong>$ {{ number_format((float)$application->amount_usd,2) }}</strong></td>
+                <td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td>
+                <td><span class="ia-status {{ $application->status }}">{{ $application->status }}</span></td>
+                <td>
+                    @if($application->status === 'pending')
+                    <form method="POST" action="{{ route('admin.investments.applications.review', $application->id) }}" class="ia-review">
+                        @csrf
+                        <textarea name="admin_note" required minlength="3" maxlength="2000" placeholder="Required review note"></textarea>
+                        <div class="ia-actions"><button class="ia-btn" name="status" value="accepted" type="submit">Accept application</button><button class="ia-btn secondary" name="status" value="rejected" type="submit">Reject</button></div>
+                    </form>
+                    @else
+                    <span>{{ $application->reviewer_name ?: 'Admin' }}</span><small style="display:block;color:var(--muted,#91a0b5)">{{ $application->reviewed_at }} · {{ $application->admin_note }}</small>
+                    @endif
+                </td>
+            </tr>
+        @empty<tr><td colspan="6" class="invest-empty">No investment applications received yet.</td></tr>@endforelse
+        </tbody></table></div>
+        <div style="padding:12px 16px">{{ $applications->links() }}</div>
+    </section>
+</div>
+@endsection
