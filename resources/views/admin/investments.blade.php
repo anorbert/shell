@@ -146,7 +146,30 @@
                     </form>
                       </div>
                     </dialog>
-                    @else<span>{{ $deposit->reviewer_name ?: "Admin" }}</span><small style="display:block;color:var(--muted,#91a0b5)">{{ $deposit->reviewed_at }} · {{ $deposit->admin_note }}</small>@endif</td></tr>
+                    @else
+                        @if($deposit->status === 'confirmed' && !$deposit->linked_investment_id && $deposit->principal_reconciliation_id)
+                            <button class="ia-btn danger" type="button" data-modal-open="ia-refund-deposit-{{ $deposit->id }}">Record refund</button>
+                            <dialog class="ia-modal" id="ia-refund-deposit-{{ $deposit->id }}">
+                                <div class="ia-modal-head"><div><h2>Record external crypto refund</h2><p>{{ $deposit->client_name }} · Deposit #{{ $deposit->id }}</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
+                                <div class="ia-modal-body">
+                                    <div class="ia-note">Send the full refund to the client first. This form records the completed on-chain refund; it does not transfer funds. The unactivated application will be rejected after the refund is recorded.</div>
+                                    <form method="POST" action="{{ route('admin.investments.deposits.refund', $deposit->id) }}" class="ia-review">
+                                        @csrf
+                                        <input name="refund_amount_usd" value="{{ $deposit->verified_amount_usd }}" placeholder="Refunded USD value" required>
+                                        <input name="refund_asset_amount" value="{{ $deposit->verified_asset_amount }}" placeholder="Refunded {{ $deposit->asset }} amount" required>
+                                        <input name="transaction_hash" placeholder="Refund transaction hash" required>
+                                        <input name="reference" maxlength="120" placeholder="Optional refund reference">
+                                        <textarea name="admin_note" minlength="10" maxlength="2000" placeholder="Record destination wallet, network, asset and refund verification" required></textarea>
+                                        <label class="ia-check"><input type="checkbox" name="refund_sent" value="1" required> I sent and independently verified the full crypto refund on the correct network.</label>
+                                        <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn danger" type="submit">Confirm refund recorded</button></div>
+                                    </form>
+                                </div>
+                            </dialog>
+                        @endif
+                        <span>{{ $deposit->reviewer_name ?: "Admin" }}</span>
+                        <small style="display:block;color:var(--muted,#91a0b5)">{{ $deposit->reviewed_at }} · {{ $deposit->admin_note }}</small>
+                        @if($deposit->refund_transaction_hash)<small class="ia-subtle">Refund TX {{ substr($deposit->refund_transaction_hash,0,16) }}… · {{ $deposit->refunded_at }}</small>@endif
+                    @endif</td></tr>
         @empty<tr><td colspan="7" class="invest-empty">No investment deposits submitted yet.</td></tr>@endforelse
         </tbody></table></div><div style="padding:12px 16px">{{ $deposits->links() }}</div>
     </section>
