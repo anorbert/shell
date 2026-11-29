@@ -71,7 +71,7 @@
     </div>
     <div class="table-wrap"><table class="data-table"><thead><tr><th>CURRENCY</th><th>DEBIT TOTAL</th><th>CREDIT TOTAL</th><th>DIFFERENCE</th><th>CHECK</th></tr></thead><tbody>
     @forelse($ledgerHealth['by_currency'] as $currency)
-        <tr><td><strong>{{ $currency->currency }}</strong></td><td>{{ $currency->debit_total }}</td><td>{{ $currency->credit_total }}</td><td>{{ $currency->difference }}</td><td><span class="table-status {{ (float)$currency->difference===0.0?'verified':'failed' }}">{{ (float)$currency->difference===0.0?'BALANCED':'MISMATCH' }}</span></td></tr>
+        <tr><td><strong>{{ $currency->currency }}</strong></td><td>{{ $currency->debit_total }}</td><td>{{ $currency->credit_total }}</td><td>{{ $currency->difference }}</td><td><span class="table-status {{ trim((string)$currency->difference, '0.') === '' ? 'verified' : 'failed' }}">{{ trim((string)$currency->difference, '0.') === '' ? 'BALANCED' : 'MISMATCH' }}</span></td></tr>
     @empty<tr><td colspan="5" class="table-empty">No ledger postings recorded.</td></tr>@endforelse
     </tbody></table></div>
     <div class="ops-disclaimer"><strong>Important:</strong> This verifies SHELL's internal double-entry ledger only. It does not verify bank balances, blockchain custody, treasury segregation or available external cash. Those require independent treasury statements and on-chain reconciliation.</div>
