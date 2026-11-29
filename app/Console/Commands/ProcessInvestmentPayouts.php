@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use App\\Services\\InvestmentFundingService;
-use App\\Services\\InvestmentLifecycleService;
-use App\\Services\\LedgerService;
-use App\\Services\\ManualWalletService;
-use Illuminate\\Console\\Command;
+use App\Services\InvestmentFundingService;
+use App\Services\InvestmentLifecycleService;
+use App\Services\LedgerService;
+use App\Services\ManualWalletService;
+use Illuminate\Console\Command;
 
 class ProcessInvestmentPayouts extends Command
 {
