@@ -68,7 +68,7 @@ class InvestmentFundingService
 
             $reconciliation = DB::table('investment_treasury_reconciliations')
                 ->where('id', $reconciliationId)->lockForUpdate()->first();
-            if (!$reconciliation || $reconciliation->status !== 'active') {
+            if (!$reconciliation || $reconciliation->status !== 'active' || $reconciliation->currency !== 'USD') {
                 throw new RuntimeException('Select an active treasury reconciliation.');
             }
 
@@ -459,6 +459,7 @@ class InvestmentFundingService
             ->where('investment_funding_reservations.status', 'reserved')
             ->where('investment_treasury_reconciliations.source_type', $expectedSource)
             ->where('investment_treasury_reconciliations.status', 'active')
+            ->where('investment_treasury_reconciliations.currency', 'USD')
             ->select('investment_funding_reservations.*')
             ->first();
         if (!$reservation || Decimal::compare((string) $reservation->reserved_amount, (string) $payout->amount_due) !== 0) {
