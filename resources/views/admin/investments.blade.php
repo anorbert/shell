@@ -56,9 +56,13 @@
         <div class="ia-head"><h2>Investment packages</h2><p>Edit package ranges, proposed ROI and availability. Deactivating a package prevents new applications but does not erase existing records.</p></div>
         <div class="ia-body"><div class="ia-package-list">
             @forelse($packages as $package)
-            <form method="POST" action="{{ route('admin.investments.packages.update', $package->id) }}" class="ia-package">
-                @csrf @method('PUT')
-                <div class="ia-package-head"><div><strong>{{ $package->name }}</strong><small>Lock {{ $package->duration_days }} days · profit every {{ $package->profit_period_days }} days · {{ $package->is_active ? 'Available to clients' : 'Inactive' }}</small></div><button class="ia-btn secondary" type="submit">Save {{ $package->name }}</button></div>
+            <article class="ia-package">
+                <div class="ia-package-head"><div><strong>{{ $package->name }}</strong><small>Lock {{ $package->duration_days }} days · profit every {{ $package->profit_period_days }} days · {{ $package->is_active ? 'Available to clients' : 'Inactive' }}</small></div><button class="ia-btn secondary" type="button" data-modal-open="ia-edit-package-{{ $package->id }}">Edit package</button></div>
+                <dialog class="ia-modal" id="ia-edit-package-{{ $package->id }}" aria-labelledby="ia-edit-title-{{ $package->id }}">
+                  <div class="ia-modal-head"><div><h2 id="ia-edit-title-{{ $package->id }}">Edit {{ $package->name }}</h2><p>Updates apply to new applications. Existing investment terms remain frozen.</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
+                  <div class="ia-modal-body">
+                    <form method="POST" action="{{ route('admin.investments.packages.update', $package->id) }}">
+                      @csrf @method('PUT')
                 <div class="ia-form-grid">
                     <label class="ia-field">Package name<input name="name" value="{{ $package->name }}" maxlength="60" required></label>
                     <label class="ia-field">Minimum amount (USD)<input type="number" name="min_amount_usd" value="{{ $package->min_amount_usd }}" min="1" step="0.01" required></label>
@@ -69,8 +73,12 @@
                     <label class="ia-field">Profit period (days)<input type="number" name="profit_period_days" value="{{ $package->profit_period_days }}" min="1" max="3650" step="1" required></label>
                     <input type="hidden" name="is_active" value="0">
                     <label class="ia-check"><input type="checkbox" name="is_active" value="1" {{ $package->is_active ? 'checked' : '' }}> Available to clients</label>
-                </div>
-            </form>
+                    <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn" type="submit">Save package changes</button></div>
+                  </div>
+                    </form>
+                  </div>
+                </dialog>
+            </article>
             @empty<div class="invest-empty">No packages configured.</div>@endforelse
         </div></div>
     </section>
