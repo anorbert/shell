@@ -92,11 +92,19 @@
                 <td style="max-width:180px;overflow-wrap:anywhere"><code>{{ $deposit->wallet_address }}</code>@if($deposit->memo_value)<small style="display:block">{{ $deposit->memo_label }}: {{ $deposit->memo_value }}</small>@endif</td>
                 <td>@if($deposit->proof_path)<a href="{{ route('admin.investments.deposits.proof', $deposit->id) }}" target="_blank" rel="noopener" style="color:#69b8e6;font-weight:800">View payment screenshot</a>@else<span>Not available</span>@endif</td><td><span class="ia-status {{ $deposit->status }}">{{ $deposit->status }}</span>@if($deposit->verified_amount_usd)<small style="display:block">Verified ${{ number_format((float)$deposit->verified_amount_usd,2) }}</small>@endif</td>
                 <td>@if($deposit->status === "pending")
+                    <button class="ia-btn secondary" type="button" data-modal-open="ia-review-deposit-{{ $deposit->id }}">Review deposit</button>
+                    <dialog class="ia-modal" id="ia-review-deposit-{{ $deposit->id }}">
+                      <div class="ia-modal-head"><div><h2>Verify crypto deposit</h2><p>{{ $deposit->client_name }} · Requested ${{ number_format((float)$deposit->requested_amount_usd,2) }} USD</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
+                      <div class="ia-modal-body">
                     <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review" onsubmit="return confirm('Verify the on-chain transaction and amount before submitting this decision.')">@csrf
                         <input name="verified_amount_usd" type="number" min="0.01" step="0.01" placeholder="Verified USD amount">
                         <textarea name="admin_note" required minlength="3" maxlength="2000" placeholder="Blockchain verification note"></textarea>
                         <div class="ia-actions"><button class="ia-btn" name="status" value="confirmed" type="submit">Confirm deposit</button><button class="ia-btn secondary" name="status" value="rejected" type="submit" formnovalidate>Reject</button></div>
-                    </form>@else<span>{{ $deposit->reviewer_name ?: "Admin" }}</span><small style="display:block;color:var(--muted,#91a0b5)">{{ $deposit->reviewed_at }} · {{ $deposit->admin_note }}</small>@endif</td></tr>
+                    <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button></div>
+                    </form>
+                      </div>
+                    </dialog>
+                    @else<span>{{ $deposit->reviewer_name ?: "Admin" }}</span><small style="display:block;color:var(--muted,#91a0b5)">{{ $deposit->reviewed_at }} · {{ $deposit->admin_note }}</small>@endif</td></tr>
         @empty<tr><td colspan="7" class="invest-empty">No investment deposits submitted yet.</td></tr>@endforelse
         </tbody></table></div><div style="padding:12px 16px">{{ $deposits->links() }}</div>
     </section>
@@ -135,12 +143,19 @@
                 <td><span class="ia-status {{ $application->status }}">{{ $application->status }}</span></td>
                 <td>
                     @if($application->status === 'pending')
+                    <button class="ia-btn secondary" type="button" data-modal-open="ia-review-application-{{ $application->id }}">Review application</button>
+                    <dialog class="ia-modal" id="ia-review-application-{{ $application->id }}">
+                      <div class="ia-modal-head"><div><h2>Review investment application</h2><p>{{ $application->client_name }} · {{ $applicationTerms['package_name'] ?? $application->package_name }} · ${{ number_format((float)$application->amount_usd,2) }}</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
+                      <div class="ia-modal-body">
                     <form method="POST" action="{{ route('admin.investments.applications.review', $application->id) }}" class="ia-review" onsubmit="return confirm('Submit this application decision? It will be recorded in the audit log.')">
                         @csrf
                         <textarea name="admin_note" required minlength="3" maxlength="2000" placeholder="Required review note"></textarea>
                         <div class="ia-actions"><button class="ia-btn" name="status" value="accepted" type="submit" title="Confirm linked deposit first" {{ $application->deposit_status === "confirmed" ? "" : "disabled" }}>Accept application</button><button class="ia-btn danger" name="status" value="rejected" type="submit">Reject</button></div>
                         @if($application->deposit_status !== "confirmed")<small class="ia-subtle">Acceptance is locked until the deposit linked to this exact application is confirmed in the deposit queue.</small>@endif
+                        <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Close</button></div>
                     </form>
+                      </div>
+                    </dialog>
                     @elseif($application->status === 'accepted' && !$application->investment_id)
                     <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review" onsubmit="return confirm('Activate this investment and generate its frozen payout schedule?')">@csrf
                         <input name="period_roi_percent" type="number" min="{{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}" max="{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}" step="0.0001" required placeholder="Approved ROI per period">
