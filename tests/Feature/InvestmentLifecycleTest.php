@@ -1,10 +1,12 @@
 <?php
 
-use App\Models\User;
-use App\Services\InvestmentLifecycleService;
-use App\Services\LedgerService;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
+use App\\Models\\User;
+use App\\Services\\InvestmentFundingService;
+use App\\Services\\InvestmentLifecycleService;
+use App\\Services\\LedgerService;
+use App\\Services\\ManualWalletService;
+use Illuminate\\Support\\Carbon;
+use Illuminate\\Support\\Facades\\DB;
 
 function lifecycleTestPackage(array $overrides = []): int
 {
@@ -24,7 +26,7 @@ function lifecycleTestPackage(array $overrides = []): int
     ], $overrides));
 }
 
-function lifecycleTestApplication(User $client, int $packageId, string $amount = '2000.00'): int
+function lifecycleTestApplication(User $client, User $admin, int $packageId, string $amount = '2000.00'): int
 {
     $applicationId = DB::table('investment_applications')->insertGetId([
         'user_id' => $client->id,
@@ -35,17 +37,34 @@ function lifecycleTestApplication(User $client, int $packageId, string $amount =
         'updated_at' => now(),
     ]);
 
-    DB::table('investment_deposits')->insert([
+    $depositId = DB::table('investment_deposits')->insertGetId([
         'user_id' => $client->id,
         'investment_application_id' => $applicationId,
         'asset' => 'USDT',
         'network' => 'TRC20',
         'wallet_address' => 'TTestReceivingAddress123456789',
         'asset_amount' => $amount,
+        'verified_asset_amount' => $amount,
         'transaction_hash' => str_repeat('a', 64),
         'proof_path' => null,
         'status' => 'confirmed',
         'verified_amount_usd' => $amount,
+        'reviewed_by' => $admin->id,
+        'reviewed_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    DB::table('investment_treasury_reconciliations')->insert([
+        'source_type' => 'investment_principal',
+        'deposit_id' => $depositId,
+        'reference' => 'investment-deposit:'.$depositId,
+        'amount_usd' => $amount,
+        'currency' => 'USD',
+        'status' => 'active',
+        'admin_note' => 'Test principal chain and custody reconciliation.',
+        'verified_by' => $admin->id,
+        'verified_at' => now(),
         'created_at' => now(),
         'updated_at' => now(),
     ]);
@@ -53,18 +72,52 @@ function lifecycleTestApplication(User $client, int $packageId, string $amount =
     return $applicationId;
 }
 
-test('activation snapshots approved terms and creates simple profit periods plus maturity principal', function () {
-    $client = User::factory()->create();
-    $admin = User::factory()->create();
-    $packageId = lifecycleTestPackage();
-    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
+function lifecycleTestProfitReserve(User $admin, string $amount = '1000.00000000'): int
+{
+    return DB::table('investment_treasury_reconciliations')->insertGetId([
+        'source_type' => 'company_profit_reserve',
+        'deposit_id' => null,
+        'reference' => 'test-profit-reserve-'.bin2hex(random_bytes(4)),
+        'amount_usd' => $amount,
+        'currency' => 'USD',
+        'status' => 'active',
+        'admin_note' => 'Test segregated SHELL profit reserve reconciliation.',
+        'verified_by' => $admin->id,
+        'verified_at' => now(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+}
 
-    $investmentId = app(InvestmentLifecycleService::class)->activate(
+function lifecycleActivate(int $applicationId, User $admin, int $profitReserveId): int
+{
+    return app(InvestmentLifecycleService::class)->activate(
         $applicationId,
         $admin,
         '2.5000',
-        app(LedgerService::class)
+        $profitReserveId,
+        app(LedgerService::class),
+        app(InvestmentFundingService::class)
     );
+}
+
+function lifecycleProcessDue(): int
+{
+    return app(InvestmentLifecycleService::class)->processDuePayouts(
+        app(LedgerService::class),
+        app(InvestmentFundingService::class),
+        app(ManualWalletService::class)
+    );
+}
+
+test('activation snapshots approved terms and reserves every profit period and principal maturity', function () {
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $packageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
+    $profitReserveId = lifecycleTestProfitReserve($admin, '1000.00000000');
+
+    $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
 
     $this->assertDatabaseHas('investments', [
         'id' => $investmentId,
@@ -78,8 +131,8 @@ test('activation snapshots approved terms and creates simple profit periods plus
     ]);
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'profit')->count())->toBe(3);
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'principal')->count())->toBe(1);
-    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('is_final', true)->count())->toBe(2);
-    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('is_final', true)->distinct()->count('due_at'))->toBe(1);
+    expect(DB::table('investment_funding_reservations')->whereIn('payout_id',
+        DB::table('investment_payouts')->where('investment_id', $investmentId)->select('id'))->where('status', 'reserved')->count())->toBe(4);
     expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'investment_activated')->exists())->toBeTrue();
     expect(DB::table('ledger_entries')->count())->toBe(4);
     expect(DB::table('ledger_entries')->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
@@ -90,79 +143,114 @@ test('activation rejects profit periods that do not divide the principal lock ex
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $packageId = lifecycleTestPackage(['profit_period_days' => 7]);
-    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
+    $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
+    $profitReserveId = lifecycleTestProfitReserve($admin);
 
-    expect(fn () => app(InvestmentLifecycleService::class)->activate(
-        $applicationId,
-        $admin,
-        '2.5000',
-        app(LedgerService::class)
-    ))->toThrow(RuntimeException::class, 'must divide');
+    expect(fn () => lifecycleActivate($applicationId, $admin, $profitReserveId))
+        ->toThrow(RuntimeException::class, 'must divide');
 
     $this->assertDatabaseCount('investments', 0);
     expect(DB::table('ledger_entries')->count())->toBe(0);
 });
 
-test('due investment payouts are blocked and audited without crediting the real wallet', function () {
+test('activation is rolled back when the reconciled company reserve cannot cover all scheduled profit', function () {
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $packageId = lifecycleTestPackage();
-    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
-    $investmentId = app(InvestmentLifecycleService::class)->activate(
-        $applicationId,
-        $admin,
-        '2.5000',
-        app(LedgerService::class)
-    );
+    $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
+    $profitReserveId = lifecycleTestProfitReserve($admin, '149.99000000');
+
+    expect(fn () => lifecycleActivate($applicationId, $admin, $profitReserveId))
+        ->toThrow(RuntimeException::class, 'not have enough unallocated funding');
+
+    $this->assertDatabaseCount('investments', 0);
+    $this->assertDatabaseCount('investment_payouts', 0);
+    expect(DB::table('ledger_entries')->count())->toBe(0);
+});
+
+test('due funded payouts remain reserved while production settlement gates are off', function () {
+    config([
+        'shell.investments.payouts_enabled' => false,
+        'shell.investments.legal_approval' => false,
+        'shell.investments.funding_reconciled' => false,
+        'shell.investments.ledger_signoff' => false,
+    ]);
+
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $packageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
+    $profitReserveId = lifecycleTestProfitReserve($admin);
+    $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
     $ledgerBefore = DB::table('ledger_entries')->count();
 
     Carbon::setTestNow(now()->addDays(11));
-    $blocked = app(InvestmentLifecycleService::class)->blockDuePayouts();
+    $processed = lifecycleProcessDue();
     Carbon::setTestNow();
 
-    expect($blocked)->toBe(1);
+    expect($processed)->toBe(0);
     $this->assertDatabaseHas('investment_payouts', [
         'investment_id' => $investmentId,
         'payout_type' => 'profit',
         'sequence_number' => 1,
-        'status' => 'blocked',
+        'status' => 'reserved',
     ]);
     expect(DB::table('ledger_entries')->count())->toBe($ledgerBefore);
-    expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'payout_blocked_by_safety_gate')->count())->toBe(1);
+    $this->assertDatabaseHas('investments', ['id' => $investmentId, 'status' => 'active']);
 });
 
+test('profit periods credit the real wallet once and maturity combines final profit with principal', function () {
+    config([
+        'shell.investments.payouts_enabled' => true,
+        'shell.investments.legal_approval' => true,
+        'shell.investments.funding_reconciled' => true,
+        'shell.investments.ledger_signoff' => true,
+    ]);
 
-test('maturity blocks final profit and principal together and moves investment to settlement pending', function () {
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $packageId = lifecycleTestPackage();
-    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
-    $investmentId = app(InvestmentLifecycleService::class)->activate(
-        $applicationId,
-        $admin,
-        '2.5000',
-        app(LedgerService::class)
-    );
+    $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
+    $profitReserveId = lifecycleTestProfitReserve($admin);
+    $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
 
-    Carbon::setTestNow(now()->addDays(31));
-    $blocked = app(InvestmentLifecycleService::class)->blockDuePayouts();
+    Carbon::setTestNow(now()->addDays(11));
+    expect(lifecycleProcessDue())->toBe(1);
+    expect(lifecycleProcessDue())->toBe(0);
     Carbon::setTestNow();
 
-    expect($blocked)->toBe(4);
+    $walletId = (int) DB::table('ledger_accounts')->where('owner_key', 'USER:'.$client->id)
+        ->where('code', 'REAL_WALLET')->where('currency', 'USD')->value('id');
+    expect(app(LedgerService::class)->normalBalanceUnits($walletId))->toBe(5000000000);
+
+    Carbon::setTestNow(now()->addDays(31));
+    expect(lifecycleProcessDue())->toBe(2);
+    expect(lifecycleProcessDue())->toBe(0);
+    Carbon::setTestNow();
+
+    $finalProfit = DB::table('investment_payouts')->where('investment_id', $investmentId)
+        ->where('payout_type', 'profit')->where('is_final', true)->first();
+    $principal = DB::table('investment_payouts')->where('investment_id', $investmentId)
+        ->where('payout_type', 'principal')->first();
+
+    expect($finalProfit->status)->toBe('paid');
+    expect($principal->status)->toBe('paid');
+    expect($finalProfit->ledger_transaction_id)->toBe($principal->ledger_transaction_id);
     $this->assertDatabaseHas('investments', [
         'id' => $investmentId,
-        'status' => 'settlement_pending',
+        'status' => 'settled',
+        'total_profit_paid' => '150.00000000',
+        'principal_returned' => '2000.00000000',
     ]);
-    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('status', 'blocked')->count())->toBe(4);
-    expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'maturity_reached_waiting_for_settlement')->count())->toBe(1);
+    expect(app(LedgerService::class)->normalBalanceUnits($walletId))->toBe(210000000000);
 });
-
 
 test('activation uses the client application snapshot even if an admin later edits the package', function () {
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $packageId = lifecycleTestPackage();
-    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
+    $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
+    $profitReserveId = lifecycleTestProfitReserve($admin);
 
     DB::table('investment_applications')->where('id', $applicationId)->update([
         'terms_snapshot' => json_encode([
@@ -182,12 +270,7 @@ test('activation uses the client application snapshot even if an admin later edi
         'roi_max_percent' => '1.5000',
     ]);
 
-    $investmentId = app(InvestmentLifecycleService::class)->activate(
-        $applicationId,
-        $admin,
-        '2.5000',
-        app(LedgerService::class)
-    );
+    $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
 
     $this->assertDatabaseHas('investments', [
         'id' => $investmentId,
