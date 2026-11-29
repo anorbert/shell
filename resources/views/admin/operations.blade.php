@@ -103,7 +103,7 @@
     <div class="table-wrap"><table class="data-table"><thead><tr><th>PAIR</th><th>LAST SERVER PRICE</th><th>PROVIDER</th><th>LAST CAPTURED (UTC)</th><th>HEALTH</th></tr></thead><tbody>
     @forelse($quotes as $quote)<tr>
         <td><strong>{{ $quote->symbol }}</strong></td>
-        <td>{{ $quote->price !== null ? number_format((float) $quote->price, 8, '.', ',') : '—' }} {{ $quote->price !== null ? 'USDT' : '' }}</td>
+        <td>@if($quote->price !== null)@decimal($quote->price) USDT @else—@endif</td>
         <td>{{ $quote->provider ?? 'No quote stored' }}</td>
         <td>{{ $quote->captured_at ?? 'Never captured' }}</td>
         <td><span class="table-status {{ $quote->is_fresh?'verified':($quote->health==='MISSING'?'failed':'pending') }}">{{ $quote->health }}</span></td>
