@@ -146,13 +146,24 @@ test('admin can confirm an investment deposit without crediting a trading wallet
     $ledgerEntriesBefore = DB::table('ledger_entries')->count();
 
     $this->actingAs($admin)->post('/admin/investments/deposits/'.$depositId.'/review', [
-        'status' => 'confirmed', 'verified_amount_usd' => '2000.00',
-        'admin_note' => 'Verified on the selected blockchain and destination.',
+        'status' => 'confirmed',
+        'verified_amount_usd' => '2000.00',
+        'verified_asset_amount' => '2000.00000000',
+        'transaction_hash' => str_repeat('e', 64),
+        'admin_note' => 'Verified on the selected blockchain, destination and confirmation count.',
     ])->assertSessionHas('status');
 
     $this->assertDatabaseHas('investment_deposits', [
         'id' => $depositId, 'status' => 'confirmed', 'verified_amount_usd' => '2000.00',
+        'verified_asset_amount' => '2000.00000000', 'transaction_hash' => str_repeat('e', 64),
         'reviewed_by' => $admin->id,
+    ]);
+    $this->assertDatabaseHas('investment_treasury_reconciliations', [
+        'deposit_id' => $depositId,
+        'source_type' => 'investment_principal',
+        'reference' => 'investment-deposit:'.$depositId,
+        'amount_usd' => '2000.00',
+        'verified_by' => $admin->id,
     ]);
     expect(DB::table('ledger_entries')->count())->toBe($ledgerEntriesBefore);
 });
