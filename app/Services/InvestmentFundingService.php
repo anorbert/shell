@@ -247,7 +247,7 @@ class InvestmentFundingService
         return DB::transaction(function () use ($payoutId, $ledger, $notifications): bool {
             $payout = DB::table('investment_payouts')->where('id', $payoutId)->lockForUpdate()->first();
             if (!$payout || $payout->payout_type !== 'profit' || $payout->is_final
-                || $payout->status !== 'reserved' || $payout->due_at > now()) {
+                || $payout->status !== 'reserved' || Carbon::parse((string) $payout->due_at)->isFuture()) {
                 return false;
             }
 
@@ -323,14 +323,14 @@ class InvestmentFundingService
         return DB::transaction(function () use ($investmentId, $ledger, $notifications): int {
             $investment = DB::table('investments')->where('id', $investmentId)->lockForUpdate()->first();
             if (!$investment || !in_array($investment->status, ['active', 'settlement_pending'], true)
-                || $investment->matures_at > now()) {
+                || Carbon::parse((string) $investment->matures_at)->isFuture()) {
                 return 0;
             }
 
             $principal = DB::table('investment_payouts')
                 ->where('investment_id', $investmentId)->where('payout_type', 'principal')
                 ->where('is_final', true)->lockForUpdate()->first();
-            if (!$principal || $principal->status !== 'reserved' || $principal->due_at > now()) {
+            if (!$principal || $principal->status !== 'reserved' || Carbon::parse((string) $principal->due_at)->isFuture()) {
                 return 0;
             }
 
@@ -345,7 +345,7 @@ class InvestmentFundingService
             $profitUnits = 0;
             $profitReservations = [];
             foreach ($profits as $profit) {
-                if ($profit->status !== 'reserved' || $profit->is_final && $profit->due_at > now()) {
+                if ($profit->status !== 'reserved' || Carbon::parse((string) $profit->due_at)->isFuture()) {
                     return 0;
                 }
                 $reservation = $this->validReservation($profit, 'company_profit_reserve');
