@@ -141,6 +141,14 @@
     @forelse($suspiciousIps as $ip)<tr><td class="ops-risk-ip">{{ $ip->ip_address }}</td><td>{{ number_format($ip->attempts) }}</td><td>{{ $ip->latest_attempt }}</td><td><span class="table-status pending">REVIEW</span></td></tr>
     @empty<tr><td colspan="4" class="table-empty">No IP has reached the repeated-attempt review threshold.</td></tr>@endforelse
     </tbody></table></div>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>HIGH TRADING VELOCITY · 15 MIN</th><th>ACCOUNT</th><th>TRADES</th><th>REAL TRADES</th><th>LATEST</th></tr></thead><tbody>
+    @forelse($highTradeVelocity as $activity)<tr><td><span class="table-status pending">REVIEW SIGNAL</span></td><td>{{ $activity->user_name }}<small>{{ $activity->user_email }}</small></td><td>{{ number_format($activity->trade_count) }}</td><td>{{ number_format($activity->real_trade_count) }}</td><td>{{ $activity->latest_trade_at }}</td></tr>
+    @empty<tr><td colspan="5" class="table-empty">No account has opened 20 or more trades in the last 15 minutes.</td></tr>@endforelse
+    </tbody></table></div>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>REPEATED DEPOSIT SUBMISSIONS · 1 HOUR</th><th>ACCOUNT</th><th>REQUESTS</th><th>LATEST</th></tr></thead><tbody>
+    @forelse($rapidDepositRequests as $activity)<tr><td><span class="table-status pending">REVIEW SIGNAL</span></td><td>{{ $activity->user_name }}<small>{{ $activity->user_email }}</small></td><td>{{ number_format($activity->request_count) }}</td><td>{{ $activity->latest_request_at }}</td></tr>
+    @empty<tr><td colspan="4" class="table-empty">No account has submitted five or more deposit requests in the last hour.</td></tr>@endforelse
+    </tbody></table></div>
     <div class="table-wrap"><table class="data-table"><thead><tr><th>EVENT</th><th>ACCOUNT</th><th>SOURCE IP</th><th>TIME</th></tr></thead><tbody>
     @forelse($securityEvents as $event)<tr><td><span class="table-status {{ $event->event_type==='login_throttled'?'failed':'pending' }}">{{ strtoupper(str_replace('_',' ',$event->event_type)) }}</span></td><td>{{ $event->user_name??'Unknown account' }}<small>{{ $event->user_email??'Identifier stored as keyed digest' }}</small></td><td class="ops-risk-ip">{{ $event->ip_address??'—' }}</td><td>{{ $event->created_at }}</td></tr>
     @empty<tr><td colspan="4" class="table-empty">No failed authentication events recorded yet.</td></tr>@endforelse
@@ -150,7 +158,7 @@
     @forelse($recentLogins as $login)<tr><td><span class="table-status verified">LOGIN</span></td><td>{{ $login->user_name }}<small>{{ $login->user_email }}</small></td><td class="ops-risk-ip">{{ $login->ip_address??'—' }}</td><td>{{ $login->created_at }}</td></tr>
     @empty<tr><td colspan="4" class="table-empty">No successful login events in the last 24 hours.</td></tr>@endforelse
     </tbody></table></div>
-    <div class="ops-disclaimer">Risk flags are review signals, not proof of fraud. SHELL currently records failed sign-in attempts and throttling events; it does not yet automatically block IPs or label user accounts as fraudulent.</div>
+    <div class="ops-disclaimer">Risk flags are review signals, not proof of fraud. Velocity thresholds are review heuristics only; SHELL does not automatically block accounts, reject deposits or label users as fraudulent.</div>
 </details>
 
 <details class="panel ops-section" style="--ops-accent:#f87171;--ops-tint:rgba(248,113,113,.09);--ops-border:rgba(248,113,113,.22)">
