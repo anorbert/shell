@@ -251,7 +251,8 @@ class InvestmentController extends Controller
                 $principalReconciliation = DB::table('investment_treasury_reconciliations')
                     ->where('deposit_id', $deposit)->where('source_type', 'investment_principal')
                     ->where('status', 'active')->lockForUpdate()->first();
-                if (!$principalReconciliation || !$depositRow->transaction_hash || !$depositRow->verified_asset_amount) {
+                if (!$principalReconciliation || !$depositRow->transaction_hash || !$depositRow->verified_asset_amount
+                    || Decimal::compare((string) $principalReconciliation->amount_usd, (string) $depositRow->verified_amount_usd) !== 0) {
                     throw new RuntimeException('Verify and reconcile the original blockchain deposit before recording its refund.');
                 }
 
@@ -268,9 +269,12 @@ class InvestmentController extends Controller
                     || Decimal::compare($refundAsset, (string) $depositRow->verified_asset_amount) !== 0) {
                     throw new RuntimeException('The refund must return the full independently verified USD value and original crypto asset amount.');
                 }
-                if (DB::table('investment_deposit_refunds')->where('network', $depositRow->network)
-                    ->where('transaction_hash', $refundHash)->exists()) {
-                    throw new RuntimeException('This refund transaction hash has already been recorded.');
+                if ($refundHash === strtolower((string) $depositRow->transaction_hash)
+                    || DB::table('investment_deposits')->where('network', $depositRow->network)
+                        ->where('transaction_hash', $refundHash)->exists()
+                    || DB::table('investment_deposit_refunds')->where('network', $depositRow->network)
+                        ->where('transaction_hash', $refundHash)->exists()) {
+                    throw new RuntimeException('This refund transaction hash is already used by another deposit or refund.');
                 }
 
                 DB::table('investment_deposit_refunds')->insert([
