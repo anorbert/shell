@@ -1,0 +1,61 @@
+<?php
+
+namespace App\\Http\\Controllers\\Admin;
+
+use App\\Http\\Controllers\\Controller;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+
+class VisitorController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = DB::table('visitor_profiles as vp')
+            ->leftJoin('users as u', 'u.id', '=', 'vp.user_id')
+            ->select('vp.*', 'u.name as client_name', 'u.email as client_email')
+            ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->selectRaw('count(*)'), 'session_count')
+            ->selectSub(fn ($q) => $q->from('visitor_events')->whereColumn('visitor_profile_id', 'vp.id')->where('event_name', 'page_view')->selectRaw('count(*)'), 'page_views')
+            ->selectSub(fn ($q) => $q->from('support_tickets')->whereNull('user_id')->whereRaw('1 = 0')->selectRaw('count(*)'), 'unused_support_count');
+
+        if ($request->filled('q')) {
+            $term = '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim($request->string('q')->toString())).'%';
+            $query->where(function ($q) use ($term) {
+                $q->where('u.name', 'like', $term)->orWhere('u.email', 'like', $term)->orWhere('vp.visitor_key', 'like', $term);
+            });
+        }
+        if ($request->input('status') === 'registered') $query->whereNotNull('vp.user_id');
+        if ($request->input('status') === 'anonymous') $query->whereNull('vp.user_id');
+        if ($request->filled('from')) $query->whereDate('vp.last_seen_at', '>=', $request->date('from'));
+        if ($request->filled('to')) $query->whereDate('vp.last_seen_at', '<=', $request->date('to'));
+
+        $visitors = $query->orderByDesc('vp.last_seen_at')->paginate(20)->withQueryString();
+        $today = now()->startOfDay();
+        $stats = [
+            'total' => DB::table('visitor_profiles')->count(),
+            'today' => DB::table('visitor_profiles')->where('first_seen_at', '>=', $today)->count(),
+            'returning' => DB::table('visitor_profiles')->whereRaw('(select count(*) from visitor_sessions where visitor_sessions.visitor_profile_id = visitor_profiles.id) > 1')->count(),
+            'registered' => DB::table('visitor_profiles')->whereNotNull('user_id')->count(),
+            'page_views' => DB::table('visitor_events')->where('event_name', 'page_view')->where('occurred_at', '>=', $today)->count(),
+        ];
+
+        return view('admin.visitors.index', compact('visitors', 'stats'));
+    }
+
+    public function show(int $visitor)
+    {
+        $profile = DB::table('visitor_profiles as vp')
+            ->leftJoin('users as u', 'u.id', '=', 'vp.user_id')
+            ->where('vp.id', $visitor)
+            ->select('vp.*', 'u.name as client_name', 'u.email as client_email')
+            ->first();
+        abort_unless($profile, 404);
+
+        $sessions = DB::table('visitor_sessions')->where('visitor_profile_id', $visitor)->orderByDesc('started_at')->limit(50)->get();
+        $events = DB::table('visitor_events')->where('visitor_profile_id', $visitor)->orderByDesc('occurred_at')->limit(150)->get();
+        $support = DB::table('support_tickets')
+            ->where('guest_email', $profile->client_email ?? '__no_matching_email__')
+            ->orderByDesc('created_at')->limit(20)->get();
+
+        return view('admin.visitors.show', compact('profile', 'sessions', 'events', 'support'));
+    }
+}
