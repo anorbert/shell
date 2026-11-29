@@ -3,6 +3,16 @@
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
+function investmentCryptoMethod(): int
+{
+    return DB::table('crypto_payment_methods')->insertGetId([
+        'asset' => 'USDT', 'network' => 'TRC20', 'wallet_address' => 'TTestReceivingAddress123456789',
+        'memo_label' => null, 'memo_value' => null, 'instructions' => 'Send USDT on TRC20 only.',
+        'deposits_enabled' => true, 'withdrawals_enabled' => false,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+}
+
 function investmentPackage(array $overrides = []): int
 {
     return DB::table('investment_packages')->insertGetId(array_merge([
@@ -23,11 +33,15 @@ function investmentPackage(array $overrides = []): int
 test('client can submit an investment application without moving wallet funds', function () {
     $client = User::factory()->create();
     $packageId = investmentPackage();
+    $methodId = investmentCryptoMethod();
     $ledgerEntriesBefore = DB::table('ledger_entries')->count();
 
     $this->actingAs($client)->post('/investments/applications', [
         'package_id' => $packageId,
         'amount_usd' => '2500.00',
+        'method_id' => $methodId,
+        'asset_amount' => '2500.00000000',
+        'transaction_hash' => str_repeat('a', 64),
         'terms_accepted' => '1',
     ])->assertRedirect('/investments')
       ->assertSessionHas('status');
@@ -38,16 +52,25 @@ test('client can submit an investment application without moving wallet funds', 
         'amount_usd' => '2500.00',
         'status' => 'pending',
     ]);
+    $this->assertDatabaseHas('investment_deposits', [
+        'user_id' => $client->id, 'asset' => 'USDT', 'network' => 'TRC20',
+        'transaction_hash' => str_repeat('a', 64), 'status' => 'pending',
+    ]);
+    $this->assertDatabaseCount('wallet_requests', 0);
     expect(DB::table('ledger_entries')->count())->toBe($ledgerEntriesBefore);
 });
 
 test('client cannot apply for an amount outside the selected package range', function () {
     $client = User::factory()->create();
     $packageId = investmentPackage();
+    $methodId = investmentCryptoMethod();
 
     $this->actingAs($client)->post('/investments/applications', [
         'package_id' => $packageId,
         'amount_usd' => '900.00',
+        'method_id' => $methodId,
+        'asset_amount' => '900.00000000',
+        'transaction_hash' => str_repeat('b', 64),
         'terms_accepted' => '1',
     ])->assertSessionHasErrors('amount_usd');
 
@@ -68,6 +91,14 @@ test('admin can manage investment applications while clients cannot access admin
         'status' => 'pending',
         'created_at' => now(),
         'updated_at' => now(),
+    ]);
+
+    DB::table('investment_deposits')->insert([
+        'user_id' => $client->id, 'investment_application_id' => $applicationId,
+        'asset' => 'USDT', 'network' => 'TRC20', 'wallet_address' => 'TTestReceivingAddress123456789',
+        'asset_amount' => '2000.00000000', 'transaction_hash' => str_repeat('c', 64),
+        'status' => 'confirmed', 'verified_amount_usd' => '2000.00',
+        'created_at' => now(), 'updated_at' => now(),
     ]);
 
     $this->actingAs($admin)->get('/admin/investments')
