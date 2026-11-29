@@ -24,6 +24,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::get('/investments', [InvestmentController::class, 'index'])->name('investments.index');
     Route::post('/investments/treasury-reconciliations', [InvestmentController::class, 'createProfitReserve'])->middleware('throttle:10,1')->name('investments.treasury-reconciliations.store');
     Route::post('/investments/payouts/{payout}/reserve', [InvestmentController::class, 'reservePayout'])->whereNumber('payout')->middleware('throttle:10,1')->name('investments.payouts.reserve');
+    Route::post('/investments/payouts/{payout}/release', [InvestmentController::class, 'releasePayoutReservation'])->whereNumber('payout')->middleware('throttle:10,1')->name('investments.payouts.release');
     Route::post('/investments/deposits/{deposit}/reconcile-principal', [InvestmentController::class, 'reconcileLegacyPrincipal'])->whereNumber('deposit')->middleware('throttle:10,1')->name('investments.deposits.reconcile-principal');
     Route::post('/investments/packages', [InvestmentController::class, 'storePackage'])->middleware('throttle:10,1')->name('investments.packages.store');
     Route::put('/investments/packages/{package}', [InvestmentController::class, 'updatePackage'])->whereNumber('package')->middleware('throttle:10,1')->name('investments.packages.update');
