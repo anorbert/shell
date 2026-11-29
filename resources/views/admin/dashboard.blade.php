@@ -45,6 +45,9 @@
     </tbody></table></div>
 </section>
 <section class="panel"><div class="panel-head"><div><span class="eyebrow">OPERATIONS</span><h2>Administration tools</h2></div></div><div class="quick-links">
+<a href="{{ route('admin.visitors.index') }}"><span class="quick-icon">◉</span><span><strong>Visitor analytics</strong><small>Review anonymous and registered visitor activity</small></span><b>→</b></a>
+<a href="{{ route('admin.investments.index') }}"><span class="quick-icon">◇</span><span><strong>Investment management</strong><small>Review funding, applications and maturity obligations</small></span><b>→</b></a>
+<a href="{{ route('admin.referrals.index') }}"><span class="quick-icon">✦</span><span><strong>Referral program</strong><small>Manage program settings and commission approvals</small></span><b>→</b></a>
 <a href="{{ route('admin.clients') }}"><span class="quick-icon">◎</span><span><strong>Client accounts</strong><small>Review account status and access</small></span><b>→</b></a>
 <a href="{{ route('admin.operations') }}"><span class="quick-icon">⌁</span><span><strong>Trading operations</strong><small>Inspect quote freshness, open positions and settlements</small></span><b>→</b></a>
 <a href="{{ route('admin.kyc.index') }}"><span class="quick-icon">✓</span><span><strong>KYC review queue</strong><small>{{ $pendingKycCount }} submissions awaiting identity review</small></span><b>→</b></a>
