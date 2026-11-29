@@ -187,7 +187,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const details = modal.querySelector('[data-invest-crypto-details]');
             const form = button.closest('form');
             modal.querySelectorAll('[data-invest-crypto-method]').forEach(el => el.classList.toggle('is-selected', el === button));
-            form.querySelector('[data-invest-method-id]').value = button.dataset.methodId || '';\n            form.querySelector('button[type=\"submit\"]').disabled = false;
+            form.querySelector('[data-invest-method-id]').value = button.dataset.methodId || '';
+            form.querySelector('button[type="submit"]').disabled = false;
             details.hidden = false;
             details.querySelectorAll("input").forEach(el => el.disabled = false);
             details.querySelector('[data-invest-asset]').textContent = button.dataset.asset || '';
