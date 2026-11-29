@@ -152,7 +152,7 @@ class InvestmentLifecycleService
     {
         return DB::transaction(function (): int {
             $due = DB::table('investment_payouts')
-                ->whereIn('status', ['scheduled', 'blocked', 'failed'])
+                ->where('status', 'scheduled')
                 ->where('due_at', '<=', now())
                 ->lockForUpdate()
                 ->get(['id', 'investment_id', 'payout_type', 'is_final']);
