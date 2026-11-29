@@ -49,31 +49,31 @@
                 <span class="invest-days">LOCK {{ $package->duration_days }}D</span>
             </div>
             <div class="invest-roi">{{ ($formatInvestmentNumber)($package->roi_min_percent) }}%–{{ ($formatInvestmentNumber)($package->roi_max_percent) }}%</div>
-            <div class="invest-label">ROI PER {{ $package->profit_period_days }}-DAY PROFIT PERIOD</div>
-            <div style="margin-top:15px"><div class="invest-label">INVESTMENT RANGE</div><div class="invest-range">$ {{ ($formatInvestmentNumber)($package->min_amount_usd) }} – $ {{ ($formatInvestmentNumber)($package->max_amount_usd) }}</div><div class="invest-term">Principal is locked for {{ $package->duration_days }} days. Profit is calculated every {{ $package->profit_period_days }} days and uses the original principal.</div></div>
+            <div class="invest-label">ROI EVERY {{ $package->profit_period_days }} DAYS</div>
+            <div style="margin-top:15px"><div class="invest-label">INVESTMENT RANGE</div><div class="invest-range">$ {{ ($formatInvestmentNumber)($package->min_amount_usd) }} – $ {{ ($formatInvestmentNumber)($package->max_amount_usd) }}</div><div class="invest-term">Lock: {{ $package->duration_days }} days. Profit is calculated on your original amount every {{ $package->profit_period_days }} days.</div></div>
             <button class="invest-btn" type="button" data-invest-open="invest-modal-{{ $package->id }}">Apply Now</button>
         </article>
 
         <div class="invest-modal" id="invest-modal-{{ $package->id }}" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="invest-modal-title-{{ $package->id }}">
             <div class="invest-modal-dialog" role="document">
                 <div class="invest-modal-head">
-                    <div><h2 id="invest-modal-title-{{ $package->id }}">Apply for {{ $package->name }}</h2><div class="invest-modal-subtitle">Lock {{ $package->duration_days }} days · profit every {{ $package->profit_period_days }} days · ROI per period: {{ ($formatInvestmentNumber)($package->roi_min_percent) }}%–{{ ($formatInvestmentNumber)($package->roi_max_percent) }}%</div></div>
+                    <div><h2 id="invest-modal-title-{{ $package->id }}">Apply for {{ $package->name }}</h2><div class="invest-modal-subtitle">Lock: {{ $package->duration_days }} days · Profit every {{ $package->profit_period_days }} days · ROI: {{ ($formatInvestmentNumber)($package->roi_min_percent) }}%–{{ ($formatInvestmentNumber)($package->roi_max_percent) }}%</div></div>
                     <button class="invest-modal-close" type="button" data-invest-close aria-label="Close application form">&times;</button>
                 </div>
                 <form class="invest-form" method="POST" enctype="multipart/form-data" action="{{ route('investments.applications.store') }}">
                     @csrf
                     <input type="hidden" name="package_id" value="{{ $package->id }}">
                     <label>Requested amount (USD)
-                        <input class="invest-amount-input" type="number" name="amount_usd" min="{{ $package->min_amount_usd }}" max="{{ $package->max_amount_usd }}" step="0.01" value="{{ old('package_id') == $package->id ? old('amount_usd') : '' }}" placeholder="{{ number_format((float)$package->min_amount_usd,2,'.','') }}" data-min-roi="{{ $package->roi_min_percent }}" data-max-roi="{{ $package->roi_max_percent }}" data-min-amount="{{ $package->min_amount_usd }}" data-max-amount="{{ $package->max_amount_usd }}" data-duration="{{ $package->duration_days }}" data-period-count="{{ intdiv((int)$package->duration_days, max(1, (int)$package->profit_period_days)) }}" required>
+                        <input class="invest-amount-input" type="number" name="amount_usd" min="{{ $package->min_amount_usd }}" max="{{ $package->max_amount_usd }}" step="0.01" value="{{ old('package_id') == $package->id ? old('amount_usd') : '' }}" placeholder="{{ number_format((float)$package->min_amount_usd,2,'.','') }}" data-min-roi="{{ $package->roi_min_percent }}" data-max-roi="{{ $package->roi_max_percent }}" data-min-amount="{{ $package->min_amount_usd }}" data-max-amount="{{ $package->max_amount_usd }}" data-duration="{{ $package->duration_days }}" data-profit-days="{{ $package->profit_period_days }}" data-period-count="{{ intdiv((int)$package->duration_days, max(1, (int)$package->profit_period_days)) }}" required>
                     </label>
                     <div class="invest-estimate">
-                        <div class="invest-estimate-title">PROJECTED RETURNS · SIMPLE, NON-COMPOUNDING</div>
+                        <div class="invest-estimate-title">YOUR PROJECTED INVESTMENT OUTCOME</div>
                         <div class="invest-estimate-grid">
-                            <div class="invest-estimate-item"><span>Profit per completed period</span><strong data-profit-min>—</strong></div>
-                            <div class="invest-estimate-item"><span>Profit per completed period</span><strong data-profit-max>—</strong></div>
+                            <div class="invest-estimate-item"><span>Profit every {{ $package->profit_period_days }} days (minimum rate)</span><strong data-profit-min>—</strong></div>
+                            <div class="invest-estimate-item"><span>Profit every {{ $package->profit_period_days }} days (maximum rate)</span><strong data-profit-max>—</strong></div>
                         </div>
-                        <div class="invest-estimate-total"><span class="invest-label">TOTAL PROJECTED PROFIT FOR ALL PERIODS</span><strong data-total-range>Enter an amount within the package range</strong></div>
-                        <small style="color:var(--muted,#91a0b5);font-size:9px;line-height:1.5">Illustrative only. The approved rate is fixed by an administrator at activation. Final profit is paid with principal at maturity.</small>
+                        <div class="invest-estimate-total"><span class="invest-label">TOTAL PROFIT OVER {{ $package->duration_days }} DAYS</span><strong data-total-range>Enter an amount within the package range</strong><div class="invest-estimate-item" style="margin-top:8px"><span>Estimated total returned at maturity (your original amount + total profit)</span><strong data-maturity-range style="color:#f1d28e">—</strong></div></div>
+                        <small style="color:var(--muted,#91a0b5);font-size:9px;line-height:1.5">Illustrative estimate only. The administrator confirms the final rate when activating your investment. Profit is scheduled every {{ $package->profit_period_days }} days; the final profit and original amount are paid together at maturity after {{ $package->duration_days }} days.</small>
                     </div>
                     <input type="hidden" name="method_id" value="" data-invest-method-id>
                     <div class="invest-crypto-section">
@@ -109,7 +109,7 @@
         @if($investments->isEmpty())
             <div class="invest-empty">No investment has been activated yet. An application becomes active only after payment verification, application approval and admin activation.</div>
         @else
-        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>PRINCIPAL LOCKED</th><th>ROI / PERIOD</th><th>PROFIT PERIOD</th><th>PROJECTED PROFIT</th><th>PROFIT PAID</th><th>MATURITY</th><th>STATUS</th></tr></thead><tbody>
+        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>PRINCIPAL LOCKED</th><th>ROI EVERY {{ $investment->profit_period_days ?? 'N' }} DAYS</th><th>PAYOUT INTERVAL</th><th>PROJECTED PROFIT</th><th>PROFIT PAID</th><th>MATURITY</th><th>STATUS</th></tr></thead><tbody>
         @foreach($investments as $investment)
             @php($investmentTerms = json_decode($investment->terms_snapshot, true) ?: [])
             <tr><td><strong>{{ $investmentTerms['package_name'] ?? $investment->package_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">#{{ $investment->id }}</small></td>
@@ -123,7 +123,7 @@
     </section>
     <section class="invest-panel">
         <div class="invest-panel-head"><h2>Profit and maturity history</h2></div>
-        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>TYPE</th><th>PERIOD</th><th>DUE DATE</th><th>AMOUNT</th><th>STATUS</th><th>DETAIL</th></tr></thead><tbody>
+        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>TYPE</th><th>PAYOUT #</th><th>DUE DATE</th><th>AMOUNT</th><th>STATUS</th><th>DETAIL</th></tr></thead><tbody>
         @forelse($investmentPayouts as $payout)
             <tr><td>{{ strtoupper($payout->payout_type) }}{{ $payout->is_final ? ' · FINAL' : '' }}</td><td>{{ $payout->sequence_number }}</td>
             <td>{{ \Illuminate\Support\Carbon::parse($payout->due_at)->format('d M Y, H:i') }}</td><td>$ {{ ($formatInvestmentNumber)($payout->amount_due) }}</td>
@@ -181,20 +181,26 @@ document.addEventListener('DOMContentLoaded', function () {
         const minRate = Number(input.dataset.minRoi) / 100;
         const maxRate = Number(input.dataset.maxRoi) / 100;
         const periodCount = Number(input.dataset.periodCount) || 1;
+        const profitDays = Number(input.dataset.profitDays) || 1;
         const profitMin = modal.querySelector('[data-profit-min]');
         const profitMax = modal.querySelector('[data-profit-max]');
         const totalRange = modal.querySelector('[data-total-range]');
+        const maturityRange = modal.querySelector('[data-maturity-range]');
         if (!Number.isFinite(amount) || amount <= 0 || amount < min || amount > max) {
             profitMin.textContent = '—';
             profitMax.textContent = '—';
             totalRange.textContent = 'Enter an amount within the package range';
+            maturityRange.textContent = '—';
             return;
         }
         const lowProfit = amount * minRate;
         const highProfit = amount * maxRate;
-        profitMin.textContent = money.format(lowProfit) + ' / period';
-        profitMax.textContent = money.format(highProfit) + ' / period';
-        totalRange.textContent = money.format(lowProfit * periodCount) + ' – ' + money.format(highProfit * periodCount) + ' total profit across ' + periodCount + ' periods; principal returns at maturity';
+        const lowTotalProfit = lowProfit * periodCount;
+        const highTotalProfit = highProfit * periodCount;
+        profitMin.textContent = money.format(lowProfit);
+        profitMax.textContent = money.format(highProfit);
+        totalRange.textContent = money.format(lowTotalProfit) + ' – ' + money.format(highTotalProfit) + ' over ' + (profitDays * periodCount) + ' days (' + periodCount + ' payouts)';
+        maturityRange.textContent = money.format(amount + lowTotalProfit) + ' – ' + money.format(amount + highTotalProfit);
     }
     document.querySelectorAll('.invest-amount-input').forEach(function (input) {
         input.addEventListener('input', function () { updateEstimate(input); });
