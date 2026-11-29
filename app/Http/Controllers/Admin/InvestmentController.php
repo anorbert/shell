@@ -16,13 +16,23 @@ class InvestmentController extends Controller
             ->join('users', 'users.id', '=', 'investment_applications.user_id')
             ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
             ->leftJoin('users as reviewers', 'reviewers.id', '=', 'investment_applications.reviewed_by')
+            ->leftJoin('investments', 'investments.application_id', '=', 'investment_applications.id')
             ->select('investment_applications.*', 'users.name as client_name', 'users.email as client_email',
                 'investment_packages.name as package_name', 'investment_packages.duration_days',
-                'reviewers.name as reviewer_name')
+                'reviewers.name as reviewer_name', 'investments.id as investment_id')
             ->orderByRaw("CASE WHEN investment_applications.status = 'pending' THEN 0 ELSE 1 END")
             ->latest('investment_applications.created_at')->paginate(25, ['*'], 'applications_page');
 
         $packages = DB::table('investment_packages')->orderBy('sort_order')->orderBy('id')->get();
+        $investments = DB::table('investments')->join('users', 'users.id', '=', 'investments.user_id')
+            ->join('investment_applications', 'investment_applications.id', '=', 'investments.application_id')
+            ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
+            ->select('investments.*', 'users.name as client_name', 'investment_packages.name as package_name')
+            ->latest('investments.activated_at')->paginate(20, ['*'], 'investments_page');
+        $payouts = DB::table('investment_payouts')->join('investments', 'investments.id', '=', 'investment_payouts.investment_id')
+            ->join('users', 'users.id', '=', 'investments.user_id')
+            ->select('investment_payouts.*', 'users.name as client_name')
+            ->orderBy('investment_payouts.due_at')->paginate(30, ['*'], 'payouts_page');
         $deposits = DB::table('investment_deposits')
             ->join('users', 'users.id', '=', 'investment_deposits.user_id')
             ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
@@ -41,7 +51,7 @@ class InvestmentController extends Controller
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'accepted' THEN amount_usd ELSE 0 END), 0) as accepted_requested_usd")
             ->first();
 
-        return view('admin.investments', compact('applications', 'packages', 'stats', 'deposits'));
+        return view('admin.investments', compact('applications', 'packages', 'stats', 'deposits', 'investments', 'payouts'));
     }
 
     public function storePackage(Request $request)
@@ -92,6 +102,21 @@ class InvestmentController extends Controller
         }
 
         return back()->with('status', 'Application marked '.$data['status'].'. No funds or investment returns were transferred.');
+    }
+
+    public function activate(Request $request, int $application, \App\Services\InvestmentLifecycleService $lifecycle)
+    {
+        $data = $request->validate([
+            'period_roi_percent' => ['required', 'numeric', 'gt:0', 'max:100', 'regex:/^\d+(?:\.\d{1,4})?$/'],
+        ]);
+
+        try {
+            $investmentId = $lifecycle->activate($application, $request->user(), (string) $data['period_roi_percent']);
+        } catch (\RuntimeException $exception) {
+            return back()->withErrors(['activation' => $exception->getMessage()]);
+        }
+
+        return back()->with('status', 'Investment #'.$investmentId.' activated. Profit periods and principal maturity are now scheduled. Live payouts remain protected by the production safety gate.');
     }
 
     public function paymentProof(int $deposit)
@@ -151,15 +176,23 @@ class InvestmentController extends Controller
 
     private function validatedPackage(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'min_amount_usd' => ['required', 'numeric', 'min:1', 'max:999999999999'],
             'max_amount_usd' => ['required', 'numeric', 'gt:min_amount_usd', 'max:999999999999'],
             'roi_min_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'roi_max_percent' => ['required', 'numeric', 'gte:roi_min_percent', 'max:100'],
             'duration_days' => ['required', 'integer', 'min:1', 'max:3650'],
+            'profit_period_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'is_active' => ['required', 'boolean'],
         ]);
+        if ((int) $data['profit_period_days'] > (int) $data['duration_days']
+            || (int) $data['duration_days'] % (int) $data['profit_period_days'] !== 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'profit_period_days' => 'Profit period must divide the principal lock duration exactly.',
+            ]);
+        }
+        return $data;
     }
 
     private function uniqueSlug(string $name): string
