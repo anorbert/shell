@@ -18,7 +18,8 @@ class InvestmentLifecycleService
                 throw new RuntimeException('Only an accepted application can be activated.');
             }
             $deposit = DB::table('investment_deposits')->where('investment_application_id', $applicationId)->lockForUpdate()->first();
-            if (!$deposit || $deposit->status !== 'confirmed' || Decimal::compare((string) $deposit->verified_amount_usd, (string) $application->amount_usd) !== 0) {
+            if (!$deposit || $deposit->status !== 'confirmed' || !$deposit->transaction_hash || !$deposit->verified_asset_amount
+                || Decimal::compare((string) $deposit->verified_amount_usd, (string) $application->amount_usd) !== 0) {
                 throw new RuntimeException('A confirmed deposit matching the full application amount is required.');
             }
 
