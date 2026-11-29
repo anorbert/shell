@@ -151,6 +151,48 @@ class InvestmentFundingService
         }, 3);
     }
 
+    public function releasePayoutReservation(int $payoutId, User $admin, string $note): void
+    {
+        DB::transaction(function () use ($payoutId, $admin, $note): void {
+            $payout = DB::table('investment_payouts')->where('id', $payoutId)->lockForUpdate()->first();
+            if (!$payout || $payout->status !== 'reserved') {
+                throw new RuntimeException('Only a funded but unpaid payout can have its reservation released.');
+            }
+
+            $reservation = DB::table('investment_funding_reservations')
+                ->where('payout_id', $payoutId)->lockForUpdate()->first();
+            if (!$reservation || $reservation->status !== 'reserved') {
+                throw new RuntimeException('No active funding reservation exists for this payout.');
+            }
+
+            DB::table('investment_funding_reservations')->where('id', $reservation->id)->update([
+                'status' => 'released',
+                'consumed_at' => null,
+                'updated_at' => now(),
+            ]);
+            DB::table('investment_payouts')->where('id', $payoutId)->update([
+                'status' => 'scheduled',
+                'failure_reason' => null,
+                'updated_at' => now(),
+            ]);
+
+            DB::table('investment_audit_logs')->insert([
+                'investment_id' => $payout->investment_id,
+                'actor_id' => $admin->id,
+                'event' => 'payout_funding_released',
+                'correlation_id' => 'payout:'.$payoutId,
+                'details' => json_encode([
+                    'payout_id' => $payoutId,
+                    'reservation_id' => $reservation->id,
+                    'reconciliation_reference' => $reservation->reconciliation_reference,
+                    'released_amount_usd' => (string) $reservation->reserved_amount,
+                    'admin_note' => $note,
+                ], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+            ]);
+        }, 3);
+    }
+
     public function reserveForActivation(
         int $investmentId,
         int $depositReconciliationId,
