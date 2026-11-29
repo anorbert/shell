@@ -85,7 +85,7 @@
                         <textarea name="client_note" maxlength="2000" placeholder="Add a note for the investment team">{{ old('package_id') == $package->id ? old('client_note') : '' }}</textarea>
                     </label>
                     <label class="invest-check"><input type="checkbox" name="terms_accepted" value="1" required {{ old('package_id') == $package->id && old('terms_accepted') ? 'checked' : '' }}><span>I understand the deposit remains pending until the payment screenshot and transfer are verified.</span></label>
-                    <div class="invest-modal-note">Your crypto transfer is submitted for investment-deposit verification. It is not routed through either trading wallet.</div>
+                    <div class="invest-modal-note">Your crypto transfer is submitted for investment-deposit verification.</div>
                     <button class="invest-btn" type="submit" disabled>Submit investment deposit</button>
                 </form>
             </div>
@@ -189,7 +189,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const methodInput = form.querySelector('[data-invest-method-id]');
             if (methodInput.value && methodInput.value !== String(button.dataset.methodId)) {
                 details.querySelector('[name="asset_amount"]').value = '';
-                details.querySelector('[name="transaction_hash"]').value = '';
+                details.querySelector('[name="payment_screenshot"]').value = '';
             }
             modal.querySelectorAll('[data-invest-crypto-method]').forEach(el => el.classList.toggle('is-selected', el === button));
             methodInput.value = button.dataset.methodId || '';
