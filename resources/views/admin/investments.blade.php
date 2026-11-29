@@ -77,7 +77,7 @@
                 <td style="max-width:180px;overflow-wrap:anywhere"><code>{{ $deposit->wallet_address }}</code>@if($deposit->memo_value)<small style="display:block">{{ $deposit->memo_label }}: {{ $deposit->memo_value }}</small>@endif</td>
                 <td>@if($deposit->proof_path)<a href="{{ route('admin.investments.deposits.proof', $deposit->id) }}" target="_blank" rel="noopener" style="color:#69b8e6;font-weight:800">View payment screenshot</a>@else<span>Not available</span>@endif</td><td><span class="ia-status {{ $deposit->status }}">{{ $deposit->status }}</span>@if($deposit->verified_amount_usd)<small style="display:block">Verified ${{ number_format((float)$deposit->verified_amount_usd,2) }}</small>@endif</td>
                 <td>@if($deposit->status === "pending")
-                    <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review">@csrf
+                    <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review" onsubmit="return confirm('Verify the on-chain transaction and amount before submitting this decision.')">@csrf
                         <input name="verified_amount_usd" type="number" min="0.01" step="0.01" placeholder="Verified USD amount">
                         <textarea name="admin_note" required minlength="3" maxlength="2000" placeholder="Blockchain verification note"></textarea>
                         <div class="ia-actions"><button class="ia-btn" name="status" value="confirmed" type="submit">Confirm deposit</button><button class="ia-btn secondary" name="status" value="rejected" type="submit" formnovalidate>Reject</button></div>
@@ -108,24 +108,26 @@
 
     <section class="ia-panel" id="ia-applications">
         <div class="ia-head"><h2>Client investment applications</h2><p>Accept or reject each pending application with a recorded note. Acceptance is blocked until its crypto deposit has been independently verified.</p></div>
-        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>PACKAGE</th><th>AMOUNT</th><th>SUBMITTED</th><th>STATUS</th><th>REVIEW ACTION</th></tr></thead><tbody>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>PACKAGE</th><th>AMOUNT</th><th>FUNDING</th><th>SUBMITTED</th><th>STATUS</th><th>REVIEW ACTION</th></tr></thead><tbody>
         @forelse($applications as $application)
             @php($applicationTerms = $application->terms_snapshot ? json_decode($application->terms_snapshot, true) : [])
             <tr>
                 <td><strong>{{ $application->client_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $application->client_email }}</small></td>
                 <td>{{ $applicationTerms['package_name'] ?? $application->package_name }}<small style="display:block;color:var(--muted,#91a0b5)">Lock {{ $applicationTerms['principal_lock_days'] ?? $application->duration_days }} days · profit every {{ $applicationTerms['profit_period_days'] ?? $application->profit_period_days }} days</small></td>
                 <td><strong>$ {{ number_format((float)$application->amount_usd,2) }}</strong></td>
+                <td><div class="ia-funding-state">@if($application->deposit_status)<span class="ia-status {{ $application->deposit_status }}">{{ str_replace("_", " ", $application->deposit_status) }}</span>@if($application->deposit_status === "confirmed")<small>Verified ${{ number_format((float)$application->deposit_verified_amount,2) }}</small>@else<small>{{ $application->deposit_asset }} · {{ $application->deposit_network }}</small>@endif @else<span class="ia-status blocked">Not submitted</span><small>Deposit required</small>@endif</div></td>
                 <td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td>
                 <td><span class="ia-status {{ $application->status }}">{{ $application->status }}</span></td>
                 <td>
                     @if($application->status === 'pending')
-                    <form method="POST" action="{{ route('admin.investments.applications.review', $application->id) }}" class="ia-review">
+                    <form method="POST" action="{{ route('admin.investments.applications.review', $application->id) }}" class="ia-review" onsubmit="return confirm('Submit this application decision? It will be recorded in the audit log.')">
                         @csrf
                         <textarea name="admin_note" required minlength="3" maxlength="2000" placeholder="Required review note"></textarea>
-                        <div class="ia-actions"><button class="ia-btn" name="status" value="accepted" type="submit">Accept application</button><button class="ia-btn secondary" name="status" value="rejected" type="submit">Reject</button></div>
+                        <div class="ia-actions"><button class="ia-btn" name="status" value="accepted" type="submit" {{ $application->deposit_status === "confirmed" ? "" : "disabled title=Confirm-the-linked-deposit-first" }}>Accept application</button><button class="ia-btn danger" name="status" value="rejected" type="submit">Reject</button></div>
+                        @if($application->deposit_status !== "confirmed")<small class="ia-subtle">Acceptance is locked until the deposit linked to this exact application is confirmed in the deposit queue.</small>@endif
                     </form>
                     @elseif($application->status === 'accepted' && !$application->investment_id)
-                    <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review">@csrf
+                    <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review" onsubmit="return confirm('Activate this investment and generate its frozen payout schedule?')">@csrf
                         <input name="period_roi_percent" type="number" min="{{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}" max="{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}" step="0.0001" required placeholder="Approved ROI per period">
                         <small>Allowed package range: {{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}%–{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}% per period.</small>
                         <button class="ia-btn" type="submit">Activate & schedule</button>
@@ -136,7 +138,7 @@
                     @endif
                 </td>
             </tr>
-        @empty<tr><td colspan="6" class="invest-empty">No investment applications received yet.</td></tr>@endforelse
+        @empty<tr><td colspan="7" class="ia-empty">No investment applications received yet.</td></tr>@endforelse
         </tbody></table></div>
         <div style="padding:12px 16px">{{ $applications->links() }}</div>
     </section>
