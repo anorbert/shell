@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
 use App\Services\MarketQuoteService;
+use App\Exceptions\MarketDataUnavailableException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -119,6 +120,9 @@ class MarketController extends Controller
                     (int) ($values['limit'] ?? 100)
                 ),
             ]);
+        } catch (MarketDataUnavailableException $exception) {
+            report($exception);
+            return response()->json(['message' => 'Market candle data is temporarily unavailable. Please retry shortly.'], 503);
         } catch (RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         } catch (ConnectionException $exception) {
