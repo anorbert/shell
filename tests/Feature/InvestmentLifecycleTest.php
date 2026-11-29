@@ -1,7 +1,7 @@
 <?php
 
 use App\\Models\\User;
-use App\\Services\\InvestmentLifecycleService;
+use App\\Services\\InvestmentLifecycleService;\nuse App\\Services\\LedgerService;
 use Illuminate\\Support\\Facades\\DB;
 use Illuminate\\Support\\Carbon;
 
@@ -45,7 +45,7 @@ test('activation snapshots approved terms and creates simple profit periods plus
     ]);
     $applicationId = lifecycleApplication($client, $packageId, '2000.00');
 
-    $investmentId = app(InvestmentLifecycleService::class)->activate($applicationId, $admin, '2.5000');
+    $investmentId = app(InvestmentLifecycleService::class)->activate($applicationId, $admin, '2.5000', app(LedgerService::class));
 
     $this->assertDatabaseHas('investments', [
         'id' => $investmentId,
@@ -61,7 +61,7 @@ test('activation snapshots approved terms and creates simple profit periods plus
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'principal')->count())->toBe(1);
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('is_final', true)->count())->toBe(2);
     expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'investment_activated')->exists())->toBeTrue();
-    expect(DB::table('ledger_entries')->count())->toBe(0);
+    expect(DB::table('ledger_entries')->count())->toBe(4);\n    expect(DB::table('ledger_entries')->whereIn('ledger_account_id', DB::table('ledger_accounts')->where('code', 'REAL_WALLET')->pluck('id'))->count())->toBe(0);
 });
 
 test('activation rejects profit periods that do not divide the principal lock exactly', function () {
@@ -75,7 +75,7 @@ test('activation rejects profit periods that do not divide the principal lock ex
     ]);
     $applicationId = lifecycleApplication($client, $packageId, '2000.00');
 
-    expect(fn () => app(InvestmentLifecycleService::class)->activate($applicationId, $admin, '2.5000'))
+    expect(fn () => app(InvestmentLifecycleService::class)->activate($applicationId, $admin, '2.5000', app(LedgerService::class)))
         ->toThrow(RuntimeException::class, 'must divide');
     $this->assertDatabaseCount('investments', 0);
 });
