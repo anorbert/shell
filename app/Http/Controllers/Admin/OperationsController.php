@@ -11,11 +11,37 @@ class OperationsController extends Controller
 {
     public function __invoke(Request $request)
     {
-        $freshAfter = now()->subSeconds((int) config('shell.market.max_age_seconds', 90));
-        $quotes = DB::table('market_quotes')->orderBy('symbol')->get()->map(function ($quote) use ($freshAfter) {
-            $quote->is_fresh = $quote->captured_at >= $freshAfter;
+        $freshAfter = now('UTC')->subSeconds((int) config('shell.market.max_age_seconds', 90));
+        $configuredSymbols = config('shell.market.symbols', []);
+        $storedQuotes = DB::table('market_quotes')
+            ->whereIn('symbol', $configuredSymbols)
+            ->get()
+            ->keyBy('symbol');
+        $quotes = collect($configuredSymbols)->map(function ($symbol) use ($storedQuotes, $freshAfter) {
+            $quote = $storedQuotes->get($symbol);
+
+            if (!$quote) {
+                return (object) [
+                    'symbol' => $symbol,
+                    'price' => null,
+                    'provider' => null,
+                    'captured_at' => null,
+                    'is_fresh' => false,
+                    'health' => 'MISSING',
+                ];
+            }
+
+            $capturedAt = $quote->captured_at
+                ? \Illuminate\Support\Carbon::parse($quote->captured_at, 'UTC')
+                : null;
+            $quote->is_fresh = $capturedAt
+                && $capturedAt->lessThanOrEqualTo(now('UTC'))
+                && $capturedAt->greaterThanOrEqualTo($freshAfter);
+            $quote->health = $quote->is_fresh ? 'FRESH' : 'STALE';
+
             return $quote;
-        });
+        })->values();
+        $staleQuoteCount = $quotes->where('is_fresh', false)->count();
         $jobRuns = DB::table('system_job_runs')->orderBy('job_key')->get();
         $marketJob = $jobRuns->firstWhere('job_key', 'market_quotes_refresh');
 
@@ -142,7 +168,7 @@ class OperationsController extends Controller
 
         return view('admin.operations', [
             'quotes' => $quotes,
-            'staleQuoteCount' => max(0, count(config('shell.market.symbols', [])) - $quotes->where('is_fresh', true)->count()),
+            'staleQuoteCount' => $staleQuoteCount,
             'overdueTradeCount' => DB::table('paper_trades')->where('status', 'open')->where('expires_at', '<=', now())->count(),
             'openTradeCount' => DB::table('paper_trades')->where('status', 'open')->count(),
             'openDemoTradeCount' => DB::table('paper_trades')->where('account_type', 'demo')->where('status', 'open')->count(),
