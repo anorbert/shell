@@ -39,6 +39,7 @@ class OperationsController extends Controller
             ->select('ledger_accounts.currency')
             ->selectRaw("COALESCE(SUM(CASE WHEN ledger_entries.side = 'debit' THEN ledger_entries.amount ELSE 0 END), 0) as debit_total")
             ->selectRaw("COALESCE(SUM(CASE WHEN ledger_entries.side = 'credit' THEN ledger_entries.amount ELSE 0 END), 0) as credit_total")
+            ->selectRaw("CAST(COALESCE(SUM(CASE WHEN ledger_entries.side = 'debit' THEN ledger_entries.amount ELSE -ledger_entries.amount END), 0) AS DECIMAL(30,8)) as difference")
             ->groupBy('ledger_accounts.currency')->orderBy('ledger_accounts.currency')->get();
 
         $ledgerTransactionCount = DB::table('ledger_transactions')->count();
