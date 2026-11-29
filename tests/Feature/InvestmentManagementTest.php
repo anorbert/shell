@@ -25,6 +25,7 @@ function investmentPackage(array $overrides = []): int
         'roi_min_percent' => '2.5000',
         'roi_max_percent' => '3.0000',
         'duration_days' => 1,
+        'profit_period_days' => 1,
         'is_active' => true,
         'sort_order' => 10,
         'created_at' => now(),
