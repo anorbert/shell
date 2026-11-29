@@ -39,8 +39,12 @@ class WalletRequestController extends Controller
         return view('client.wallet-requests', compact('methods', 'requests', 'kycVerified', 'selectedAccount', 'selectedBalance', 'demoBalance', 'realBalance', 'currency'));
     }
 
-    public function deposit(Request $request, ManualWalletService $wallets)
+    public function deposit(Request $request, ManualWalletService $wallets, \\App\\Services\\PlatformControlService $controls)
     {
+        if (!$controls->enabled('deposits')) {
+            return back()->withErrors(['deposit' => 'Deposits are temporarily paused by platform operations.']);
+        }
+
         $data = $request->validate([
             'method_id' => ['required', 'integer', 'exists:crypto_payment_methods,id'],
             'asset_amount' => ['required', 'numeric', 'gt:0', 'max:1000000000000000', 'regex:/^(?:[0-9]+)(?:\\.[0-9]{1,8})?$/'],
