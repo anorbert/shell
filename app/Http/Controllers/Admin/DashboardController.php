@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function __invoke(\\App\\Services\\PlatformControlService $controls)
+    public function __invoke(\App\Services\PlatformControlService $controls)
     {
         $freshAfter = now()->subSeconds((int) config('shell.market.max_age_seconds', 90));
         $investmentExposure = DB::table('investments')
