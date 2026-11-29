@@ -11,7 +11,7 @@ return new class extends Migration
         // Keep these as separate ALTER TABLE operations. MySQL can otherwise
         // evaluate the index removal while the FK still depends on that index.
         Schema::table('investment_payouts', function (Blueprint $table): void {
-            $table->dropForeign('investment_payouts_ledger_transaction_id_foreign');
+            $table->dropForeign(['ledger_transaction_id']);
         });
 
         Schema::table('investment_payouts', function (Blueprint $table): void {
@@ -30,7 +30,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('investment_payouts', function (Blueprint $table): void {
-            $table->dropForeign('investment_payouts_ledger_transaction_id_foreign');
+            $table->dropForeign(['ledger_transaction_id']);
         });
 
         Schema::table('investment_payouts', function (Blueprint $table): void {
