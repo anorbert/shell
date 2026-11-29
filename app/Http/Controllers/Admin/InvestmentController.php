@@ -105,10 +105,11 @@ class InvestmentController extends Controller
             $depositRow = DB::table('investment_deposits')
                 ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
                 ->where('investment_deposits.id', $deposit)
-                ->select('investment_applications.amount_usd')
+                ->select('investment_applications.amount_usd', 'investment_applications.status as application_status')
                 ->first();
-            if (!$depositRow || (float) $data['verified_amount_usd'] < (float) $depositRow->amount_usd) {
-                return back()->withErrors(['verified_amount_usd' => 'The independently verified deposit must cover the full requested investment amount. Reject underpayments and ask the client to submit a corrected deposit.']);
+            if (!$depositRow || $depositRow->application_status === 'rejected'
+                || abs((float) $data['verified_amount_usd'] - (float) $depositRow->amount_usd) > 0.01) {
+                return back()->withErrors(['verified_amount_usd' => 'The independently verified USD value must match the requested investment amount. Do not confirm underpayments, overpayments or deposits for rejected applications.']);
             }
         }
 
