@@ -66,6 +66,21 @@
                     <label>Requested amount (USD)
                         <input class="invest-amount-input" type="number" name="amount_usd" min="{{ $package->min_amount_usd }}" max="{{ $package->max_amount_usd }}" step="0.01" value="{{ old('package_id') == $package->id ? old('amount_usd') : '' }}" placeholder="{{ number_format((float)$package->min_amount_usd,2,'.','') }}" data-min-roi="{{ $package->roi_min_percent }}" data-max-roi="{{ $package->roi_max_percent }}" data-min-amount="{{ $package->min_amount_usd }}" data-max-amount="{{ $package->max_amount_usd }}" data-duration="{{ $package->duration_days }}" required>
                     </label>
+                    <input type="hidden" name="method_id" value="" data-invest-method-id>
+                    <div class="invest-crypto-section">
+                        <strong>Choose crypto deposit network</strong>
+                        @forelse($depositMethods as $method)
+                            <button type="button" class="invest-crypto-method" data-invest-crypto-method data-method-id="{{ $method->id }}" data-asset="{{ $method->asset }}" data-network="{{ $method->network }}" data-address="{{ $method->wallet_address }}" data-memo-label="{{ $method->memo_label }}" data-memo="{{ $method->memo_value }}" data-instructions="{{ $method->instructions }}">{{ strtoupper($method->asset) }} · {{ $method->network }}</button>
+                        @empty <div class="invest-modal-note">No crypto deposit networks are currently enabled.</div> @endforelse
+                        <div class="invest-crypto-details" data-invest-crypto-details hidden>
+                            <div><strong data-invest-asset></strong> · <span data-invest-network></span></div>
+                            <div class="invest-crypto-address-layout"><div class="invest-crypto-qr"><div data-invest-qr></div><small>Scan to pay</small></div><div><strong>Receiving address</strong><code data-invest-address></code><button type="button" data-invest-copy>Copy address</button></div></div>
+                            <div data-invest-memo-wrap hidden><strong data-invest-memo-label></strong><code data-invest-memo></code></div>
+                            <div data-invest-instructions hidden></div>
+                            <label>Stablecoin amount sent<input name="asset_amount" type="number" min="0.00000001" step="0.00000001" required></label>
+                            <label>Transaction hash<input name="transaction_hash" type="text" minlength="64" maxlength="66" pattern="(0x)?[A-Fa-f0-9]{64}" required></label>
+                        </div>
+                    </div>
                     <label>Note (optional)
                         <textarea name="client_note" maxlength="2000" placeholder="Add a note for the investment team">{{ old('package_id') == $package->id ? old('client_note') : '' }}</textarea>
                     </label>
