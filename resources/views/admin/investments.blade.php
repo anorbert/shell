@@ -62,13 +62,13 @@
     </section>
 
     <section class="ia-panel">
-        <div class="ia-head"><h2>Investment crypto deposits</h2><p>Verify the transaction on the correct blockchain, token contract, destination address, amount and confirmation count. This records investment funding evidence only; it never credits a trading wallet.</p></div>
-        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT / PACKAGE</th><th>REQUESTED</th><th>TRANSFER REPORTED</th><th>DESTINATION</th><th>TRANSACTION HASH</th><th>STATUS</th><th>VERIFICATION</th></tr></thead><tbody>
+        <div class="ia-head"><h2>Investment crypto deposits</h2><p>Review the uploaded payment screenshot against the receiving address, selected network and amount. Confirm the actual transfer independently before approving. This records investment funding evidence only; it never credits a trading wallet.</p></div>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT / PACKAGE</th><th>REQUESTED</th><th>TRANSFER REPORTED</th><th>DESTINATION</th><th>PAYMENT SCREENSHOT</th><th>STATUS</th><th>VERIFICATION</th></tr></thead><tbody>
         @forelse($deposits as $deposit)
             <tr><td><strong>{{ $deposit->client_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $deposit->client_email }} · {{ $deposit->package_name }}</small></td>
                 <td>$ {{ number_format((float)$deposit->requested_amount_usd,2) }} USD</td><td><strong>{{ number_format((float)$deposit->asset_amount,8) }} {{ $deposit->asset }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $deposit->network }}</small></td>
                 <td style="max-width:180px;overflow-wrap:anywhere"><code>{{ $deposit->wallet_address }}</code>@if($deposit->memo_value)<small style="display:block">{{ $deposit->memo_label }}: {{ $deposit->memo_value }}</small>@endif</td>
-                <td style="max-width:180px;overflow-wrap:anywhere;font-family:monospace">{{ $deposit->transaction_hash }}</td><td><span class="ia-status {{ $deposit->status }}">{{ $deposit->status }}</span>@if($deposit->verified_amount_usd)<small style="display:block">Verified ${{ number_format((float)$deposit->verified_amount_usd,2) }}</small>@endif</td>
+                <td>@if($deposit->proof_path)<a href="{{ route('admin.investments.deposits.proof', $deposit->id) }}" target="_blank" rel="noopener" style="color:#69b8e6;font-weight:800">View payment screenshot</a>@else<span>Not available</span>@endif</td><td><span class="ia-status {{ $deposit->status }}">{{ $deposit->status }}</span>@if($deposit->verified_amount_usd)<small style="display:block">Verified ${{ number_format((float)$deposit->verified_amount_usd,2) }}</small>@endif</td>
                 <td>@if($deposit->status === "pending")
                     <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review">@csrf
                         <input name="verified_amount_usd" type="number" min="0.01" step="0.01" placeholder="Verified USD amount">
