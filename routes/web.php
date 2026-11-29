@@ -6,6 +6,7 @@ use App\Http\Controllers\Guests\SupportChatController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+Route::post('/visitor/consent', [VisitorConsentController::class, 'update'])->middleware('throttle:10,1')->name('visitor.consent');
 
 Route::prefix('support/chat')->name('guest.support.')->controller(SupportChatController::class)->group(function () {
     Route::post('/', 'start')->middleware('throttle:3,1')->name('start');
