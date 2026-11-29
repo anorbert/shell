@@ -39,6 +39,7 @@ class ManualWalletService
 
     public function requestWithdrawal(User $user, array $data): int
     {
+        $this->controls->assertEnabled('withdrawals', 'Withdrawals are temporarily paused by platform operations.');
         if (!$this->hasApprovedKyc($user)) {
             throw new RuntimeException('An approved KYC profile is required before requesting a withdrawal.');
         }
