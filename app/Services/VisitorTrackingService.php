@@ -64,6 +64,31 @@ class VisitorTrackingService
         ]);
     }
 
+    public function recordEventForRequest(Request $request, string $eventName, array $properties = []): void
+    {
+        $allowed = ['registration_completed', 'login_completed', 'referral_captured', 'support_chat_started', 'support_message_sent'];
+        if (!in_array($eventName, $allowed, true)) return;
+
+        $visitorKey = $request->cookie('shell_visitor_id');
+        if (!$visitorKey || !Str::isUuid($visitorKey) || $request->cookie('shell_analytics_consent') !== 'accepted') return;
+
+        $profileId = DB::table('visitor_profiles')->where('visitor_key', $visitorKey)->value('id');
+        if (!$profileId) return;
+
+        $sessionFingerprint = hash('sha256', (string) $request->session()->getId());
+        $sessionId = DB::table('visitor_sessions')->where('session_fingerprint', $sessionFingerprint)->value('id');
+        $safeProperties = array_intersect_key($properties, array_flip(['method', 'source']));
+        DB::table('visitor_events')->insert([
+            'event_key' => (string) Str::uuid(),
+            'visitor_profile_id' => $profileId,
+            'visitor_session_id' => $sessionId,
+            'event_name' => $eventName,
+            'path' => substr('/'.$request->path(), 0, 500),
+            'properties' => json_encode($safeProperties),
+            'occurred_at' => now(),
+        ]);
+    }
+
     private function queryValue(Request $request, string $key): ?string
     {
         $value = trim((string) $request->query($key, ''));
