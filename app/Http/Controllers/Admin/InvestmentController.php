@@ -62,7 +62,7 @@ class InvestmentController extends Controller
                 'investment_packages.name as package_name', 'linked_investments.id as linked_investment_id',
                 'principal_reconciliations.id as principal_reconciliation_id',
                 'investment_deposit_refunds.transaction_hash as refund_transaction_hash',
-                'investment_deposit_refunds.refunded_at', 'reviewers.name as reviewer_name')
+                'investment_deposit_refunds.refunded_at', 'investment_deposit_refunds.admin_note as refund_admin_note', 'reviewers.name as reviewer_name')
             ->orderByRaw("CASE WHEN investment_deposits.status = 'pending' THEN 0 ELSE 1 END")
             ->latest('investment_deposits.created_at')->paginate(25, ['*'], 'deposits_page');
         $stats = DB::table('investment_applications')
