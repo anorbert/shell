@@ -1,0 +1,21 @@
+@if(!request()->cookie('shell_analytics_consent'))
+<div id="visitorConsent" role="dialog" aria-label="Analytics preferences" style="position:fixed;z-index:9999;left:18px;bottom:18px;width:min(440px,calc(100vw - 36px));padding:18px;background:#101d2d;border:1px solid #c7a45e55;border-radius:14px;box-shadow:0 18px 60px #0009;color:#eaf0f7">
+    <strong style="display:block;font-size:13px;margin-bottom:7px">Your privacy choices</strong>
+    <p style="font-size:11px;line-height:1.55;color:#aab7c7;margin:0 0 13px">SHELL can use optional analytics to understand website visits and improve the experience. Analytics uses a pseudonymous browser identifier. We do not store raw IP addresses or full browsing query strings. Essential site functions work either way.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-consent-choice="accepted" class="button button-primary">Allow analytics</button><button type="button" data-consent-choice="rejected" class="button button-quiet">Reject optional analytics</button><a href="{{ url('/privacy') }}" style="align-self:center;color:#d7bd86;font-size:10px">Privacy details</a></div>
+</div>
+<script>
+document.querySelectorAll('[data-consent-choice]').forEach(button=>button.addEventListener('click',async()=>{
+    button.disabled=true;
+    try{
+        const response=await fetch(@json(route('visitor.consent')),{
+            method:'POST',credentials:'same-origin',
+            headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''},
+            body:JSON.stringify({choice:button.dataset.consentChoice})
+        });
+        if(!response.ok)throw new Error('Unable to save your preference.');
+        document.getElementById('visitorConsent')?.remove();
+    }catch(error){button.disabled=false;window.alert(error.message)}
+}));
+</script>
+@endif
