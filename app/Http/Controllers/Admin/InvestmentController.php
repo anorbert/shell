@@ -301,7 +301,7 @@ class InvestmentController extends Controller
         }
 
         return back()->with('status', $data['status'] === 'confirmed'
-            ? 'Blockchain transfer verified. Its principal funding is reconciled and reserved for investment maturity. No trading wallet was credited.'
+            ? 'Blockchain transfer verified and principal funding reconciled. The principal will be reserved when the investment is activated. No trading wallet was credited.'
             : 'Investment deposit rejected. No trading wallet was changed.');
     }
 
