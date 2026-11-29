@@ -31,12 +31,14 @@ class OperationsController extends Controller
               HAVING ABS(imbalance) > 0.00000001) as ledger_checks"
         ))->count();
 
-        $negativeWalletCount = DB::table('ledger_entries')
+        $negativeWalletAccounts = DB::table('ledger_entries')
             ->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
             ->whereIn('ledger_accounts.code', ['PAPER_WALLET', 'REAL_WALLET'])
-            ->groupBy('ledger_accounts.id', 'ledger_accounts.owner_key', 'ledger_accounts.code', 'ledger_accounts.currency')
-            ->havingRaw("SUM(CASE WHEN ledger_entries.side = 'credit' THEN ledger_entries.amount ELSE -ledger_entries.amount END) < -0.00000001")
-            ->count();
+            ->select('ledger_accounts.id')
+            ->selectRaw("SUM(CASE WHEN ledger_entries.side = 'credit' THEN ledger_entries.amount ELSE -ledger_entries.amount END) as wallet_balance")
+            ->groupBy('ledger_accounts.id')
+            ->havingRaw('wallet_balance < -0.00000001');
+        $negativeWalletCount = DB::query()->fromSub($negativeWalletAccounts, 'negative_wallet_accounts')->count();
 
         $ledgerByCurrency = DB::table('ledger_entries')
             ->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
