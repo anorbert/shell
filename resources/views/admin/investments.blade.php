@@ -19,7 +19,7 @@
         <article class="ia-stat"><small>ACCEPTED REQUESTS</small><strong>{{ number_format((int)$stats->accepted) }}</strong><span>Application acceptance only</span></article>
         <article class="ia-stat"><small>ACCEPTED REQUEST VALUE</small><strong>$ {{ number_format((float)$stats->accepted_requested_usd,2) }}</strong><span>Not funds received or invested</span></article>
     </div>
-    <div class="ia-note"><strong>Real-money operations are disabled.</strong> This module manages package definitions and application decisions only. Accepting an application does not debit a client wallet, confirm receipt of capital, create a funded investment, or authorize ROI payments. The displayed ROI ranges are proposed terms, not verified or guaranteed returns.</div>
+    <div class="ia-note"><strong>Investment funding is separately controlled.</strong> Clients can submit crypto deposits using the configured USDT/USDC receiving methods. Operations must independently verify each transaction before confirming the deposit. Deposit confirmation does not credit a trading wallet, activate an investment, or authorize ROI payments. Displayed ROI ranges remain proposed terms, not verified or guaranteed returns.</div>
 
     <section class="ia-panel">
         <div class="ia-head"><h2>Create investment package</h2><p>New packages are inactive by default. Activate only after the product's legal, funding and risk terms have been approved.</p></div>
