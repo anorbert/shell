@@ -222,7 +222,7 @@ class MarketQuoteService
                     $item = $candidate;
                     break;
                 }
-            } catch (\\Illuminate\\Http\\Client\\ConnectionException $exception) {
+            } catch (\Illuminate\Http\Client\ConnectionException $exception) {
                 $lastConnectionException = $exception;
             }
         }
