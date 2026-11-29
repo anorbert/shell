@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\InvestmentController;
 use App\Http\Controllers\Admin\OperationsController;
 use App\Http\Controllers\Admin\ReferralAdminController;
 use App\Http\Controllers\Admin\SupportController;
@@ -15,6 +16,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::post('/clients/{client}/trading-controls', [ClientController::class, 'updateTradingControls'])->whereNumber('client')->middleware('throttle:10,1')->name('clients.trading-controls');
     Route::post('/clients/{client}/verify-email', [ClientController::class, 'verifyEmail'])->whereNumber('client')->name('clients.verify-email');
     Route::get('/clients/{client}', [ClientController::class, 'show'])->whereNumber('client')->name('clients.show');
+    Route::get('/investments', [InvestmentController::class, 'index'])->name('investments.index');
+    Route::post('/investments/packages', [InvestmentController::class, 'storePackage'])->middleware('throttle:10,1')->name('investments.packages.store');
+    Route::put('/investments/packages/{package}', [InvestmentController::class, 'updatePackage'])->whereNumber('package')->middleware('throttle:10,1')->name('investments.packages.update');
+    Route::post('/investments/applications/{application}/review', [InvestmentController::class, 'review'])->whereNumber('application')->middleware('throttle:10,1')->name('investments.applications.review');
     Route::get('/operations', OperationsController::class)->name('operations');
     Route::get('/referrals', [ReferralAdminController::class, 'index'])->name('referrals.index');
     Route::post('/referrals/settings', [ReferralAdminController::class, 'save'])->name('referrals.settings');
