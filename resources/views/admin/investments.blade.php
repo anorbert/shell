@@ -217,6 +217,12 @@
                     @elseif($application->status === 'accepted' && !$application->investment_id)
                     <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review" onsubmit="return confirm('Activate this investment and generate its frozen payout schedule?')">@csrf
                         <input name="period_roi_percent" type="number" min="{{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}" max="{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}" step="0.0001" required placeholder="Approved ROI per period">
+                        <select name="profit_reconciliation_id" required>
+                            <option value="">Select reconciled SHELL profit reserve</option>
+                            @foreach($profitFundingOptions as $fundingOption)
+                                <option value="{{ $fundingOption->id }}">{{ $fundingOption->reference }} · USD {{ $fundingOption->available_amount }} available</option>
+                            @endforeach
+                        </select>
                         <small>Allowed package range: {{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}%–{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}% per period.</small>
                         <button class="ia-btn" type="submit">Activate & schedule</button>
                         <small>Starts both timelines now. The approved rate is frozen for this investment.</small>
