@@ -40,6 +40,10 @@ class InvestmentLifecycleService
             $periodCount = intdiv($lockDays, $periodDays);
             $periodProfit = $this->multiplyRatioSafely((string) $application->amount_usd, $roiNumerator, 1000000);
             $totalProfitUnits = Decimal::units($periodProfit) * $periodCount;
+            // LedgerService fixed-point arithmetic supports up to 10 whole USD digits.
+            if ($totalProfitUnits > 999999999999999999) {
+                throw new RuntimeException('The total scheduled profit exceeds supported ledger precision. Reduce the principal, ROI or number of periods.');
+            }
             $totalProfit = Decimal::fromUnits($totalProfitUnits);
             $activatedAt = now();
             $maturesAt = $activatedAt->copy()->addDays($lockDays);
