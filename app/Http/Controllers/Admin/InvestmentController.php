@@ -39,7 +39,7 @@ class InvestmentController extends Controller
         $payouts = DB::table('investment_payouts')->join('investments', 'investments.id', '=', 'investment_payouts.investment_id')
             ->join('users', 'users.id', '=', 'investments.user_id')
             ->leftJoin('investment_funding_reservations', 'investment_funding_reservations.payout_id', '=', 'investment_payouts.id')
-            ->select('investment_payouts.*', 'users.name as client_name',
+            ->select('investment_payouts.*', 'users.name as client_name', 'investments.deposit_id as investment_deposit_id',
                 'investment_funding_reservations.reconciliation_reference as funding_reference',
                 'investment_funding_reservations.status as funding_status')
             ->orderBy('investment_payouts.due_at')->paginate(30, ['*'], 'payouts_page');
