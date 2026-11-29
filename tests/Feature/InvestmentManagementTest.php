@@ -2,6 +2,8 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 
 function investmentCryptoMethod(): int
 {
@@ -34,7 +36,8 @@ test('client can submit an investment application without moving wallet funds', 
     $client = User::factory()->create();
     $packageId = investmentPackage();
     $methodId = investmentCryptoMethod();
-    Storage::fake('local');\n    $ledgerEntriesBefore = DB::table('ledger_entries')->count();
+    Storage::fake('local');
+    $ledgerEntriesBefore = DB::table('ledger_entries')->count();
 
     $this->actingAs($client)->post('/investments/applications', [
         'package_id' => $packageId,
