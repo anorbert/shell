@@ -352,7 +352,7 @@ class InvestmentController extends Controller
         try {
             DB::transaction(function () use ($request, $deposit, $data): void {
                 $depositRow = DB::table('investment_deposits')->where('id', $deposit)->lockForUpdate()->first();
-                if (!$depositRow || $depositRow->status !== 'confirmed' || $depositRow->transaction_hash
+                if (!$depositRow || $depositRow->status !== 'confirmed'
                     || DB::table('investment_treasury_reconciliations')->where('deposit_id', $deposit)->exists()) {
                     throw new RuntimeException('This legacy deposit is already reconciled or is not eligible for reconciliation.');
                 }
@@ -369,6 +369,9 @@ class InvestmentController extends Controller
                 if (DB::table('investment_deposits')->where('network', $depositRow->network)
                     ->where('transaction_hash', $hash)->where('id', '<>', $deposit)->exists()) {
                     throw new RuntimeException('This blockchain transaction hash has already been used.');
+                }
+                if ($depositRow->transaction_hash && strtolower($depositRow->transaction_hash) !== $hash) {
+                    throw new RuntimeException('The verified transaction hash must match the existing deposit record.');
                 }
 
                 DB::table('investment_deposits')->where('id', $deposit)->update([
