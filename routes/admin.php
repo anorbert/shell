@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\InvestmentController;
 use App\Http\Controllers\Admin\OperationsController;
+use App\Http\Controllers\Admin\PlatformControlController;
 use App\Http\Controllers\Admin\ReferralAdminController;
 use App\Http\Controllers\Admin\SupportController;
 use App\Http\Controllers\Admin\WalletOperationsController;
