@@ -9,6 +9,10 @@
 </style>
 @endpush
 
+@php
+    $formatInvestmentNumber = static fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ','), '0'), '.');
+@endphp
+
 @section('content')
 <div class="invest-page">
     @if(session('status'))<div class="invest-flash">{{ session('status') }}</div>@endif
@@ -44,16 +48,16 @@
                 </div>
                 <span class="invest-days">{{ $package->duration_days }} DAYS</span>
             </div>
-            <div class="invest-roi">{{ number_format((float)$package->roi_min_percent, 2) }}%–{{ number_format((float)$package->roi_max_percent, 2) }}%</div>
+            <div class="invest-roi">{{ ($formatInvestmentNumber)($package->roi_min_percent) }}%–{{ ($formatInvestmentNumber)($package->roi_max_percent) }}%</div>
             <div class="invest-label">TOTAL PROFIT RATE FOR FULL {{ $package->duration_days }}-DAY TERM</div>
-            <div style="margin-top:15px"><div class="invest-label">INVESTMENT RANGE</div><div class="invest-range">$ {{ number_format((float)$package->min_amount_usd, 2) }} – $ {{ number_format((float)$package->max_amount_usd, 2) }}</div><div class="invest-term">One-time profit calculation over the complete {{ $package->duration_days }}-day investment period.</div></div>
+            <div style="margin-top:15px"><div class="invest-label">INVESTMENT RANGE</div><div class="invest-range">$ {{ ($formatInvestmentNumber)($package->min_amount_usd) }} – $ {{ ($formatInvestmentNumber)($package->max_amount_usd) }}</div><div class="invest-term">One-time profit calculation over the complete {{ $package->duration_days }}-day investment period.</div></div>
             <button class="invest-btn" type="button" data-invest-open="invest-modal-{{ $package->id }}">Apply Now</button>
         </article>
 
         <div class="invest-modal" id="invest-modal-{{ $package->id }}" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="invest-modal-title-{{ $package->id }}">
             <div class="invest-modal-dialog" role="document">
                 <div class="invest-modal-head">
-                    <div><h2 id="invest-modal-title-{{ $package->id }}">Apply for {{ $package->name }}</h2><div class="invest-modal-subtitle">{{ $package->duration_days }} days · Total-term profit rate: {{ number_format((float)$package->roi_min_percent, 2) }}%–{{ number_format((float)$package->roi_max_percent, 2) }}%</div></div>
+                    <div><h2 id="invest-modal-title-{{ $package->id }}">Apply for {{ $package->name }}</h2><div class="invest-modal-subtitle">{{ $package->duration_days }} days · Total-term profit rate: {{ ($formatInvestmentNumber)($package->roi_min_percent) }}%–{{ ($formatInvestmentNumber)($package->roi_max_percent) }}%</div></div>
                     <button class="invest-modal-close" type="button" data-invest-close aria-label="Close application form">&times;</button>
                 </div>
                 <form class="invest-form" method="POST" action="{{ route('investments.applications.store') }}">
@@ -81,7 +85,7 @@
         <div class="invest-panel-head"><h2>My investment applications</h2></div>
         <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>REQUESTED AMOUNT</th><th>DURATION</th><th>SUBMITTED</th><th>STATUS</th><th>ADMIN NOTE</th></tr></thead><tbody>
         @forelse($applications as $application)
-            <tr><td><strong>{{ $application->package_name }}</strong></td><td>$ {{ number_format((float)$application->amount_usd,2) }}</td><td>{{ $application->duration_days }} days</td><td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $application->status }}">{{ $application->status }}</span></td><td>{{ $application->admin_note ?: '—' }}</td></tr>
+            <tr><td><strong>{{ $application->package_name }}</strong></td><td>$ {{ ($formatInvestmentNumber)($application->amount_usd) }}</td><td>{{ $application->duration_days }} days</td><td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $application->status }}">{{ $application->status }}</span></td><td>{{ $application->admin_note ?: '—' }}</td></tr>
         @empty<tr><td colspan="6" class="invest-empty">You have not submitted an investment application.</td></tr>@endforelse
         </tbody></table></div>
         <div style="padding:12px 16px">{{ $applications->links() }}</div>
@@ -112,7 +116,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (previousFocus && previousFocus.isConnected) previousFocus.focus();
         previousFocus = null;
     }
-    const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 });
     function updateEstimate(input) {
         const modal = input.closest('.invest-modal');
         if (!modal) return;
