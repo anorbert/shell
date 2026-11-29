@@ -44,7 +44,7 @@ class InvestmentController extends Controller
     {
         $data = $request->validate([
             'package_id' => ['required', 'integer', 'exists:investment_packages,id'],
-            'amount_usd' => ['required', 'numeric', 'min:1', 'max:999999999999'],
+            'amount_usd' => ['required', 'numeric', 'min:1', 'max:5000000'],
             'method_id' => ['required', 'integer', 'exists:crypto_payment_methods,id'],
             'asset_amount' => ['required', 'numeric', 'gt:0', 'max:1000000000000000', 'regex:/^(?:[0-9]+)(?:\\.[0-9]{1,8})?$/'],
             'payment_screenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
