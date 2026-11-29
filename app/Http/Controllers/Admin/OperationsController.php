@@ -47,6 +47,8 @@ class OperationsController extends Controller
         $failedJobRuns = $jobRuns->where('status', 'failed')->count();
         $providerCount = DB::table('market_quotes')->distinct('provider')->count('provider');
 
+        $adminUsers = DB::table('users')->where('role', 'admin')->orderBy('name')->get(['id', 'name']);
+
         $auditQuery = DB::table('admin_audit_logs')
             ->leftJoin('users', 'users.id', '=', 'admin_audit_logs.actor_user_id')
             ->select('admin_audit_logs.*', 'users.name as actor_name', 'users.email as actor_email');
@@ -157,6 +159,7 @@ class OperationsController extends Controller
                 ->select('paper_conversions.*', 'users.name as client_name')
                 ->latest('paper_conversions.created_at')->limit(30)->get(),
             'auditLogs' => $auditLogs,
+            'adminUsers' => $adminUsers,
             'auditFilters' => [
                 'q' => $auditSearch, 'action' => $auditAction, 'admin' => $auditAdmin,
                 'from' => $auditFrom, 'to' => $auditTo,
