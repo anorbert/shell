@@ -113,7 +113,7 @@ class InvestmentController extends Controller
         ]);
 
         try {
-            $investmentId = $lifecycle->activate($application, $request->user(), (string) $data['period_roi_percent']);
+            $investmentId = $lifecycle->activate($application, $request->user(), (string) $data['period_roi_percent'], $ledger);
         } catch (\RuntimeException $exception) {
             return back()->withErrors(['activation' => $exception->getMessage()]);
         }
