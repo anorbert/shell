@@ -106,7 +106,7 @@ class InvestmentController extends Controller
         return back()->with('status', 'Application marked '.$data['status'].'. No funds or investment returns were transferred.');
     }
 
-    public function activate(Request $request, int $application, \App\Services\InvestmentLifecycleService $lifecycle)
+    public function activate(Request $request, int $application, \App\Services\InvestmentLifecycleService $lifecycle, \App\Services\LedgerService $ledger)
     {
         $data = $request->validate([
             'period_roi_percent' => ['required', 'numeric', 'gt:0', 'max:100', 'regex:/^\d+(?:\.\d{1,4})?$/'],
