@@ -11,7 +11,7 @@ class PlatformControlService
     {
         return [
             'demo_trading' => ['label' => 'Demo trading', 'baseline' => (bool) config('shell.paper.enabled', true)],
-            'real_trading' => ['label' => 'Real trading', 'baseline' => (bool) config('shell.paper.real_enabled', false)],
+            'real_trading' => ['label' => 'Real trading', 'baseline' => (bool) config('shell.paper.enabled', true) && (bool) config('shell.paper.real_enabled', false)],
             'deposits' => ['label' => 'Deposits', 'baseline' => true],
             'withdrawals' => ['label' => 'Withdrawals', 'baseline' => true],
             'investment_applications' => ['label' => 'Investment applications', 'baseline' => true],
