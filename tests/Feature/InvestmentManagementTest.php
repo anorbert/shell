@@ -188,3 +188,33 @@ test('admin can record an independently attested SHELL profit reserve', function
         'verified_by' => $admin->id,
     ]);
 });
+
+
+test('admin cannot confirm an investment deposit when verified on-chain asset amount differs', function () {
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $admin->forceFill(['role' => 'admin'])->save();
+    $packageId = investmentPackage();
+    $applicationId = DB::table('investment_applications')->insertGetId([
+        'user_id' => $client->id, 'investment_package_id' => $packageId,
+        'amount_usd' => '2000.00', 'status' => 'pending',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $depositId = DB::table('investment_deposits')->insertGetId([
+        'user_id' => $client->id, 'investment_application_id' => $applicationId,
+        'asset' => 'USDT', 'network' => 'TRC20', 'wallet_address' => 'TTestReceivingAddress123456789',
+        'asset_amount' => '2000.00000000', 'transaction_hash' => null,
+        'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    $this->actingAs($admin)->post('/admin/investments/deposits/'.$depositId.'/review', [
+        'status' => 'confirmed',
+        'verified_amount_usd' => '2000.00',
+        'verified_asset_amount' => '1999.00000000',
+        'transaction_hash' => str_repeat('f', 64),
+        'admin_note' => 'Verified blockchain amount does not match client submission.',
+    ])->assertSessionHasErrors('deposit');
+
+    $this->assertDatabaseHas('investment_deposits', ['id' => $depositId, 'status' => 'pending']);
+    $this->assertDatabaseMissing('investment_treasury_reconciliations', ['deposit_id' => $depositId]);
+});
