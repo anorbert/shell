@@ -156,3 +156,44 @@ test('maturity blocks final profit and principal together and moves investment t
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('status', 'blocked')->count())->toBe(4);
     expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'maturity_reached_waiting_for_settlement')->count())->toBe(1);
 });
+
+
+test('activation uses the client application snapshot even if an admin later edits the package', function () {
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $packageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $packageId, '2000.00');
+
+    DB::table('investment_applications')->where('id', $applicationId)->update([
+        'terms_snapshot' => json_encode([
+            'package_id' => $packageId,
+            'package_name' => 'Lifecycle Test',
+            'principal_lock_days' => 30,
+            'profit_period_days' => 10,
+            'roi_min_percent' => '2.0000',
+            'roi_max_percent' => '3.0000',
+            'calculation_method' => 'simple',
+        ], JSON_THROW_ON_ERROR),
+    ]);
+    DB::table('investment_packages')->where('id', $packageId)->update([
+        'duration_days' => 20,
+        'profit_period_days' => 5,
+        'roi_min_percent' => '1.0000',
+        'roi_max_percent' => '1.5000',
+    ]);
+
+    $investmentId = app(InvestmentLifecycleService::class)->activate(
+        $applicationId,
+        $admin,
+        '2.5000',
+        app(LedgerService::class)
+    );
+
+    $this->assertDatabaseHas('investments', [
+        'id' => $investmentId,
+        'principal_lock_days' => 30,
+        'profit_period_days' => 10,
+        'period_roi_percent' => '2.5000',
+        'total_profit_due' => '150.00000000',
+    ]);
+});
