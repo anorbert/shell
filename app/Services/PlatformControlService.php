@@ -11,7 +11,7 @@ class PlatformControlService
     {
         return [
             'demo_trading' => ['label' => 'Demo trading', 'baseline' => (bool) config('shell.paper.enabled', true)],
-            'real_trading' => ['label' => 'Real trading', 'baseline' => (bool) config('shell.paper.enabled', true) && (bool) config('shell.paper.real_enabled', false)],
+            'real_trading' => ['label' => 'Real trading', 'baseline' => (bool) config('shell.paper.enabled', true) && (bool) config('shell.paper.real_enabled', true)],
             'deposits' => ['label' => 'Deposits', 'baseline' => true],
             'withdrawals' => ['label' => 'Withdrawals', 'baseline' => true],
             'investment_applications' => ['label' => 'Investment applications', 'baseline' => true],
@@ -25,8 +25,8 @@ class PlatformControlService
             throw new RuntimeException('Unknown platform control.');
         }
 
-        // Environment configuration is an upper safety boundary. The database
-        // may pause a capability, but cannot override a disabled deployment flag.
+        // Deployment configuration remains an upper-level emergency gate.
+        // The dashboard can pause an allowed capability, never override this gate.
         if (!$defaults[$key]['baseline']) {
             return false;
         }
@@ -57,7 +57,6 @@ class PlatformControlService
                 'label' => $definition['label'],
                 'enabled' => $this->enabled($key),
                 'baseline_enabled' => $definition['baseline'],
-                'reason' => $row?->reason,
                 'updated_at' => $row?->updated_at,
                 'updated_by_name' => $row?->updated_by_name,
             ];
@@ -66,7 +65,7 @@ class PlatformControlService
         return $states;
     }
 
-    public function update(string $key, bool $enabled, string $reason, int $adminId): void
+    public function update(string $key, bool $enabled, int $adminId): void
     {
         $defaults = $this->defaults();
         if (!isset($defaults[$key])) {
@@ -78,7 +77,8 @@ class PlatformControlService
 
         $values = [
             'is_enabled' => $enabled,
-            'reason' => trim($reason),
+            // Keep the legacy column populated for existing schemas; reasons are no longer collected.
+            'reason' => '',
             'updated_by' => $adminId,
             'updated_at' => now(),
         ];
