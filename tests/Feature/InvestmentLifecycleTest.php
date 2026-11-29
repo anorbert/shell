@@ -199,6 +199,33 @@ test('due funded payouts remain reserved while production settlement gates are o
     $this->assertDatabaseHas('investments', ['id' => $investmentId, 'status' => 'active']);
 });
 
+test('matured investments enter settlement pending while payout gates are disabled', function () {
+    config([
+        'shell.investments.payouts_enabled' => false,
+        'shell.investments.legal_approval' => false,
+        'shell.investments.funding_reconciled' => false,
+        'shell.investments.ledger_signoff' => false,
+    ]);
+
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $packageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
+    $profitReserveId = lifecycleTestProfitReserve($admin);
+    $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
+    $ledgerBefore = DB::table('ledger_entries')->count();
+
+    Carbon::setTestNow(now()->addDays(31));
+    expect(lifecycleProcessDue())->toBe(0);
+    Carbon::setTestNow();
+
+    $this->assertDatabaseHas('investments', ['id' => $investmentId, 'status' => 'settlement_pending']);
+    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('status', 'reserved')->count())->toBe(4);
+    expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)
+        ->where('event', 'maturity_reached_waiting_for_settlement')->count())->toBe(1);
+    expect(DB::table('ledger_entries')->count())->toBe($ledgerBefore);
+});
+
 test('profit periods credit the real wallet once and maturity combines final profit with principal', function () {
     config([
         'shell.investments.payouts_enabled' => true,
