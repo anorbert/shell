@@ -40,7 +40,7 @@ class InvestmentController extends Controller
         return view('client.investments', compact('packages', 'applications', 'depositMethods', 'investments', 'investmentPayouts'));
     }
 
-    public function store(Request $request, \\App\\Services\\PlatformControlService $controls)
+    public function store(Request $request, \App\Services\PlatformControlService $controls)
     {
         if (!$controls->enabled('investment_applications')) {
             return back()->withErrors(['investment' => 'New investment applications are temporarily paused by platform operations.']);
