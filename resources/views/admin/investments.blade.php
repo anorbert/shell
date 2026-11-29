@@ -108,9 +108,10 @@
         <div class="ia-head"><h2>Client investment applications</h2><p>Accept or reject each pending application with a recorded note. Acceptance is blocked until its crypto deposit has been independently verified.</p></div>
         <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>PACKAGE</th><th>AMOUNT</th><th>SUBMITTED</th><th>STATUS</th><th>REVIEW ACTION</th></tr></thead><tbody>
         @forelse($applications as $application)
+            @php($applicationTerms = $application->terms_snapshot ? json_decode($application->terms_snapshot, true) : [])
             <tr>
                 <td><strong>{{ $application->client_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $application->client_email }}</small></td>
-                <td>{{ $application->package_name }}<small style="display:block;color:var(--muted,#91a0b5)">{{ $application->duration_days }} days</small></td>
+                <td>{{ $applicationTerms['package_name'] ?? $application->package_name }}<small style="display:block;color:var(--muted,#91a0b5)">Lock {{ $applicationTerms['principal_lock_days'] ?? $application->duration_days }} days · profit every {{ $applicationTerms['profit_period_days'] ?? $application->profit_period_days }} days</small></td>
                 <td><strong>$ {{ number_format((float)$application->amount_usd,2) }}</strong></td>
                 <td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td>
                 <td><span class="ia-status {{ $application->status }}">{{ $application->status }}</span></td>
@@ -123,8 +124,8 @@
                     </form>
                     @elseif($application->status === 'accepted' && !$application->investment_id)
                     <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review">@csrf
-                        <input name="period_roi_percent" type="number" min="{{ $application->roi_min_percent }}" max="{{ $application->roi_max_percent }}" step="0.0001" required placeholder="Approved ROI per period">
-                        <small>Allowed package range: {{ $application->roi_min_percent }}%–{{ $application->roi_max_percent }}% per period.</small>
+                        <input name="period_roi_percent" type="number" min="{{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}" max="{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}" step="0.0001" required placeholder="Approved ROI per period">
+                        <small>Allowed package range: {{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}%–{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}% per period.</small>
                         <button class="ia-btn" type="submit">Activate & schedule</button>
                         <small>Starts both timelines now. The approved rate is frozen for this investment.</small>
                     </form>
