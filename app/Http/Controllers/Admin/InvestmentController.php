@@ -22,6 +22,16 @@ class InvestmentController extends Controller
             ->latest('investment_applications.created_at')->paginate(25, ['*'], 'applications_page');
 
         $packages = DB::table('investment_packages')->orderBy('sort_order')->orderBy('id')->get();
+        $deposits = DB::table('investment_deposits')
+            ->join('users', 'users.id', '=', 'investment_deposits.user_id')
+            ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
+            ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
+            ->leftJoin('users as reviewers', 'reviewers.id', '=', 'investment_deposits.reviewed_by')
+            ->select('investment_deposits.*', 'users.name as client_name', 'users.email as client_email',
+                'investment_applications.amount_usd as requested_amount_usd', 'investment_packages.name as package_name',
+                'reviewers.name as reviewer_name')
+            ->orderByRaw("CASE WHEN investment_deposits.status = 'pending' THEN 0 ELSE 1 END")
+            ->latest('investment_deposits.created_at')->paginate(25, ['*'], 'deposits_page');
         $stats = DB::table('investment_applications')
             ->selectRaw('COUNT(*) as total')
             ->selectRaw("SUM(status = 'pending') as pending")
@@ -30,7 +40,7 @@ class InvestmentController extends Controller
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'accepted' THEN amount_usd ELSE 0 END), 0) as accepted_requested_usd")
             ->first();
 
-        return view('admin.investments', compact('applications', 'packages', 'stats'));
+        return view('admin.investments', compact('applications', 'packages', 'stats', 'deposits'));
     }
 
     public function storePackage(Request $request)
@@ -61,6 +71,14 @@ class InvestmentController extends Controller
             'admin_note' => ['required', 'string', 'min:3', 'max:2000'],
         ]);
 
+        if ($data['status'] === 'accepted') {
+            $hasConfirmedDeposit = DB::table('investment_deposits')
+                ->where('investment_application_id', $application)->where('status', 'confirmed')->exists();
+            if (!$hasConfirmedDeposit) {
+                return back()->withErrors(['application' => 'A verified investment deposit is required before accepting this application.']);
+            }
+        }
+
         $updated = DB::table('investment_applications')->where('id', $application)
             ->where('status', 'pending')
             ->update([
@@ -73,6 +91,34 @@ class InvestmentController extends Controller
         }
 
         return back()->with('status', 'Application marked '.$data['status'].'. No funds or investment returns were transferred.');
+    }
+
+    public function reviewDeposit(Request $request, int $deposit)
+    {
+        $data = $request->validate([
+            'status' => ['required', Rule::in(['confirmed', 'rejected'])],
+            'admin_note' => ['required', 'string', 'min:3', 'max:2000'],
+            'verified_amount_usd' => ['required_if:status,confirmed', 'nullable', 'numeric', 'gt:0', 'max:999999999999'],
+        ]);
+
+        $updated = DB::table('investment_deposits')->where('id', $deposit)->where('status', 'pending')
+            ->update([
+                'status' => $data['status'],
+                'verified_amount_usd' => $data['status'] === 'confirmed'
+                    ? number_format((float) $data['verified_amount_usd'], 2, '.', '') : null,
+                'admin_note' => $data['admin_note'],
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        if (!$updated) {
+            return back()->withErrors(['deposit' => 'This investment deposit has already been reviewed. Refresh the queue.']);
+        }
+
+        return back()->with('status', $data['status'] === 'confirmed'
+            ? 'Investment deposit marked as blockchain-verified. No trading wallet was credited.'
+            : 'Investment deposit rejected. No trading wallet was changed.');
     }
 
     private function validatedPackage(Request $request): array
