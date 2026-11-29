@@ -9,7 +9,15 @@
 
 /* Compact, aligned investment return calculator */
 .invest-estimate{gap:12px;padding:15px;border-color:rgba(103,214,162,.22);background:linear-gradient(145deg,rgba(34,197,94,.065),rgba(11,20,35,.55))}
-.invest-estimate-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.invest-estimate-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}
+.invest-estimate-heading::-webkit-details-marker{display:none}
+.invest-estimate-heading::marker{content:""}
+.invest-estimate-summary-right{display:flex;align-items:center;gap:9px}
+.invest-estimate-chevron{display:grid;place-items:center;width:22px;height:22px;border:1px solid rgba(148,163,184,.2);border-radius:7px;color:#a8b8ca;font-size:15px;line-height:1;transition:transform .18s ease}
+.invest-estimate[open] .invest-estimate-chevron{transform:rotate(180deg)}
+.invest-estimate-content{display:grid;gap:12px;padding-top:2px}
+.invest-estimate:not([open]){padding-top:13px;padding-bottom:13px}
+.invest-estimate-heading:focus-visible{outline:2px solid #d4a843;outline-offset:4px;border-radius:5px}
 .invest-estimate-title{color:#dce7f4;font-size:11px;font-weight:900;letter-spacing:.11em}
 .invest-estimate-frequency{flex:0 0 auto;padding:5px 8px;border:1px solid rgba(103,214,162,.2);border-radius:20px;background:rgba(34,197,94,.07);color:#8ee0b6;font-size:9px;font-weight:800}
 .invest-estimate-grid{gap:10px}
@@ -88,11 +96,15 @@
                     <label>Requested amount (USD)
                         <input class="invest-amount-input" type="number" name="amount_usd" min="{{ $package->min_amount_usd }}" max="{{ $package->max_amount_usd }}" step="0.01" value="{{ old('package_id') == $package->id ? old('amount_usd') : '' }}" placeholder="{{ number_format((float)$package->min_amount_usd,2,'.','') }}" data-min-roi="{{ $package->roi_min_percent }}" data-max-roi="{{ $package->roi_max_percent }}" data-min-amount="{{ $package->min_amount_usd }}" data-max-amount="{{ $package->max_amount_usd }}" data-duration="{{ $package->duration_days }}" data-profit-days="{{ $package->profit_period_days }}" data-period-count="{{ intdiv((int)$package->duration_days, max(1, (int)$package->profit_period_days)) }}" required>
                     </label>
-                    <div class="invest-estimate">
-                        <div class="invest-estimate-heading">
-                            <div class="invest-estimate-title">PROJECTED RETURNS</div>
-                            <span class="invest-estimate-frequency">Every {{ $package->profit_period_days }} {{ (int) $package->profit_period_days === 1 ? 'day' : 'days' }}</span>
-                        </div>
+                    <details class="invest-estimate">
+                        <summary class="invest-estimate-heading">
+                            <span class="invest-estimate-title">PROJECTED RETURNS</span>
+                            <span class="invest-estimate-summary-right">
+                                <span class="invest-estimate-frequency">Every {{ $package->profit_period_days }} {{ (int) $package->profit_period_days === 1 ? 'day' : 'days' }}</span>
+                                <span class="invest-estimate-chevron" aria-hidden="true">⌄</span>
+                            </span>
+                        </summary>
+                        <div class="invest-estimate-content">
                         <div class="invest-estimate-grid">
                             <div class="invest-estimate-item"><span>Minimum rate</span><strong data-profit-min>—</strong></div>
                             <div class="invest-estimate-item"><span>Maximum rate</span><strong data-profit-max>—</strong></div>
@@ -102,7 +114,8 @@
                             <div class="invest-estimate-summary-row invest-estimate-maturity"><span>Total at maturity <small>Principal + profit</small></span><strong data-maturity-range>—</strong></div>
                         </div>
                         <p class="invest-estimate-note">Estimates only. The administrator confirms your rate at activation. Profit is calculated on your original investment; the final profit and principal are paid together at maturity.</p>
-                    </div>
+                        </div>
+                    </details>
                     <input type="hidden" name="method_id" value="" data-invest-method-id>
                     <div class="invest-crypto-section">
                         <strong>Choose crypto deposit network</strong>
