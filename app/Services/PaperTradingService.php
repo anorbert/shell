@@ -18,13 +18,16 @@ class PaperTradingService
 
     public function open(User $user, string $symbol, string $direction, string $stake, int $duration, string $key, string $environment = 'demo'): int
     {
-        if (!config('shell.paper.enabled')) {
-            throw new RuntimeException('Trading is temporarily disabled.');
-        }
-
         if (!in_array($environment, ['demo', 'real'], true)) {
             throw new RuntimeException('Invalid trading account.');
         }
+
+        $this->controls->assertEnabled(
+            $environment.'_trading',
+            $environment === 'real'
+                ? 'Real-money trading is currently paused or disabled by platform policy.'
+                : 'Demo trading is temporarily paused.'
+        );
 
         $accountMode = $environment === 'real'
             ? ($user->real_trading_mode ?? 'normal')
