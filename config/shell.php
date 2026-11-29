@@ -12,6 +12,7 @@ return [
         'payouts_enabled' => (bool) env('SHELL_INVESTMENT_PAYOUTS_ENABLED', false),
         'legal_approval' => (bool) env('SHELL_INVESTMENT_LEGAL_APPROVED', false),
         'funding_reconciled' => (bool) env('SHELL_INVESTMENT_FUNDING_RECONCILED', false),
+        'ledger_signoff' => (bool) env('SHELL_INVESTMENT_LEDGER_SIGNOFF', false),
     ],
     'paper' => [
         'enabled' => (bool) env('SHELL_PAPER_TRADING_ENABLED', true),
