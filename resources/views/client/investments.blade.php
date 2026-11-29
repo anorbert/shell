@@ -174,7 +174,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 });
     document.querySelectorAll('.invest-card').forEach(function (card) {
-        const principalText = card.querySelector('.invest-range')?.textContent.match(/[0-9,]+(?:\\.[0-9]+)?/);
+        const principalText = card.querySelector('.invest-range')?.textContent.match(/[0-9,.]+/);
         const roi = card.querySelector('.invest-roi')?.textContent.match(/[0-9.]+/g) || [];
         const duration = Number(card.querySelector('.invest-days')?.textContent.match(/[0-9]+/)?.[0] || 0);
         const interval = Number(card.querySelector('.invest-label')?.textContent.match(/[0-9]+/)?.[0] || 0);
