@@ -42,6 +42,11 @@ class OperationsController extends Controller
             ->selectRaw("CAST(COALESCE(SUM(CASE WHEN ledger_entries.side = 'debit' THEN ledger_entries.amount ELSE -ledger_entries.amount END), 0) AS DECIMAL(30,8)) as difference")
             ->groupBy('ledger_accounts.currency')->orderBy('ledger_accounts.currency')->get();
 
+        $ledgerTotals = DB::table('ledger_entries')
+            ->selectRaw("COALESCE(SUM(CASE WHEN side = 'debit' THEN amount ELSE 0 END), 0) as debit_total")
+            ->selectRaw("COALESCE(SUM(CASE WHEN side = 'credit' THEN amount ELSE 0 END), 0) as credit_total")
+            ->first();
+
         $ledgerTransactionCount = DB::table('ledger_transactions')->count();
         $failedQueueJobs = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0;
         $pendingQueueJobs = Schema::hasTable('jobs') ? DB::table('jobs')->count() : 0;
@@ -170,7 +175,8 @@ class OperationsController extends Controller
                 'unbalanced' => $unbalancedLedgerTransactions,
                 'negative_wallets' => $negativeWalletCount,
                 'debits' => $ledgerTotals->debit_total ?? '0',
-                'credits' => $ledgerTotals->credit_total ?? '0',\n                'by_currency' => $ledgerByCurrency,
+                'credits' => $ledgerTotals->credit_total ?? '0',
+                'by_currency' => $ledgerByCurrency,
             ],
             'failedQueueJobs' => $failedQueueJobs,
             'pendingQueueJobs' => $pendingQueueJobs,
