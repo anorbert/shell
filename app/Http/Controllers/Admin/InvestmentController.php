@@ -44,7 +44,7 @@ class InvestmentController extends Controller
                 'investment_funding_reservations.status as funding_status')
             ->orderBy('investment_payouts.due_at')->paginate(30, ['*'], 'payouts_page');
         $investmentStats = DB::table('investments')
-            ->selectRaw("SUM(status = 'active') as active_count")
+            ->selectRaw("SUM(status IN ('active','settlement_pending')) as active_count")
             ->selectRaw("COALESCE(SUM(CASE WHEN status <> 'settled' THEN principal_amount - principal_returned ELSE 0 END), 0) as principal_outstanding")
             ->selectRaw('COALESCE(SUM(total_profit_due - total_profit_paid), 0) as profit_outstanding')
             ->selectRaw('COALESCE(SUM(total_profit_paid), 0) as profit_paid')
