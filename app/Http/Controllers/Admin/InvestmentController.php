@@ -93,9 +93,16 @@ class InvestmentController extends Controller
             ->select('investment_deposits.*', 'users.name as client_name', 'investment_applications.amount_usd')
             ->latest('investment_deposits.reviewed_at')->get();
 
+        $settlementGates = [
+            ['label' => 'Automatic payout processor', 'enabled' => (bool) config('shell.investments.payouts_enabled')],
+            ['label' => 'Legal review sign-off flag', 'enabled' => (bool) config('shell.investments.legal_approval')],
+            ['label' => 'Funding reconciliation sign-off flag', 'enabled' => (bool) config('shell.investments.funding_reconciled')],
+            ['label' => 'Production ledger sign-off flag', 'enabled' => (bool) config('shell.investments.ledger_signoff')],
+        ];
+
         return view('admin.investments', compact(
             'applications', 'packages', 'stats', 'deposits', 'investments', 'payouts', 'investmentStats',
-            'fundingReconciliations', 'profitFundingOptions', 'unreconciledDeposits'
+            'fundingReconciliations', 'profitFundingOptions', 'unreconciledDeposits', 'settlementGates'
         ));
     }
 
