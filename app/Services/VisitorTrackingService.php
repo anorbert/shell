@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Services;
+namespace App\\Services;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Str;
 
 class VisitorTrackingService
 {
@@ -19,19 +19,26 @@ class VisitorTrackingService
 
         if (!$profile) {
             $profileId = DB::table('visitor_profiles')->insertGetId([
-                'visitor_key' => $visitorKey, 'user_id' => $userId,
-                'consented_at' => $now, 'first_seen_at' => $now, 'last_seen_at' => $now,
-                'created_at' => $now, 'updated_at' => $now,
+                'visitor_key' => $visitorKey,
+                'user_id' => $userId,
+                'consented_at' => null,
+                'first_seen_at' => $now,
+                'last_seen_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
             ]);
         } else {
             $profileId = $profile->id;
             DB::table('visitor_profiles')->where('id', $profileId)->update([
-                'user_id' => $profile->user_id ?: $userId, 'last_seen_at' => $now, 'updated_at' => $now,
+                'user_id' => $profile->user_id ?: $userId,
+                'last_seen_at' => $now,
+                'updated_at' => $now,
             ]);
         }
 
         $sessionFingerprint = hash('sha256', (string) $request->session()->getId());
         $session = DB::table('visitor_sessions')->where('session_fingerprint', $sessionFingerprint)->first();
+
         if (!$session) {
             $agent = (string) $request->userAgent();
             $sessionId = DB::table('visitor_sessions')->insertGetId([
@@ -45,19 +52,25 @@ class VisitorTrackingService
                 'device_type' => $this->deviceType($agent),
                 'browser' => $this->browser($agent),
                 'operating_system' => $this->operatingSystem($agent),
-                'started_at' => $now, 'last_seen_at' => $now,
-                'created_at' => $now, 'updated_at' => $now,
+                'started_at' => $now,
+                'last_seen_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
             ]);
         } else {
             $sessionId = $session->id;
             DB::table('visitor_sessions')->where('id', $sessionId)->update([
-                'exit_path' => substr($request->path(), 0, 500), 'last_seen_at' => $now, 'updated_at' => $now,
+                'exit_path' => substr($request->path(), 0, 500),
+                'last_seen_at' => $now,
+                'updated_at' => $now,
             ]);
         }
 
         DB::table('visitor_events')->insert([
-            'event_key' => (string) Str::uuid(), 'visitor_profile_id' => $profileId,
-            'visitor_session_id' => $sessionId, 'event_name' => 'page_view',
+            'event_key' => (string) Str::uuid(),
+            'visitor_profile_id' => $profileId,
+            'visitor_session_id' => $sessionId,
+            'event_name' => 'page_view',
             'path' => substr('/'.$request->path(), 0, 500),
             'properties' => json_encode(['method' => 'GET'], JSON_THROW_ON_ERROR),
             'occurred_at' => $now,
@@ -70,7 +83,7 @@ class VisitorTrackingService
         if (!in_array($eventName, $allowed, true)) return;
 
         $visitorKey = $request->cookie('shell_visitor_id');
-        if (!$visitorKey || !Str::isUuid($visitorKey) || $request->cookie('shell_analytics_consent') !== 'accepted') return;
+        if (!$visitorKey || !Str::isUuid($visitorKey) || $request->cookie('shell_analytics_consent') === 'rejected') return;
 
         $profileId = DB::table('visitor_profiles')->where('visitor_key', $visitorKey)->value('id');
         if (!$profileId) return;
@@ -78,6 +91,7 @@ class VisitorTrackingService
         $sessionFingerprint = hash('sha256', (string) $request->session()->getId());
         $sessionId = DB::table('visitor_sessions')->where('session_fingerprint', $sessionFingerprint)->value('id');
         $safeProperties = array_intersect_key($properties, array_flip(['method', 'source']));
+
         DB::table('visitor_events')->insert([
             'event_key' => (string) Str::uuid(),
             'visitor_profile_id' => $profileId,
