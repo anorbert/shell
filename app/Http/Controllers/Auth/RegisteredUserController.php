@@ -41,6 +41,10 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
+        if (($validated['referral_code'] ?? null) || $request->session()->has('referral_code')) {
+            app(\App\Services\VisitorTrackingService::class)->recordEventForRequest($request, 'referral_captured', ['source' => 'registration']);
+        }
+
         $dialCode = config('phone-countries.'.$validated['country_code']);
         $rawPhone = trim($validated['phone_number']);
         $nationalNumber = preg_replace('/\D+/', '', $rawPhone);
