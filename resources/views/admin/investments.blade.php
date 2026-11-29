@@ -123,7 +123,7 @@
                     <form method="POST" action="{{ route('admin.investments.applications.review', $application->id) }}" class="ia-review" onsubmit="return confirm('Submit this application decision? It will be recorded in the audit log.')">
                         @csrf
                         <textarea name="admin_note" required minlength="3" maxlength="2000" placeholder="Required review note"></textarea>
-                        <div class="ia-actions"><button class="ia-btn" name="status" value="accepted" type="submit" {{ $application->deposit_status === "confirmed" ? "" : "disabled title=Confirm-the-linked-deposit-first" }}>Accept application</button><button class="ia-btn danger" name="status" value="rejected" type="submit">Reject</button></div>
+                        <div class="ia-actions"><button class="ia-btn" name="status" value="accepted" type="submit" {{ $application->deposit_status === "confirmed" ? "" : "disabled title="Confirm linked deposit first"" }}>Accept application</button><button class="ia-btn danger" name="status" value="rejected" type="submit">Reject</button></div>
                         @if($application->deposit_status !== "confirmed")<small class="ia-subtle">Acceptance is locked until the deposit linked to this exact application is confirmed in the deposit queue.</small>@endif
                     </form>
                     @elseif($application->status === 'accepted' && !$application->investment_id)
