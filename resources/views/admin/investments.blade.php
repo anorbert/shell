@@ -258,7 +258,26 @@
                 <td><strong>{{ $application->client_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">{{ $application->client_email }}</small></td>
                 <td>{{ $applicationTerms['package_name'] ?? $application->package_name }}<small style="display:block;color:var(--muted,#91a0b5)">Lock {{ $applicationTerms['principal_lock_days'] ?? $application->duration_days }} days · profit every {{ $applicationTerms['profit_period_days'] ?? $application->profit_period_days }} days</small></td>
                 <td><strong>$ {{ number_format((float)$application->amount_usd,2) }}</strong></td>
-                <td><div class="ia-funding-state">@if($application->deposit_status)<span class="ia-status {{ $application->deposit_status }}">{{ str_replace("_", " ", $application->deposit_status) }}</span>@if($application->deposit_status === "confirmed")<small>Verified USD {{ number_format((float)$application->deposit_verified_amount,2) }}</small>@if($application->principal_reconciliation_id)<small style="color:#67d6a2">Principal reconciled</small>@else<small style="color:#fca5a5">Principal reconciliation required</small>@endif @else<small>{{ $application->deposit_asset }} · {{ $application->deposit_network }}</small>@endif @else<span class="ia-status blocked">Not submitted</span><small>Deposit required</small>@endif</div></td>
+                <td>
+                    <div class="ia-funding-state">
+                        @if($application->deposit_status)
+                            <span class="ia-status {{ $application->deposit_status }}">{{ str_replace('_', ' ', $application->deposit_status) }}</span>
+                            @if($application->deposit_status === 'confirmed')
+                                <small>Verified USD {{ number_format((float) $application->deposit_verified_amount, 2) }}</small>
+                                @if($application->principal_reconciliation_id)
+                                    <small style="color:#67d6a2">Principal reconciled</small>
+                                @else
+                                    <small style="color:#fca5a5">Principal reconciliation required</small>
+                                @endif
+                            @else
+                                <small>{{ $application->deposit_asset }} · {{ $application->deposit_network }}</small>
+                            @endif
+                        @else
+                            <span class="ia-status blocked">Not submitted</span>
+                            <small>Deposit required</small>
+                        @endif
+                    </div>
+                </td>
                 <td>{{ \Illuminate\Support\Carbon::parse($application->created_at)->format('d M Y, H:i') }}</td>
                 <td><span class="ia-status {{ $application->status }}">{{ $application->status }}</span></td>
                 <td>
@@ -271,7 +290,12 @@
                         @csrf
                         <textarea name="admin_note" required minlength="3" maxlength="2000" placeholder="Required review note"></textarea>
                         <div class="ia-actions"><button class="ia-btn" name="status" value="accepted" type="submit" title="Confirm linked deposit first" {{ $application->deposit_status === "confirmed" && $application->principal_reconciliation_id ? "" : "disabled" }}>Accept application</button><button class="ia-btn danger" name="status" value="rejected" type="submit" {{ in_array($application->deposit_status, ["pending", "confirmed"], true) ? "disabled" : "" }}>Reject</button></div>
-                        @if($application->deposit_status !== "confirmed" || !$application->principal_reconciliation_id)<small class="ia-subtle">Acceptance requires a confirmed deposit and an active principal reconciliation linked to this exact application.</small>@endif@if(in_array($application->deposit_status, ["pending", "confirmed"], true))<small class="ia-subtle">Reject or refund the linked deposit first. A confirmed payment must be fully refunded on-chain before rejecting this application.</small>@endif
+                        @if($application->deposit_status !== 'confirmed' || !$application->principal_reconciliation_id)
+                            <small class="ia-subtle">Acceptance requires a confirmed deposit and an active principal reconciliation linked to this exact application.</small>
+                        @endif
+                        @if(in_array($application->deposit_status, ['pending', 'confirmed'], true))
+                            <small class="ia-subtle">Reject or refund the linked deposit first. A confirmed payment must be fully refunded on-chain before rejecting this application.</small>
+                        @endif
                         <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Close</button></div>
                     </form>
                       </div>
