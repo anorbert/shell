@@ -131,7 +131,13 @@ class InvestmentLifecycleService
 
             $count = 0;
             foreach ($due as $payout) {
-                $reason = 'Automatic investment payouts are disabled pending legal approval, verified funding reconciliation and production ledger sign-off.';
+                                $allApprovalsPresent = config('shell.investments.payouts_enabled')
+                    && config('shell.investments.legal_approval')
+                    && config('shell.investments.funding_reconciled')
+                    && config('shell.investments.ledger_signoff');
+                $reason = $allApprovalsPresent
+                    ? 'Payout execution remains disabled in this release; production funding reservation and atomic ledger settlement must be enabled after sign-off.'
+                    : 'Automatic payouts are held: legal approval, reconciled funding, ledger sign-off and the payout enable switch are all required.';
                 DB::table('investment_payouts')->where('id', $payout->id)->update([
                     'status' => 'blocked',
                     'failure_reason' => $reason,
