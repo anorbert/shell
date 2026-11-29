@@ -144,8 +144,10 @@ class MarketQuoteService
                     Cache::put($cacheKey, $candles, now()->addSeconds(8));
                     return $candles;
                 }
+                $endpointFailures[] = parse_url($host, PHP_URL_HOST) . ': empty or malformed candle rows';
             } catch (\Illuminate\Http\Client\ConnectionException $exception) {
                 $lastConnectionException = $exception;
+                $endpointFailures[] = parse_url($host, PHP_URL_HOST) . ': ' . $exception->getMessage();
             }
         }
 
