@@ -82,12 +82,14 @@ class InvestmentController extends Controller
             'admin_note' => ['required', 'string', 'min:3', 'max:2000'],
         ]);
 
-        if ($data['status'] === 'accepted') {
-            $hasConfirmedDeposit = DB::table('investment_deposits')
-                ->where('investment_application_id', $application)->where('status', 'confirmed')->exists();
-            if (!$hasConfirmedDeposit) {
-                return back()->withErrors(['application' => 'A verified investment deposit is required before accepting this application.']);
-            }
+        $hasConfirmedDeposit = DB::table('investment_deposits')
+            ->where('investment_application_id', $application)->where('status', 'confirmed')->exists();
+
+        if ($data['status'] === 'accepted' && !$hasConfirmedDeposit) {
+            return back()->withErrors(['application' => 'A verified investment deposit is required before accepting this application.']);
+        }
+        if ($data['status'] === 'rejected' && $hasConfirmedDeposit) {
+            return back()->withErrors(['application' => 'This deposit is already confirmed. Do not reject and retain client funds; a documented refund workflow must be completed first.']);
         }
 
         $updated = DB::table('investment_applications')->where('id', $application)
@@ -149,7 +151,7 @@ class InvestmentController extends Controller
                 ->select('investment_applications.amount_usd', 'investment_applications.status as application_status')
                 ->first();
             if (!$depositRow || $depositRow->application_status === 'rejected'
-                || abs((float) $data['verified_amount_usd'] - (float) $depositRow->amount_usd) > 0.01) {
+                || Decimal::compare((string) $data['verified_amount_usd'], (string) $depositRow->amount_usd) !== 0) {
                 return back()->withErrors(['verified_amount_usd' => 'The independently verified USD value must match the requested investment amount. Do not confirm underpayments, overpayments or deposits for rejected applications.']);
             }
         }
