@@ -137,6 +137,36 @@
         </tbody></table></div><div style="padding:12px 16px">{{ $deposits->links() }}</div>
     </section>
 
+    @if($unreconciledDeposits->isNotEmpty())
+    <section class="ia-panel" id="ia-legacy-principal">
+        <div class="ia-head"><h2>Legacy principal verification</h2><p>These previously confirmed deposits predate transaction-hash and treasury-reconciliation records. Recheck each on-chain transfer before making it eligible for maturity settlement.</p></div>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>NETWORK / ASSET</th><th>REPORTED AMOUNT</th><th>USD CONFIRMED</th><th>ACTION</th></tr></thead><tbody>
+        @foreach($unreconciledDeposits as $legacyDeposit)
+            <tr><td>{{ $legacyDeposit->client_name }}<small class="ia-subtle">Deposit #{{ $legacyDeposit->id }}</small></td>
+                <td>{{ $legacyDeposit->asset }} · {{ $legacyDeposit->network }}</td>
+                <td>{{ $legacyDeposit->asset_amount }}</td>
+                <td>$ {{ number_format((float)$legacyDeposit->verified_amount_usd, 2) }}</td>
+                <td><button class="ia-btn secondary" type="button" data-modal-open="ia-legacy-principal-{{ $legacyDeposit->id }}">Reconcile principal</button>
+                    <dialog class="ia-modal" id="ia-legacy-principal-{{ $legacyDeposit->id }}">
+                        <div class="ia-modal-head"><div><h2>Verify legacy principal</h2><p>{{ $legacyDeposit->client_name }} · Deposit #{{ $legacyDeposit->id }}</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
+                        <div class="ia-modal-body">
+                            <form method="POST" action="{{ route('admin.investments.deposits.reconcile-principal', $legacyDeposit->id) }}" class="ia-review">
+                                @csrf
+                                <input name="verified_amount_usd" value="{{ $legacyDeposit->verified_amount_usd }}" placeholder="Verified USD value" required>
+                                <input name="verified_asset_amount" placeholder="Actual on-chain asset amount" required>
+                                <input name="transaction_hash" placeholder="Actual blockchain transaction hash" required>
+                                <textarea name="admin_note" minlength="10" maxlength="2000" placeholder="Record the independent chain verification and treasury location" required></textarea>
+                                <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn" type="submit">Save principal reconciliation</button></div>
+                            </form>
+                        </div>
+                    </dialog>
+                </td>
+            </tr>
+        @endforeach
+        </tbody></table></div>
+    </section>
+    @endif
+
     <section class="ia-panel" id="ia-register">
         <div class="ia-head"><h2>Investment register</h2><p>Terms are snapshotted at activation. The schedule is immutable; package edits affect new investments only.</p></div>
         <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT / PACKAGE</th><th>PRINCIPAL</th><th>LOCK / PROFIT PERIOD</th><th>ROI PER PERIOD</th><th>ACTIVATED</th><th>MATURITY</th><th>PROJECTED PROFIT</th><th>STATUS</th></tr></thead><tbody>
