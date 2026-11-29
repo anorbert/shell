@@ -19,7 +19,7 @@ class InvestmentController extends Controller
             ->leftJoin('users as reviewers', 'reviewers.id', '=', 'investment_applications.reviewed_by')
             ->leftJoin('investments', 'investments.application_id', '=', 'investment_applications.id')
             ->select('investment_applications.*', 'users.name as client_name', 'users.email as client_email',
-                'investment_packages.name as package_name', 'investment_packages.duration_days',
+                'investment_packages.name as package_name', 'investment_packages.duration_days', 'investment_packages.profit_period_days',
                 'investment_packages.roi_min_percent', 'investment_packages.roi_max_percent',
                 'reviewers.name as reviewer_name', 'investments.id as investment_id')
             ->orderByRaw("CASE WHEN investment_applications.status = 'pending' THEN 0 ELSE 1 END")
