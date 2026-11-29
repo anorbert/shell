@@ -55,11 +55,18 @@ class OperationsController extends Controller
             ->leftJoin('users', 'users.id', '=', 'admin_audit_logs.actor_user_id')
             ->select('admin_audit_logs.*', 'users.name as actor_name', 'users.email as actor_email');
 
-        $auditSearch = trim((string) $request->query('audit_q', ''));
-        $auditAction = trim((string) $request->query('audit_action', ''));
-        $auditAdmin = $request->query('audit_admin');
-        $auditFrom = $request->query('audit_from');
-        $auditTo = $request->query('audit_to');
+        $auditInput = $request->validate([
+            'audit_q' => ['nullable', 'string', 'max:120'],
+            'audit_action' => ['nullable', 'string', 'max:80'],
+            'audit_admin' => ['nullable', 'integer', 'min:1'],
+            'audit_from' => ['nullable', 'date_format:Y-m-d'],
+            'audit_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:audit_from'],
+        ]);
+        $auditSearch = trim((string) ($auditInput['audit_q'] ?? ''));
+        $auditAction = trim((string) ($auditInput['audit_action'] ?? ''));
+        $auditAdmin = $auditInput['audit_admin'] ?? null;
+        $auditFrom = $auditInput['audit_from'] ?? null;
+        $auditTo = $auditInput['audit_to'] ?? null;
 
         if ($auditSearch !== '') {
             $auditQuery->where(function ($query) use ($auditSearch) {
