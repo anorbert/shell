@@ -19,8 +19,8 @@
     @if($errors->any())<div class="invest-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
     <section class="invest-intro">
         <h2>Explore investment packages</h2>
-        <p>Review the available package terms and submit an application for administrative review. Submitting an application does not reserve funds, debit either trading wallet, or create an active investment.</p>
-        <div class="invest-warning"><strong>Risk and return notice:</strong> ROI ranges shown are proposed package terms only, not guaranteed or independently verified returns. No investment funding, return calculation, maturity payout or withdrawal is enabled in this release.</div>
+        <p>Review the available package terms and submit an application for administrative review. Submit your investment amount and crypto transaction details in the package modal. Deposits are verified separately from trading wallets.</p>
+        <div class="invest-warning"><strong>Risk and return notice:</strong> ROI ranges shown are proposed package terms only, not guaranteed or independently verified returns. Crypto deposits remain pending until an administrator verifies the transaction. This flow does not credit either trading wallet or activate ROI payouts.</div>
     </section>
 
     @if($packages->isNotEmpty())
@@ -77,8 +77,8 @@
                             <div class="invest-crypto-address-layout"><div class="invest-crypto-qr"><div data-invest-qr></div><small>Scan to pay</small></div><div><strong>Receiving address</strong><code data-invest-address></code><button type="button" data-invest-copy>Copy address</button></div></div>
                             <div data-invest-memo-wrap hidden><strong data-invest-memo-label></strong><code data-invest-memo></code></div>
                             <div data-invest-instructions hidden></div>
-                            <label>Stablecoin amount sent<input name="asset_amount" type="number" min="0.00000001" step="0.00000001" required></label>
-                            <label>Transaction hash<input name="transaction_hash" type="text" minlength="64" maxlength="66" pattern="(0x)?[A-Fa-f0-9]{64}" required></label>
+                            <label>Stablecoin amount sent<input name="asset_amount" type="number" min="0.00000001" step="0.00000001" disabled required></label>
+                            <label>Transaction hash<input name="transaction_hash" type="text" minlength="64" maxlength="66" pattern="(0x)?[A-Fa-f0-9]{64}" disabled required></label>
                         </div>
                     </div>
                     <label>Note (optional)
@@ -86,7 +86,7 @@
                     </label>
                     <label class="invest-check"><input type="checkbox" name="terms_accepted" value="1" required {{ old('package_id') == $package->id && old('terms_accepted') ? 'checked' : '' }}><span>I understand this is an application only, not a funded or guaranteed investment.</span></label>
                     <div class="invest-modal-note">Submitting this form does not debit your Demo or Real Trading wallet. This is an application for review only.</div>
-                    <button class="invest-btn" type="submit">Submit application</button>
+                    <button class="invest-btn" type="submit" {{ $depositMethods->isEmpty() ? "disabled" : "" }}>Submit investment deposit</button>
                 </form>
             </div>
         </div>
@@ -189,6 +189,7 @@ document.addEventListener('DOMContentLoaded', function () {
             modal.querySelectorAll('[data-invest-crypto-method]').forEach(el => el.classList.toggle('is-selected', el === button));
             form.querySelector('[data-invest-method-id]').value = button.dataset.methodId || '';
             details.hidden = false;
+            details.querySelectorAll("input").forEach(el => el.disabled = false);
             details.querySelector('[data-invest-asset]').textContent = button.dataset.asset || '';
             details.querySelector('[data-invest-network]').textContent = button.dataset.network || '';
             details.querySelector('[data-invest-address]').textContent = button.dataset.address || '';
