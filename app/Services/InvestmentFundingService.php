@@ -217,6 +217,8 @@ class InvestmentFundingService
 
     public function processDuePayouts(LedgerService $ledger, ManualWalletService $notifications): int
     {
+        $this->markMaturedInvestmentsPending();
+
         if (!config('shell.investments.payouts_enabled')
             || !config('shell.investments.legal_approval')
             || !config('shell.investments.funding_reconciled')
@@ -247,6 +249,40 @@ class InvestmentFundingService
         }
 
         return $processed;
+    }
+
+    private function markMaturedInvestmentsPending(): void
+    {
+        $investmentIds = DB::table('investments')
+            ->where('status', 'active')
+            ->where('matures_at', '<=', now())
+            ->pluck('id');
+
+        foreach ($investmentIds as $investmentId) {
+            DB::transaction(function () use ($investmentId): void {
+                $investment = DB::table('investments')->where('id', $investmentId)->lockForUpdate()->first();
+                if (!$investment || $investment->status !== 'active'
+                    || Carbon::parse((string) $investment->matures_at)->isFuture()) {
+                    return;
+                }
+
+                DB::table('investments')->where('id', $investmentId)->update([
+                    'status' => 'settlement_pending',
+                    'updated_at' => now(),
+                ]);
+                DB::table('investment_audit_logs')->insert([
+                    'investment_id' => $investmentId,
+                    'actor_id' => null,
+                    'event' => 'maturity_reached_waiting_for_settlement',
+                    'correlation_id' => 'investment:'.$investmentId,
+                    'details' => json_encode([
+                        'matures_at' => $investment->matures_at,
+                        'reason' => 'Maturity reached; payout settlement is waiting for approved production gates and complete funding reservations.',
+                    ], JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                ]);
+            }, 3);
+        }
     }
 
     private function settleProfit(int $payoutId, LedgerService $ledger, ManualWalletService $notifications): bool
