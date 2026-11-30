@@ -112,9 +112,9 @@
                       <div class="ia-modal-body">
                     <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review">
                         @csrf
-                        <input name="transaction_hash" type="text" minlength="64" maxlength="66" pattern="(0x)?[A-Fa-f0-9]{64}" placeholder="Blockchain transaction hash (required to approve)">
-                        <small class="ia-subtle">The requested USD amount, reported crypto amount, asset, network and receiving address are already shown in this request. Check them against the blockchain transaction before approval.</small>
-                        <div class="ia-actions"><button class="ia-btn" name="status" value="confirmed" type="submit" onclick="return confirm('Confirm only after checking the blockchain transaction, network, receiving address, asset, amount and confirmations.')">Approve deposit</button><button class="ia-btn secondary" name="status" value="rejected" type="submit" formnovalidate onclick="return confirm('Reject this investment deposit?')">Reject deposit</button></div>
+                        <input name="transaction_hash" type="text" maxlength="255" required placeholder="Verification reference or admin note">
+                        <small class="ia-subtle">The requested USD amount, reported crypto amount, asset, network and receiving address are already shown in this request. Review the uploaded screenshot and submitted payment details before deciding.</small>
+                        <div class="ia-actions"><button class="ia-btn" name="status" value="confirmed" type="submit" onclick="return confirm('Approve this deposit after reviewing the submitted screenshot and payment details?')">Approve deposit</button><button class="ia-btn secondary" name="status" value="rejected" type="submit" formnovalidate onclick="return confirm('Reject this investment deposit?')">Reject deposit</button></div>
                         <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button></div>
                     </form>
                       </div>
