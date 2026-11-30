@@ -369,16 +369,16 @@ class InvestmentController extends Controller
                 $verifiedAssetAmount = null;
                 $transactionHash = null;
                 $adminNote = $data['status'] === 'confirmed'
-                    ? 'Approved after administrator blockchain verification of the requested value, reported asset amount, network and receiving address.'
+                    ? 'Approved by administrator after reviewing the submitted payment details and screenshot.'
                     : 'Rejected by administrator.';
 
                 if ($data['status'] === 'confirmed') {
                     // Amounts and destination details are already captured on the client deposit.
-                    // The administrator confirms these displayed details against the blockchain
-                    // and supplies the transaction hash as the unique on-chain reference.
+                    // The administrator reviews the client-submitted payment details and screenshot,
+                    // then records a freeform verification reference or note.
                     $verifiedAmount = $this->normalizeUsd((string) $application->amount_usd);
                     $verifiedAssetAmount = Decimal::fromUnits(Decimal::units((string) $depositRow->asset_amount));
-                    $transactionHash = strtolower((string) $data['transaction_hash']);
+                    $transactionHash = trim((string) $data['transaction_hash']);
 
                     if (Decimal::compare($verifiedAssetAmount, '0') <= 0) {
                         throw new RuntimeException('The client-reported crypto amount is missing or invalid. Do not approve this deposit.');
@@ -435,7 +435,7 @@ class InvestmentController extends Controller
         }
 
         return back()->with('status', $data['status'] === 'confirmed'
-            ? 'Blockchain transfer approved and principal funding reconciled. The principal will be reserved when the investment is activated. No trading wallet was credited.'
+            ? 'Investment deposit approved and principal funding recorded. The principal will be reserved when the investment is activated. No trading wallet was credited.'
             : 'Investment deposit rejected. No trading wallet was changed.');
     }
 
