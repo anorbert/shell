@@ -156,10 +156,7 @@ test('admin can confirm an investment deposit without crediting a trading wallet
 
     $this->actingAs($admin)->post('/admin/investments/deposits/'.$depositId.'/review', [
         'status' => 'confirmed',
-        'verified_amount_usd' => '2000.00',
-        'verified_asset_amount' => '2000.00000000',
         'transaction_hash' => str_repeat('e', 64),
-        'admin_note' => 'Verified on the selected blockchain, destination and confirmation count.',
     ])->assertSessionHas('status');
 
     $this->assertDatabaseHas('investment_deposits', [
@@ -199,7 +196,7 @@ test('admin can record an independently attested SHELL profit reserve', function
 });
 
 
-test('admin cannot confirm an investment deposit when verified on-chain asset amount differs', function () {
+test('admin approval requires a blockchain transaction hash without re-entering deposit amounts', function () {
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $admin->forceFill(['role' => 'admin'])->save();
@@ -218,11 +215,7 @@ test('admin cannot confirm an investment deposit when verified on-chain asset am
 
     $this->actingAs($admin)->post('/admin/investments/deposits/'.$depositId.'/review', [
         'status' => 'confirmed',
-        'verified_amount_usd' => '2000.00',
-        'verified_asset_amount' => '1999.00000000',
-        'transaction_hash' => str_repeat('f', 64),
-        'admin_note' => 'Verified blockchain amount does not match client submission.',
-    ])->assertSessionHasErrors('deposit');
+    ])->assertSessionHasErrors('transaction_hash');
 
     $this->assertDatabaseHas('investment_deposits', ['id' => $depositId, 'status' => 'pending']);
     $this->assertDatabaseMissing('investment_treasury_reconciliations', ['deposit_id' => $depositId]);
