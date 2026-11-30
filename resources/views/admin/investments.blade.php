@@ -110,13 +110,13 @@
                     <dialog class="ia-modal" id="ia-review-deposit-{{ $deposit->id }}">
                       <div class="ia-modal-head"><div><h2>Verify crypto deposit</h2><p>{{ $deposit->client_name }} · Requested ${{ number_format((float)$deposit->requested_amount_usd,2) }} USD</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
                       <div class="ia-modal-body">
-                    <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review" onsubmit="return confirm(this.querySelector('[name=status]:focus')?.value === 'rejected' ? 'Reject this investment deposit?' : 'Confirm only after verifying the transaction on the blockchain: correct network, destination address, asset, requested USD value, reported asset amount and confirmations.');">
+                    <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review">
                         @csrf
                         <input name="transaction_hash" type="text" minlength="64" maxlength="66" pattern="(0x)?[A-Fa-f0-9]{64}" placeholder="Blockchain transaction hash (required to approve)">
                         <small class="ia-subtle">The requested USD amount, reported crypto amount, asset, network and receiving address are already shown in this request. Check them against the blockchain transaction before approval.</small>
-                        <div class="ia-actions"><button class="ia-btn" name="status" value="confirmed" type="submit">Approve deposit</button><button class="ia-btn secondary" name="status" value="rejected" type="submit" formnovalidate>Reject deposit</button></div>
+                        <div class="ia-actions"><button class="ia-btn" name="status" value="confirmed" type="submit" onclick="return confirm('Confirm only after checking the blockchain transaction, network, receiving address, asset, amount and confirmations.')">Approve deposit</button><button class="ia-btn secondary" name="status" value="rejected" type="submit" formnovalidate onclick="return confirm('Reject this investment deposit?')">Reject deposit</button></div>
                         <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button></div>
-                    </form>             </form>
+                    </form>
                       </div>
                     </dialog>
                     @else
