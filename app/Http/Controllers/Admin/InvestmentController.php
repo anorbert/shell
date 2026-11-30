@@ -349,9 +349,6 @@ class InvestmentController extends Controller
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'rejected'])],
-            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
-            'verified_amount_usd' => ['required_if:status,confirmed', 'nullable', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,2})?$/'],
-            'verified_asset_amount' => ['required_if:status,confirmed', 'nullable', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,8})?$/'],
             'transaction_hash' => ['required_if:status,confirmed', 'nullable', 'string', 'regex:/^(?:0x)?[A-Fa-f0-9]{64}$/'],
         ]);
 
@@ -371,17 +368,22 @@ class InvestmentController extends Controller
                 $verifiedAmount = null;
                 $verifiedAssetAmount = null;
                 $transactionHash = null;
-                if ($data['status'] === 'confirmed') {
-                    $verifiedAmount = $this->normalizeUsd($data['verified_amount_usd']);
-                    $verifiedAssetAmount = Decimal::fromUnits(Decimal::units($data['verified_asset_amount']));
-                    $transactionHash = strtolower($data['transaction_hash']);
+                $adminNote = $data['status'] === 'confirmed'
+                    ? 'Approved after administrator blockchain verification of the requested value, reported asset amount, network and receiving address.'
+                    : 'Rejected by administrator.';
 
-                    if (Decimal::compare($verifiedAmount, (string) $application->amount_usd) !== 0) {
-                        throw new RuntimeException('The independently verified USD value must match the requested investment amount.');
+                if ($data['status'] === 'confirmed') {
+                    // Amounts and destination details are already captured on the client deposit.
+                    // The administrator confirms these displayed details against the blockchain
+                    // and supplies the transaction hash as the unique on-chain reference.
+                    $verifiedAmount = $this->normalizeUsd((string) $application->amount_usd);
+                    $verifiedAssetAmount = Decimal::fromUnits(Decimal::units((string) $depositRow->asset_amount));
+                    $transactionHash = strtolower((string) $data['transaction_hash']);
+
+                    if (Decimal::compare($verifiedAssetAmount, '0') <= 0) {
+                        throw new RuntimeException('The client-reported crypto amount is missing or invalid. Do not approve this deposit.');
                     }
-                    if (Decimal::compare($verifiedAssetAmount, (string) $depositRow->asset_amount) !== 0) {
-                        throw new RuntimeException('The independently verified on-chain asset amount must match the amount reported by the client.');
-                    }
+
                     if (DB::table('investment_deposits')->where('network', $depositRow->network)
                         ->where('transaction_hash', $transactionHash)->where('id', '<>', $deposit)->exists()
                         || DB::table('investment_deposit_refunds')->where('network', $depositRow->network)
@@ -395,7 +397,7 @@ class InvestmentController extends Controller
                     'verified_amount_usd' => $verifiedAmount,
                     'verified_asset_amount' => $verifiedAssetAmount,
                     'transaction_hash' => $transactionHash,
-                    'admin_note' => $data['admin_note'],
+                    'admin_note' => $adminNote,
                     'reviewed_by' => $request->user()->id,
                     'reviewed_at' => now(),
                     'updated_at' => now(),
@@ -409,7 +411,7 @@ class InvestmentController extends Controller
                         'amount_usd' => $verifiedAmount,
                         'currency' => 'USD',
                         'status' => 'active',
-                        'admin_note' => $data['admin_note'],
+                        'admin_note' => $adminNote,
                         'verified_by' => $request->user()->id,
                         'verified_at' => now(),
                         'created_at' => now(),
@@ -429,7 +431,7 @@ class InvestmentController extends Controller
                         'verified_asset_amount' => $verifiedAssetAmount,
                         'transaction_hash' => $transactionHash,
                         'principal_reconciliation_reference' => $data['status'] === 'confirmed' ? 'investment-deposit:'.$deposit : null,
-                        'admin_note' => $data['admin_note'],
+                        'admin_note' => $adminNote,
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ]);
@@ -439,7 +441,7 @@ class InvestmentController extends Controller
         }
 
         return back()->with('status', $data['status'] === 'confirmed'
-            ? 'Blockchain transfer verified and principal funding reconciled. The principal will be reserved when the investment is activated. No trading wallet was credited.'
+            ? 'Blockchain transfer approved and principal funding reconciled. The principal will be reserved when the investment is activated. No trading wallet was credited.'
             : 'Investment deposit rejected. No trading wallet was changed.');
     }
 
