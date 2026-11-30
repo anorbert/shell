@@ -156,12 +156,12 @@ test('admin can confirm an investment deposit without crediting a trading wallet
 
     $this->actingAs($admin)->post('/admin/investments/deposits/'.$depositId.'/review', [
         'status' => 'confirmed',
-        'transaction_hash' => str_repeat('e', 64),
+        'transaction_hash' => 'Reviewed screenshot and payment details - manual reference ABC-123',
     ])->assertSessionHas('status');
 
     $this->assertDatabaseHas('investment_deposits', [
         'id' => $depositId, 'status' => 'confirmed', 'verified_amount_usd' => '2000.00',
-        'verified_asset_amount' => '2000.00000000', 'transaction_hash' => str_repeat('e', 64),
+        'verified_asset_amount' => '2000.00000000', 'transaction_hash' => 'Reviewed screenshot and payment details - manual reference ABC-123',
         'reviewed_by' => $admin->id,
     ]);
     $this->assertDatabaseHas('investment_treasury_reconciliations', [
@@ -196,7 +196,7 @@ test('admin can record an independently attested SHELL profit reserve', function
 });
 
 
-test('admin approval requires a blockchain transaction hash without re-entering deposit amounts', function () {
+test('admin approval accepts a freeform verification reference without re-entering deposit amounts', function () {
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $admin->forceFill(['role' => 'admin'])->save();
