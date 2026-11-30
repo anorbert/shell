@@ -14,7 +14,7 @@
 <div class="invest-admin">
     @if(session('status'))<div class="ia-flash">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="ia-errors">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
-    <div class="ia-toolbar"><div class="ia-section-kicker">Investment operations overview</div><nav class="ia-jumps" aria-label="Investment sections"><a href="#ia-packages">Packages</a><a href="#ia-treasury">Treasury</a><a href="#ia-deposits">Deposits</a><a href="#ia-applications">Applications</a><a href="#ia-register">Investments</a><a href="#ia-payouts">Payout schedule</a></nav></div>
+    <div class="ia-toolbar"><div class="ia-section-kicker">Investment operations overview</div><nav class="ia-jumps" aria-label="Investment sections"><a href="#ia-packages">Packages</a><a href="#ia-deposits">Deposits</a><a href="#ia-applications">Applications</a><a href="#ia-register">Investments</a><a href="#ia-payouts">Payout schedule</a></nav></div>
     <div class="ia-stats">
         <article class="ia-stat"><small>TOTAL APPLICATIONS</small><strong>{{ number_format((int)$stats->total) }}</strong><span>All client submissions</span></article>
         <article class="ia-stat"><small>PENDING REVIEW</small><strong>{{ number_format((int)$stats->pending) }}</strong><span>Awaiting admin decision</span></article>
@@ -39,49 +39,6 @@
             @endforeach
         </div></div>
         <div class="ia-body"><div class="ia-note">Do not enable settlement merely to clear this panel. Legal authorization, reconciled segregated funds, and production ledger sign-off must be evidenced outside this dashboard first. Per-payout funding reservations are also required.</div></div>
-    </section>
-
-    <section class="ia-panel" id="ia-treasury">
-        <div class="ia-head"><h2>Investment treasury reconciliation</h2><p>Record SHELL-owned profit funds only after independently reconciling segregated external cash or custody balances. This is a manual admin attestation, not an automatic bank or blockchain balance check.</p></div>
-        <div class="ia-body">
-            <form method="POST" action="{{ route('admin.investments.treasury-reconciliations.store') }}" class="ia-form-grid">
-                @csrf
-                <label class="ia-field">Verified profit reserve (USD)<input name="amount_usd" inputmode="decimal" placeholder="e.g. 25000.00" required></label>
-                <label class="ia-field">Treasury reconciliation reference<input name="reference" maxlength="120" minlength="8" placeholder="Bank / custodian statement reference" required></label>
-                <label class="ia-field" style="grid-column:span 2">Reconciliation note<textarea name="admin_note" minlength="10" maxlength="2000" placeholder="Identify the segregated account/custodian, statement date and how the available balance was verified." required></textarea></label>
-                <label class="ia-check" style="grid-column:1/-1"><input type="checkbox" name="attestation" value="1" required> I independently verified that these funds exist, are controlled by SHELL and are available for investment profit obligations.</label>
-                <div class="ia-modal-actions"><button class="ia-btn" type="submit">Record verified profit reserve</button></div>
-            </form>
-        </div>
-        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>SOURCE</th><th>REFERENCE</th><th>RECONCILED</th><th>ALLOCATED</th><th>AVAILABLE</th><th>STATUS</th><th>VERIFIED BY</th><th>ACTION</th></tr></thead><tbody>
-        @forelse($fundingReconciliations as $reconciliation)
-            <tr><td>{{ $reconciliation->source_type === 'company_profit_reserve' ? 'SHELL profit reserve' : 'Investment principal' }}</td>
-                <td><strong>{{ $reconciliation->reference }}</strong><small class="ia-subtle">{{ $reconciliation->admin_note }}</small></td>
-                <td>$ {{ number_format((float)$reconciliation->amount_usd, 2) }} USD</td>
-                <td>$ {{ number_format((float)$reconciliation->allocated_amount, 2) }} USD</td>
-                <td><strong>$ {{ number_format((float)$reconciliation->available_amount, 2) }}</strong></td>
-                <td><span class="ia-status {{ $reconciliation->status }}">{{ $reconciliation->status }}</span></td>
-                <td>{{ $reconciliation->verifier_name ?: 'Administrator' }}<small class="ia-subtle">{{ $reconciliation->verified_at }}</small></td>
-                <td>
-                    @if($reconciliation->source_type === 'company_profit_reserve' && $reconciliation->status === 'active' && (float)$reconciliation->allocated_amount <= 0)
-                        <button class="ia-btn danger" type="button" data-modal-open="ia-revoke-reserve-{{ $reconciliation->id }}">Revoke reserve</button>
-                        <dialog class="ia-modal" id="ia-revoke-reserve-{{ $reconciliation->id }}">
-                            <div class="ia-modal-head"><div><h2>Revoke unused profit reserve</h2><p>{{ $reconciliation->reference }}</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
-                            <div class="ia-modal-body">
-                                <form method="POST" action="{{ route('admin.investments.treasury-reconciliations.revoke', $reconciliation->id) }}" class="ia-review">@csrf
-                                    <textarea name="admin_note" minlength="10" maxlength="2000" placeholder="Why is this reconciliation being revoked?" required></textarea>
-                                    <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn danger" type="submit">Revoke reserve</button></div>
-                                </form>
-                            </div>
-                        </dialog>
-                    @elseif($reconciliation->status === 'revoked')
-                        <small class="ia-subtle">Revoked</small>
-                    @else
-                        <small class="ia-subtle">Allocated to payout obligations</small>
-                    @endif
-                </td></tr>
-        @empty<tr><td colspan="8" class="ia-empty">No investment treasury reconciliations recorded.</td></tr>@endforelse
-        </tbody></table></div>
     </section>
 
     <section class="ia-panel" id="ia-packages">
@@ -153,15 +110,13 @@
                     <dialog class="ia-modal" id="ia-review-deposit-{{ $deposit->id }}">
                       <div class="ia-modal-head"><div><h2>Verify crypto deposit</h2><p>{{ $deposit->client_name }} · Requested ${{ number_format((float)$deposit->requested_amount_usd,2) }} USD</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
                       <div class="ia-modal-body">
-                    <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review" onsubmit="return confirm('Verify the on-chain transaction and amount before submitting this decision.')">@csrf
-                        <input name="verified_amount_usd" type="number" min="0.01" step="0.01" placeholder="Verified USD value" required>
-                        <input name="verified_asset_amount" type="number" min="0.00000001" step="0.00000001" placeholder="Actual on-chain {{ $deposit->asset }} amount" required>
-                        <input name="transaction_hash" type="text" minlength="64" maxlength="66" pattern="(0x)?[A-Fa-f0-9]{64}" placeholder="Verified blockchain transaction hash" required>
-                        <small class="ia-subtle">A screenshot is not proof of settlement. Enter the actual transaction hash after checking the correct network, destination, token and confirmations.</small>
-                        <textarea name="admin_note" required minlength="10" maxlength="2000" placeholder="Record network, receiving address, confirmations and verification evidence"></textarea>
-                        <div class="ia-actions"><button class="ia-btn" name="status" value="confirmed" type="submit">Confirm deposit</button><button class="ia-btn secondary" name="status" value="rejected" type="submit" formnovalidate>Reject</button></div>
-                    <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button></div>
-                    </form>
+                    <form method="POST" action="{{ route("admin.investments.deposits.review", $deposit->id) }}" class="ia-review" onsubmit="return confirm(this.querySelector('[name=status]:focus')?.value === 'rejected' ? 'Reject this investment deposit?' : 'Confirm only after verifying the transaction on the blockchain: correct network, destination address, asset, requested USD value, reported asset amount and confirmations.');">
+                        @csrf
+                        <input name="transaction_hash" type="text" minlength="64" maxlength="66" pattern="(0x)?[A-Fa-f0-9]{64}" placeholder="Blockchain transaction hash (required to approve)">
+                        <small class="ia-subtle">The requested USD amount, reported crypto amount, asset, network and receiving address are already shown in this request. Check them against the blockchain transaction before approval.</small>
+                        <div class="ia-actions"><button class="ia-btn" name="status" value="confirmed" type="submit">Approve deposit</button><button class="ia-btn secondary" name="status" value="rejected" type="submit" formnovalidate>Reject deposit</button></div>
+                        <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button></div>
+                    </form>             </form>
                       </div>
                     </dialog>
                     @else
