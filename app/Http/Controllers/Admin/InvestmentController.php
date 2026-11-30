@@ -349,7 +349,7 @@ class InvestmentController extends Controller
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'rejected'])],
-            'transaction_hash' => ['required_if:status,confirmed', 'nullable', 'string', 'regex:/^(?:0x)?[A-Fa-f0-9]{64}$/'],
+            'transaction_hash' => ['required_if:status,confirmed', 'nullable', 'string', 'max:255'],
         ]);
 
         try {
@@ -384,12 +384,6 @@ class InvestmentController extends Controller
                         throw new RuntimeException('The client-reported crypto amount is missing or invalid. Do not approve this deposit.');
                     }
 
-                    if (DB::table('investment_deposits')->where('network', $depositRow->network)
-                        ->where('transaction_hash', $transactionHash)->where('id', '<>', $deposit)->exists()
-                        || DB::table('investment_deposit_refunds')->where('network', $depositRow->network)
-                            ->where('transaction_hash', $transactionHash)->exists()) {
-                        throw new RuntimeException('This blockchain transaction hash has already been used for another deposit or refund.');
-                    }
                 }
 
                 DB::table('investment_deposits')->where('id', $deposit)->update([
