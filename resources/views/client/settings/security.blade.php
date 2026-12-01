@@ -6,7 +6,7 @@
         <div><span class="eyebrow">ACTIVE SESSIONS</span><h2>Signed-in devices</h2></div>
     </div>
     @if(!$databaseSessions)
-        <div class="empty-state"><strong>Session management unavailable</strong><p>The configured session driver is not database-backed, so Shell cannot reliably list or revoke individual sessions.</p></div>
+        <div class="empty-state"><strong>Session management unavailable</strong><p>The configured session driver is not database-backed, so Phantom Trades cannot reliably list or revoke individual sessions.</p></div>
     @else
         <div class="table-wrap">
             <table class="data-table">
