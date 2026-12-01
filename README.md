@@ -1,6 +1,6 @@
-# Shell
+# Phantom Trades
 
-Shell is an independent Laravel application. Its active browser interface is rendered with Blade and vanilla JavaScript/AJAX. It is separate from Viomia Bot and CORE.
+Phantom Trades is an independent Laravel application. Its active browser interface is rendered with Blade and vanilla JavaScript/AJAX. It is separate from Viomia Bot and CORE.
 
 ## Source-code map
 
