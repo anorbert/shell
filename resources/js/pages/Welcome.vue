@@ -16,8 +16,8 @@ const features = [
 </script>
 
 <template>
-    <Head title="SHELL — Fixed-Time Trading">
-        <meta name="description" content="Explore SHELL's fixed-time trading workspace. Review markets, practice with demo funds and understand the risks before trading." />
+    <Head title="PHANTOM TRADES — Fixed-Time Trading">
+        <meta name="description" content="Explore PHANTOM TRADES's fixed-time trading workspace. Review markets, practice with demo funds and understand the risks before trading." />
         <meta name="theme-color" content="#07111f" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
@@ -32,9 +32,9 @@ const features = [
         </div>
 
         <header class="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
-            <a href="/" class="flex items-center gap-3" aria-label="SHELL home">
+            <a href="/" class="flex items-center gap-3" aria-label="PHANTOM TRADES home">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-lg font-extrabold tracking-tight text-cyan-200 shadow-lg shadow-cyan-950/30">S</span>
-                <span class="font-['Manrope'] text-xl font-extrabold tracking-[0.18em] text-white">SHELL<span class="text-cyan-300">.</span></span>
+                <span class="font-['Manrope'] text-xl font-extrabold tracking-[0.18em] text-white">PHANTOM TRADES<span class="text-cyan-300">.</span></span>
             </a>
             <nav class="hidden items-center gap-8 text-sm font-medium text-slate-300 md:flex">
                 <a href="#platform" class="transition hover:text-white">Platform</a>
@@ -174,7 +174,7 @@ const features = [
         </main>
 
         <footer class="relative z-10 mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-xs text-slate-500 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-10">
-            <div class="flex items-center gap-3"><span class="font-extrabold tracking-[0.18em] text-slate-300">SHELL.</span><span>© {{ new Date().getFullYear() }} SHELL. All rights reserved.</span></div>
+            <div class="flex items-center gap-3"><span class="font-extrabold tracking-[0.18em] text-slate-300">PHANTOM TRADES.</span><span>© {{ new Date().getFullYear() }} PHANTOM TRADES. All rights reserved.</span></div>
             <p>Trading involves risk. Inform yourself before committing funds.</p>
         </footer>
     </div>
