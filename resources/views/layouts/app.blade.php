@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="{{ asset('logo-mark.svg') }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="apple-touch-icon" href="{{ asset('logo-mark.svg') }}">
-    <title>@yield('title','Workspace') · {{ config('app.name','Shell') }}</title>
+    <title>@yield('title','Workspace') · {{ config('app.name','Phantom Trades') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -81,7 +81,7 @@
 <div class="app-shell">
     <aside class="sidebar">
         <div class="sidebar-brand-row">
-            <a href="{{ route('dashboard') }}" class="brand"><img class="brand-logo-full" src="{{ asset('logo.svg') }}" alt="SHELL Financial Terminal"><img class="brand-logo-mark" src="{{ asset('logo-mark.svg') }}" alt=""></a>
+            <a href="{{ route('dashboard') }}" class="brand"><img class="brand-logo-full" src="{{ asset('logo.svg') }}" alt="Phantom Trades"><img class="brand-logo-mark" src="{{ asset('logo-mark.svg') }}" alt=""></a>
             <button type="button" class="sidebar-collapse-toggle" data-sidebar-toggle aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-11-3 3 3 3"/></svg>
             </button>
