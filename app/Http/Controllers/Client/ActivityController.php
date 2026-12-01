@@ -64,6 +64,6 @@ class ActivityController extends Controller
             }
 
             fclose($output);
-        }, 'shell-trading-activity.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'phantom-trades-trading-activity.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }
