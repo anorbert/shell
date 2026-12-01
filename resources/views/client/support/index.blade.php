@@ -66,7 +66,7 @@
                     <article class="thread-message support-message {{ $message->sender_role==='admin'?'support-message-agent':'support-message-user' }}">
                         <div class="support-message-meta">
                             <span class="support-avatar {{ $message->sender_role==='admin'?'support-avatar-agent':'support-avatar-user' }}" aria-hidden="true">{{ $message->sender_role==='admin'?'S':'Y' }}</span>
-                            <strong>{{ $message->sender_role==='admin'?'Shell Support':($message->sender_name??'You') }}</strong>
+                            <strong>{{ $message->sender_role==='admin'?'Phantom Trades Support':($message->sender_name??'You') }}</strong>
                             <small>{{ $message->created_at }}</small>
                         </div>
                         <p>{{ $message->message }}</p>
@@ -79,7 +79,7 @@
                 <form method="POST" action="{{ route('support.reply',$ticket->id) }}" class="form-stack support-reply-form">
                     @csrf
                     <label for="support-reply">Your reply<textarea id="support-reply" name="message" rows="4" required maxlength="5000" placeholder="Write your reply...">{{ old('message') }}</textarea></label>
-                    <div class="support-form-footer"><small>Replies are visible to you and the Shell Support team.</small><button class="button button-primary" type="submit">Send reply <span aria-hidden="true">→</span></button></div>
+                    <div class="support-form-footer"><small>Replies are visible to you and the Phantom Trades Support team.</small><button class="button button-primary" type="submit">Send reply <span aria-hidden="true">→</span></button></div>
                 </form>
             @else
                 <div class="support-closed-note"><span aria-hidden="true">✓</span><p>This ticket is closed. Create a new request if you need further assistance.</p></div>
