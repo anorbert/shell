@@ -139,7 +139,7 @@ class SupportChatController extends Controller
             ->get(['id', 'sender_role', 'message', 'created_at'])
             ->map(fn ($message) => [
                 'id' => $message->id,
-                'sender' => $message->sender_role === 'admin' ? 'SHELL Support' : 'You',
+                'sender' => $message->sender_role === 'admin' ? 'Phantom Trades Support' : 'You',
                 'role' => $message->sender_role,
                 'message' => $message->message,
                 'created_at' => $message->created_at,
@@ -155,7 +155,7 @@ class SupportChatController extends Controller
 
         $messages = DB::table('support_messages')->where('support_ticket_id', $ticketId)->orderBy('id')->get();
         $lines = [
-            'SHELL SUPPORT CONVERSATION',
+            'PHANTOM TRADES SUPPORT CONVERSATION',
             'Ticket: #'.$ticketId,
             'Visitor: '.$ticket->guest_name,
             'Email: '.$ticket->guest_email,
@@ -165,7 +165,7 @@ class SupportChatController extends Controller
         ];
 
         foreach ($messages as $message) {
-            $sender = $message->sender_role === 'admin' ? 'SHELL Support' : $ticket->guest_name;
+            $sender = $message->sender_role === 'admin' ? 'Phantom Trades Support' : $ticket->guest_name;
             $lines[] = '['.$message->created_at.'] '.$sender.':';
             $lines[] = $message->message;
             $lines[] = '';
@@ -177,7 +177,7 @@ class SupportChatController extends Controller
         foreach (array_filter([$ticket->guest_email, $inbox]) as $recipient) {
             try {
                 Mail::raw($body, function ($mail) use ($recipient, $subject, $ticket) {
-                    $mail->to($recipient)->subject($subject.' · SHELL ticket #'.$ticket->id);
+                    $mail->to($recipient)->subject($subject.' · Phantom Trades ticket #'.$ticket->id);
                 });
             } catch (\Throwable $exception) {
                 Log::error('Support conversation email could not be sent.', [
