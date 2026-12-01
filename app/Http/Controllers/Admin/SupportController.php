@@ -119,7 +119,7 @@ class SupportController extends Controller
 
         $messages = DB::table('support_messages')->where('support_ticket_id', $ticketId)->where('sender_role', '!=', 'note')->orderBy('id')->get();
         $lines = [
-            'SHELL SUPPORT CONVERSATION',
+            'PHANTOM TRADES SUPPORT CONVERSATION',
             'Ticket: #'.$ticketId,
             'Visitor: '.$ticket->guest_name,
             'Email: '.$ticket->guest_email,
@@ -129,7 +129,7 @@ class SupportController extends Controller
         ];
 
         foreach ($messages as $message) {
-            $sender = $message->sender_role === 'admin' ? 'SHELL Support' : $ticket->guest_name;
+            $sender = $message->sender_role === 'admin' ? 'Phantom Trades Support' : $ticket->guest_name;
             $lines[] = '['.$message->created_at.'] '.$sender.':';
             $lines[] = $message->message;
             $lines[] = '';
@@ -139,7 +139,7 @@ class SupportController extends Controller
         foreach (array_unique($recipients) as $recipient) {
             try {
                 Mail::raw(implode("\n", $lines), function ($mail) use ($recipient, $ticketId) {
-                    $mail->to($recipient)->subject('SHELL support conversation update · ticket #'.$ticketId);
+                    $mail->to($recipient)->subject('Phantom Trades support conversation update · ticket #'.$ticketId);
                 });
             } catch (\Throwable $exception) {
                 Log::error('Guest support reply email could not be sent.', [
