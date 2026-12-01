@@ -35,7 +35,7 @@
                 @php($isNote = $message->sender_role === 'note')
                 @php($isAdmin = $message->sender_role === 'admin')
                 <article class="support-bubble {{ $isNote ? 'is-note' : ($isAdmin ? 'is-admin' : '') }}">
-                    <div class="support-meta"><strong>{{ $isNote ? 'INTERNAL TEAM NOTE' : ($isAdmin ? 'SHELL SUPPORT' : ($message->sender_name ?? $ticket->client_name ?? 'Customer')) }}</strong> · {{ \Illuminate\Support\Carbon::parse($message->created_at)->format('M j, Y · H:i') }}</div>
+                    <div class="support-meta"><strong>{{ $isNote ? 'INTERNAL TEAM NOTE' : ($isAdmin ? 'PHANTOM TRADES SUPPORT' : ($message->sender_name ?? $ticket->client_name ?? 'Customer')) }}</strong> · {{ \Illuminate\Support\Carbon::parse($message->created_at)->format('M j, Y · H:i') }}</div>
                     <p>{{ $message->message }}</p>
                 </article>
             @empty
@@ -70,7 +70,7 @@
     <aside class="support-side">
         <div class="support-side-head"><strong>Conversation details</strong><a class="text-link" href="{{ route('admin.support.index') }}">Inbox</a></div>
         <div class="support-side-section"><label>Customer</label><strong>{{ $ticket->client_name ?? 'Unknown visitor' }}</strong><p class="muted" style="margin:5px 0 0;font-size:12px">{{ $ticket->client_email ?? 'No email' }}</p></div>
-        <div class="support-side-section"><label>Channel</label><strong>{{ $ticket->guest_email ? 'Website visitor' : 'Registered SHELL client' }}</strong></div>
+        <div class="support-side-section"><label>Channel</label><strong>{{ $ticket->guest_email ? 'Website visitor' : 'Registered Phantom Trades client' }}</strong></div>
         <div class="support-side-section"><label>Category</label><strong>{{ ucwords(str_replace('_',' ',$ticket->category)) }}</strong></div>
         <div class="support-side-section"><label>Current status</label><strong>{{ ucfirst($ticket->status) }}</strong></div>
         <div class="support-side-section"><label>Last activity</label><strong>{{ $ticket->last_message_at ? \Illuminate\Support\Carbon::parse($ticket->last_message_at)->format('M j, Y · H:i') : '—' }}</strong></div>
