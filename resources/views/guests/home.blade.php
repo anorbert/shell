@@ -69,7 +69,7 @@
                 <article><h3>How does a fixed-time trade work?</h3><p>You select a supported market, choose UP or DOWN, enter a stake and select an expiry duration. The position is evaluated at expiry using the platform's server-side market data and settlement rules.</p></article>
                 <article><h3>Are returns guaranteed?</h3><p>No. A trade can lose the full stake. Market prices can move unexpectedly, and a past or demo result does not predict future performance.</p></article>
                 <article><h3>How are deposits and withdrawals handled?</h3><p>Available wallet methods and their instructions are shown in your account. Deposit transaction details are reviewed before funds are credited. Withdrawals are subject to identity and operational checks.</p></article>
-                <article><h3>Can I use SHELL from any country?</h3><p>Availability of binary-style and fixed-time trading products differs by jurisdiction. Check local laws and obtain independent advice before registering or funding an account.</p></article>
+                <article><h3>Can I use Phantom Trades from any country?</h3><p>Availability of binary-style and fixed-time trading products differs by jurisdiction. Check local laws and obtain independent advice before registering or funding an account.</p></article>
             </div>
         </section>
 
@@ -89,7 +89,7 @@
     <footer class="shell-home-footer" aria-label="Phantom Trades site footer">
         <div class="shell-footer-main">
             <div class="shell-footer-brand">
-                <a class="brand" href="{{ route('home') }}" aria-label="SHELL home"><img class="brand-logo-mark" src="{{ asset('logo-mark.svg') }}" alt=""><span>PHANTOM TRADES<span class="brand-sub">MARKET & TRADING PLATFORM</span></span></a>
+                <a class="brand" href="{{ route('home') }}" aria-label="SHELL home"><span class="brand-mark">P</span><span>PHANTOM TRADES<span class="brand-sub">MARKET & TRADING PLATFORM</span></span></a>
                 <p>A focused workspace to explore supported markets, understand fixed-time trading and review account activity. Explore the demo environment before deciding whether real-money trading is right for you.</p>
                 <span class="shell-footer-note"><i aria-hidden="true"></i> Trade thoughtfully. Understand the risk.</span>
             </div>
