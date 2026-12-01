@@ -74,7 +74,7 @@
         <tr><td><strong>{{ $currency->currency }}</strong></td><td>{{ $currency->debit_total }}</td><td>{{ $currency->credit_total }}</td><td>{{ $currency->difference }}</td><td><span class="table-status {{ trim((string)$currency->difference, '0.') === '' ? 'verified' : 'failed' }}">{{ trim((string)$currency->difference, '0.') === '' ? 'BALANCED' : 'MISMATCH' }}</span></td></tr>
     @empty<tr><td colspan="5" class="table-empty">No ledger postings recorded.</td></tr>@endforelse
     </tbody></table></div>
-    <div class="ops-disclaimer"><strong>Important:</strong> This verifies SHELL's internal double-entry ledger only. It does not verify bank balances, blockchain custody, treasury segregation or available external cash. Those require independent treasury statements and on-chain reconciliation.</div>
+    <div class="ops-disclaimer"><strong>Important:</strong> This verifies Phantom Trades' internal double-entry ledger only. It does not verify bank balances, blockchain custody, treasury segregation or available external cash. Those require independent treasury statements and on-chain reconciliation.</div>
 </details>
 
 <details class="panel ops-section" style="--ops-accent:#a78bfa;--ops-tint:rgba(167,139,250,.09);--ops-border:rgba(167,139,250,.22)">
@@ -165,7 +165,7 @@
     @forelse($recentLogins as $login)<tr><td><span class="table-status verified">LOGIN</span></td><td>{{ $login->user_name }}<small>{{ $login->user_email }}</small></td><td class="ops-risk-ip">{{ $login->ip_address??'—' }}</td><td>{{ $login->created_at }}</td></tr>
     @empty<tr><td colspan="4" class="table-empty">No successful login events in the last 24 hours.</td></tr>@endforelse
     </tbody></table></div>
-    <div class="ops-disclaimer">Risk flags are review signals, not proof of fraud. Velocity thresholds are review heuristics only; SHELL does not automatically block accounts, reject deposits or label users as fraudulent.</div>
+    <div class="ops-disclaimer">Risk flags are review signals, not proof of fraud. Velocity thresholds are review heuristics only; Phantom Trades does not automatically block accounts, reject deposits or label users as fraudulent.</div>
 </details>
 
 <details class="panel ops-section" style="--ops-accent:#f87171;--ops-tint:rgba(248,113,113,.09);--ops-border:rgba(248,113,113,.22)">
