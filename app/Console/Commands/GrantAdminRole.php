@@ -9,7 +9,7 @@ class GrantAdminRole extends Command
 {
     protected $signature = 'shell:grant-admin {email : Email address of an existing user}';
 
-    protected $description = 'Grant administrator access to an existing Shell account';
+    protected $description = 'Grant administrator access to an existing Phantom Trades account';
 
     public function handle(): int
     {
