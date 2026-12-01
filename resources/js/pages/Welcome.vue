@@ -26,15 +26,15 @@ const features = [
 
     <div id="top" class="shell-landing min-h-screen overflow-hidden bg-[#07111f] text-slate-100">
         <div class="pointer-events-none fixed inset-0 -z-0 overflow-hidden" aria-hidden="true">
-            <div class="absolute -left-40 top-20 h-96 w-96 rounded-full bg-cyan-500/10 blur-[120px]"></div>
+            <div class="absolute -left-40 top-20 h-96 w-96 rounded-full bg-amber-500/10 blur-[120px]"></div>
             <div class="absolute -right-40 top-72 h-96 w-96 rounded-full bg-emerald-400/10 blur-[130px]"></div>
             <div class="absolute inset-0 opacity-[0.12]" style="background-image:linear-gradient(rgba(148,163,184,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.12) 1px,transparent 1px);background-size:64px 64px"></div>
         </div>
 
         <header class="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
             <a href="/" class="flex items-center gap-3" aria-label="PHANTOM TRADES home">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-300/20 bg-cyan-300/10 text-lg font-extrabold tracking-tight text-cyan-200 shadow-lg shadow-cyan-950/30">S</span>
-                <span class="font-['Manrope'] text-xl font-extrabold tracking-[0.18em] text-white">PHANTOM TRADES<span class="text-cyan-300">.</span></span>
+                <img src="/logo-mark.svg" alt="" class="h-10 w-10 object-contain" />
+                <span class="font-['Manrope'] text-xl font-extrabold tracking-[0.18em] text-white">PHANTOM TRADES<span class="text-amber-300">.</span></span>
             </a>
             <nav class="hidden items-center gap-8 text-sm font-medium text-slate-300 md:flex">
                 <a href="#platform" class="transition hover:text-white">Platform</a>
@@ -45,7 +45,7 @@ const features = [
                 <Link v-if="$page.props.auth?.user" :href="route('dashboard')" class="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-white/25 hover:bg-white/5">Dashboard</Link>
                 <template v-else>
                     <Link :href="route('login')" class="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-300 transition hover:text-white sm:px-4">Log in</Link>
-                    <Link :href="route('register')" class="rounded-xl bg-cyan-300 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-950/30 transition hover:-translate-y-0.5 hover:bg-cyan-200 sm:px-5">Create account</Link>
+                    <Link :href="route('register')" class="rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-950/30 transition hover:-translate-y-0.5 hover:bg-amber-200 sm:px-5">Create account</Link>
                 </template>
             </div>
         </header>
@@ -53,23 +53,23 @@ const features = [
         <main class="relative z-10">
             <section class="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-12 sm:px-8 lg:grid-cols-[1.02fr_.98fr] lg:px-10 lg:pb-28 lg:pt-20">
                 <div class="max-w-2xl">
-                    <div class="mb-7 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[0.07] px-3.5 py-2 text-xs font-semibold tracking-wide text-cyan-200">
-                        <span class="h-2 w-2 rounded-full bg-cyan-300"></span>
+                    <div class="mb-7 inline-flex items-center gap-2 rounded-full border border-amber-300/20 bg-amber-300/[0.07] px-3.5 py-2 text-xs font-semibold tracking-wide text-amber-200">
+                        <span class="h-2 w-2 rounded-full bg-amber-300"></span>
                         A focused fixed-time trading experience
                     </div>
                     <h1 class="font-['Manrope'] text-5xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-6xl lg:text-[4.35rem]">
                         Read the market.<br />
-                        <span class="bg-gradient-to-r from-cyan-300 via-sky-200 to-emerald-300 bg-clip-text text-transparent">Make your move.</span>
+                        <span class="bg-gradient-to-r from-amber-300 via-sky-200 to-emerald-300 bg-clip-text text-transparent">Make your move.</span>
                     </h1>
                     <p class="mt-7 max-w-xl text-base leading-8 text-slate-300 sm:text-lg">
                         A streamlined workspace for fixed-time UP and DOWN trading. Study price movement, define your position and expiry, then follow every trade through to its result.
                     </p>
                     <div class="mt-9 flex flex-col gap-3 sm:flex-row">
-                        <Link v-if="!$page.props.auth?.user" :href="route('register')" class="inline-flex items-center justify-center gap-3 rounded-xl bg-cyan-300 px-7 py-4 text-sm font-extrabold text-slate-950 shadow-xl shadow-cyan-950/40 transition hover:-translate-y-1 hover:bg-cyan-200">
+                        <Link v-if="!$page.props.auth?.user" :href="route('register')" class="inline-flex items-center justify-center gap-3 rounded-xl bg-amber-300 px-7 py-4 text-sm font-extrabold text-slate-950 shadow-xl shadow-amber-950/40 transition hover:-translate-y-1 hover:bg-amber-200">
                             Start with an account
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </Link>
-                        <Link v-else :href="route('dashboard')" class="inline-flex items-center justify-center gap-3 rounded-xl bg-cyan-300 px-7 py-4 text-sm font-extrabold text-slate-950 shadow-xl shadow-cyan-950/40 transition hover:-translate-y-1 hover:bg-cyan-200">Open your dashboard</Link>
+                        <Link v-else :href="route('dashboard')" class="inline-flex items-center justify-center gap-3 rounded-xl bg-amber-300 px-7 py-4 text-sm font-extrabold text-slate-950 shadow-xl shadow-amber-950/40 transition hover:-translate-y-1 hover:bg-amber-200">Open your dashboard</Link>
                         <a href="#how-it-works" class="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/[0.03] px-7 py-4 text-sm font-bold text-white transition hover:border-white/30 hover:bg-white/[0.07]">Explore the platform</a>
                     </div>
                     <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-medium text-slate-400">
@@ -79,7 +79,7 @@ const features = [
                 </div>
 
                 <div class="relative mx-auto w-full max-w-[590px]">
-                    <div class="absolute -inset-5 rounded-[2rem] bg-gradient-to-br from-cyan-400/10 via-transparent to-emerald-400/10 blur-2xl"></div>
+                    <div class="absolute -inset-5 rounded-[2rem] bg-gradient-to-br from-amber-400/10 via-transparent to-emerald-400/10 blur-2xl"></div>
                     <div class="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0c1a2b]/95 shadow-2xl shadow-black/40 backdrop-blur-xl">
                         <div class="flex items-center justify-between border-b border-white/[0.07] px-5 py-4 sm:px-6">
                             <div class="flex items-center gap-3">
@@ -96,7 +96,7 @@ const features = [
                         <div class="p-4 sm:p-6">
                             <div class="mb-4 flex items-start justify-between">
                                 <div><p class="text-xs text-slate-500">Price movement preview</p><p class="mt-1 font-['Manrope'] text-2xl font-bold tracking-tight text-white">Market chart</p></div>
-                                <div class="text-right"><p class="text-[10px] uppercase tracking-wider text-slate-500">Chart status</p><p class="mt-1 text-xs font-semibold text-cyan-200">Illustrative data</p></div>
+                                <div class="text-right"><p class="text-[10px] uppercase tracking-wider text-slate-500">Chart status</p><p class="mt-1 text-xs font-semibold text-amber-200">Illustrative data</p></div>
                             </div>
                             <div class="relative h-48 overflow-hidden rounded-2xl border border-white/[0.07] bg-[#081522] p-3 sm:h-56">
                                 <div class="absolute inset-0 opacity-60" style="background-image:linear-gradient(rgba(148,163,184,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.10) 1px,transparent 1px);background-size:36px 36px"></div>
@@ -125,13 +125,13 @@ const features = [
             <section id="platform" class="border-y border-white/[0.07] bg-white/[0.025]">
                 <div class="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
                     <div class="max-w-2xl">
-                        <p class="text-xs font-bold uppercase tracking-[0.22em] text-cyan-300">Built around the trading workflow</p>
+                        <p class="text-xs font-bold uppercase tracking-[0.22em] text-amber-300">Built around the trading workflow</p>
                         <h2 class="mt-4 font-['Manrope'] text-3xl font-extrabold tracking-tight text-white sm:text-4xl">The tools to make each decision clearer.</h2>
                         <p class="mt-4 leading-7 text-slate-400">A trading interface should make the important details easy to find—not hide them behind clutter.</p>
                     </div>
                     <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        <article v-for="feature in features" :key="feature.title" class="rounded-2xl border border-white/[0.08] bg-[#0b1929]/80 p-6 transition hover:-translate-y-1 hover:border-cyan-300/25">
-                            <div class="flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-300/15 bg-cyan-300/[0.08] text-cyan-200">
+                        <article v-for="feature in features" :key="feature.title" class="rounded-2xl border border-white/[0.08] bg-[#0b1929]/80 p-6 transition hover:-translate-y-1 hover:border-amber-300/25">
+                            <div class="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-300/15 bg-amber-300/[0.08] text-amber-200">
                                 <svg v-if="feature.icon === 'chart'" class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-4 3 2 6-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                 <svg v-else-if="feature.icon === 'clock'" class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                                 <svg v-else-if="feature.icon === 'layers'" class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -147,15 +147,15 @@ const features = [
             <section id="how-it-works" class="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
                 <div class="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:items-start">
                     <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.22em] text-cyan-300">Simple workflow. Serious decisions.</p>
+                        <p class="text-xs font-bold uppercase tracking-[0.22em] text-amber-300">Simple workflow. Serious decisions.</p>
                         <h2 class="mt-4 font-['Manrope'] text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Know the process before you place a trade.</h2>
                         <p class="mt-5 leading-7 text-slate-400">Fixed-time trading is straightforward to understand, but the financial risk is real. Take time to learn the mechanics before using real funds.</p>
-                        <Link v-if="!$page.props.auth?.user" :href="route('register')" class="mt-7 inline-flex items-center gap-2 text-sm font-bold text-cyan-200 transition hover:text-cyan-100">Create your account <span aria-hidden="true">→</span></Link>
-                        <Link v-else :href="route('dashboard')" class="mt-7 inline-flex items-center gap-2 text-sm font-bold text-cyan-200 transition hover:text-cyan-100">Continue to dashboard <span aria-hidden="true">→</span></Link>
+                        <Link v-if="!$page.props.auth?.user" :href="route('register')" class="mt-7 inline-flex items-center gap-2 text-sm font-bold text-amber-200 transition hover:text-amber-100">Create your account <span aria-hidden="true">→</span></Link>
+                        <Link v-else :href="route('dashboard')" class="mt-7 inline-flex items-center gap-2 text-sm font-bold text-amber-200 transition hover:text-amber-100">Continue to dashboard <span aria-hidden="true">→</span></Link>
                     </div>
                     <div class="space-y-4">
                         <article v-for="step in steps" :key="step.number" class="flex gap-5 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 sm:p-6">
-                            <div class="font-['Manrope'] text-2xl font-extrabold text-cyan-300/80">{{ step.number }}</div>
+                            <div class="font-['Manrope'] text-2xl font-extrabold text-amber-300/80">{{ step.number }}</div>
                             <div><h3 class="font-bold text-white">{{ step.title }}</h3><p class="mt-2 text-sm leading-6 text-slate-400">{{ step.description }}</p></div>
                         </article>
                     </div>
