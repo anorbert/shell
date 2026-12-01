@@ -28,7 +28,7 @@ class ManualWalletService
             if ($admin->email) {
                 try {
                     Mail::raw($body, function ($message) use ($admin, $title) {
-                        $message->to($admin->email)->subject('[Shell] '.$title);
+                        $message->to($admin->email)->subject('[Phantom Trades] '.$title);
                     });
                 } catch (\Throwable $exception) {
                     report($exception);
