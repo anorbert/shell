@@ -4,11 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#080d18">
+    <meta name="theme-color" content="#08122A">
+    <meta name="description" content="Phantom Trades — market analysis and trading workspace.">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-    <meta name="theme-color" content="#080d18">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-    <title>{{ config('app.name', 'Shell') }}</title>
+    <title>{{ config('app.name', 'Phantom Trades') }}</title>
     @vite(['resources/css/app.css', 'resources/js/site.js'])
 </head>
 <body class="shell-body">

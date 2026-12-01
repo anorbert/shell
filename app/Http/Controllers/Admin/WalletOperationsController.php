@@ -165,7 +165,7 @@ class WalletOperationsController extends Controller
             return back()->withErrors(['wallet_request' => 'A blockchain transaction hash is required for blockchain verification. Choose manual approval only if you are explicitly authorizing an off-chain credit.']);
         }
 
-        $internalReference = $manual ? 'SHELL-MANUAL-DEP-'.strtoupper(Str::random(12)) : null;
+        $internalReference = $manual ? 'PHANTOM-MANUAL-DEP-'.strtoupper(Str::random(12)) : null;
 
         try {
             $wallets->confirmDeposit($walletRequest, $request->user(), $data['amount_usd'], $data['admin_note'] ?? null, $manual, $internalReference);

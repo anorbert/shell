@@ -1,9 +1,9 @@
 @extends('layouts.guest')
-@section('title', 'SHELL · Crypto Markets & Fixed-Time Trading')
+@section('title', 'Phantom Trades · Crypto Markets & Fixed-Time Trading')
 @section('content')
 <div class="marketing-shell shell-home" id="top">
     <header class="marketing-nav">
-        <a class="brand" href="{{ route('home') }}" aria-label="SHELL home"><img class="brand-logo-full" src="{{ asset('logo.svg') }}" alt="SHELL Financial Terminal"></a>
+        <a class="brand" href="{{ route('home') }}" aria-label="Phantom Trades home"><img class="brand-logo-full" src="{{ asset('logo.svg') }}" alt="Phantom Trades"></a>
         <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#faq">FAQs</a></nav>
         <div class="nav-actions"><a class="button button-quiet" href="{{ route('login') }}">Sign in</a><a class="button button-primary" href="{{ route('register') }}">Get started <span>↗</span></a></div>
     </header>
@@ -14,11 +14,11 @@
                 <span class="eyebrow"><i class="live-dot"></i> YOUR MARKETS. YOUR NEXT MOVE.</span>
                 <h1>Explore crypto markets.<br><em>Trade with intention.</em></h1>
                 <p class="shell-hero-lead">Discover market movements, analyse price charts and experience fixed-time UP or DOWN trading in one focused platform. Start by exploring the demo environment before deciding whether real-money trading is appropriate for you.</p>
-                <div class="hero-actions"><a class="button button-primary button-large" href="{{ route('register') }}">Create your free account <span>↗</span></a><a class="button button-quiet button-large" href="#how-it-works">See how SHELL works</a></div>
+                <div class="hero-actions"><a class="button button-primary button-large" href="{{ route('register') }}">Create your free account <span>↗</span></a><a class="button button-quiet button-large" href="#how-it-works">See how Phantom Trades works</a></div>
             </div>
             <div class="shell-hero-art">
                 <div class="shell-terminal">
-                    <div class="shell-terminal-top"><div><span class="eyebrow">SHELL / MARKET TERMINAL</span><strong>One view. Market movement.</strong></div><span class="terminal-live-label"><i></i> MARKET DATA</span></div>
+                    <div class="shell-terminal-top"><div><span class="eyebrow">PHANTOM TRADES / MARKET TERMINAL</span><strong>One view. Market movement.</strong></div><span class="terminal-live-label"><i></i> MARKET DATA</span></div>
                     <div class="shell-terminal-pair"><div><span class="coin-symbol">₿</span><div><strong>Crypto markets</strong><small>Spot market references</small></div></div></div>
                     <div class="shell-chart">
                         <div class="shell-chart-toolbar"><span class="chart-symbol">BTC / USDT</span><span class="chart-price">67,482.36 <i>+2.41%</i></span><span class="chart-timeframes">1m&nbsp; 5m&nbsp; <b>15m</b>&nbsp; 1H&nbsp; 4H</span></div>
@@ -64,16 +64,16 @@
         <section class="shell-faq-section" id="faq">
             <div class="shell-section-heading"><span class="eyebrow">GOOD QUESTIONS. CLEAR ANSWERS.</span><h2>Before you get started.</h2></div>
             <div class="shell-faq-grid">
-                <article><h3>What can I trade on SHELL?</h3><p>SHELL provides a cryptocurrency-focused trading workspace. Sign in to review the instruments and market information available to your account.</p></article>
+                <article><h3>What can I trade on Phantom Trades?</h3><p>Phantom Trades provides a cryptocurrency-focused trading workspace. Sign in to review the instruments and market information available to your account.</p></article>
                 <article><h3>Can I practise before using real money?</h3><p>Yes. The demo environment uses simulation credits so you can learn the interface and trade lifecycle. Demo credits and demo profits are not withdrawable.</p></article>
                 <article><h3>How does a fixed-time trade work?</h3><p>You select a supported market, choose UP or DOWN, enter a stake and select an expiry duration. The position is evaluated at expiry using the platform's server-side market data and settlement rules.</p></article>
                 <article><h3>Are returns guaranteed?</h3><p>No. A trade can lose the full stake. Market prices can move unexpectedly, and a past or demo result does not predict future performance.</p></article>
                 <article><h3>How are deposits and withdrawals handled?</h3><p>Available wallet methods and their instructions are shown in your account. Deposit transaction details are reviewed before funds are credited. Withdrawals are subject to identity and operational checks.</p></article>
-                <article><h3>Can I use SHELL from any country?</h3><p>Availability of binary-style and fixed-time trading products differs by jurisdiction. Check local laws and obtain independent advice before registering or funding an account.</p></article>
+                <article><h3>Can I use Phantom Trades from any country?</h3><p>Availability of binary-style and fixed-time trading products differs by jurisdiction. Check local laws and obtain independent advice before registering or funding an account.</p></article>
             </div>
         </section>
 
-        <section class="shell-final-cta"><div><span class="eyebrow">TAKE THE FIRST STEP</span><h2>Get to know the platform<br><em>before you commit capital.</em></h2><p>Create an account, explore the markets and understand the tools available to you.</p></div><a class="button button-primary button-large" href="{{ route('register') }}">Create your SHELL account <span>↗</span></a></section>
+        <section class="shell-final-cta"><div><span class="eyebrow">TAKE THE FIRST STEP</span><h2>Get to know the platform<br><em>before you commit capital.</em></h2><p>Create an account, explore the markets and understand the tools available to you.</p></div><a class="button button-primary button-large" href="{{ route('register') }}">Create your Phantom Trades account <span>↗</span></a></section>
 
     </main>
 
@@ -82,19 +82,19 @@
         <div>
             <span class="eyebrow">IMPORTANT RISK INFORMATION</span>
             <h2 id="shell-risk-title">Trading involves significant risk.</h2>
-            <p>Fixed-time and binary-style options are high-risk financial products. You may lose all the money committed to a position. These products may not be suitable for every investor and may be restricted or prohibited in some jurisdictions. Do not trade with money you cannot afford to lose. Understand the product, its payout structure, fees and settlement rules, and seek independent financial and legal advice where appropriate. SHELL does not promise profits or guaranteed income.</p>
+            <p>Fixed-time and binary-style options are high-risk financial products. You may lose all the money committed to a position. These products may not be suitable for every investor and may be restricted or prohibited in some jurisdictions. Do not trade with money you cannot afford to lose. Understand the product, its payout structure, fees and settlement rules, and seek independent financial and legal advice where appropriate. Phantom Trades does not promise profits or guaranteed income.</p>
         </div>
     </section>
 
-    <footer class="shell-home-footer" aria-label="SHELL site footer">
+    <footer class="shell-home-footer" aria-label="Phantom Trades site footer">
         <div class="shell-footer-main">
             <div class="shell-footer-brand">
-                <a class="brand" href="{{ route('home') }}" aria-label="SHELL home"><span class="brand-mark">S</span><span>SHELL<span class="brand-sub">MARKET & TRADING PLATFORM</span></span></a>
+                <a class="brand" href="{{ route('home') }}" aria-label="Phantom Trades home"><span class="brand-mark">P</span><span>PHANTOM TRADES<span class="brand-sub">MARKET & TRADING PLATFORM</span></span></a>
                 <p>A focused workspace to explore supported markets, understand fixed-time trading and review account activity. Explore the demo environment before deciding whether real-money trading is right for you.</p>
                 <span class="shell-footer-note"><i aria-hidden="true"></i> Trade thoughtfully. Understand the risk.</span>
             </div>
 
-            <nav class="shell-footer-column" aria-label="Explore SHELL">
+            <nav class="shell-footer-column" aria-label="Explore Phantom Trades">
                 <h3>Explore</h3>
                 <a href="#how-it-works">How it works</a>
                 <a href="#faq">Frequently asked questions</a>
@@ -103,7 +103,7 @@
         </div>
 
         <div class="shell-home-footer-bottom">
-            <p>© {{ date('Y') }} SHELL. All rights reserved.</p>
+            <p>© {{ date('Y') }} Phantom Trades. All rights reserved.</p>
             <a class="shell-footer-backtop" href="#top">Back to top <span aria-hidden="true">↑</span></a>
         </div>
     </footer>
@@ -112,8 +112,8 @@
     <button type="button" class="shell-chat-launcher" id="shellChatLauncher" aria-controls="shellChatPanel" aria-expanded="false">
         <span class="shell-chat-launch-icon" aria-hidden="true">✉</span><span><strong>Need help?</strong><small>Chat with our team</small></span><span class="shell-chat-launch-arrow">↗</span>
     </button>
-    <section class="shell-chat-panel" id="shellChatPanel" aria-label="SHELL support chat" hidden>
-        <header class="shell-chat-header"><div class="shell-chat-agent"><span class="shell-chat-avatar">S</span><div><strong>SHELL Support</strong><small><i></i> Send us a message</small></div></div><button type="button" class="shell-chat-close" id="shellChatClose" aria-label="Close chat">×</button></header>
+    <section class="shell-chat-panel" id="shellChatPanel" aria-label="Phantom Trades support chat" hidden>
+        <header class="shell-chat-header"><div class="shell-chat-agent"><span class="shell-chat-avatar">P</span><div><strong>Phantom Trades Support</strong><small><i></i> Send us a message</small></div></div><button type="button" class="shell-chat-close" id="shellChatClose" aria-label="Close chat">×</button></header>
         <div class="shell-chat-intro" id="shellChatIntro"><strong>How can we help?</strong><p>Start a conversation with our team. Continue chatting here and receive conversation copies by email.</p></div>
         <div class="shell-chat-thread" id="shellChatThread" aria-live="polite" hidden></div>
         <form class="shell-chat-form" id="shellChatStartForm">
@@ -127,7 +127,7 @@
             <small class="shell-chat-privacy">Your details are used to respond to this support request.</small>
         </form>
         <form class="shell-chat-reply" id="shellChatReplyForm" hidden><textarea name="message" rows="2" maxlength="5000" required placeholder="Write your reply..." aria-label="Your reply"></textarea><button type="submit" aria-label="Send reply">➤</button></form>
-        <p class="shell-chat-footnote">Your conversation is saved in SHELL Support.</p>
+        <p class="shell-chat-footnote">Your conversation is saved in Phantom Trades Support.</p>
     </section>
     <style>
     .shell-chat-launcher{position:fixed;z-index:80;right:28px;bottom:26px;display:flex;align-items:center;gap:12px;padding:12px 17px;border:1px solid rgba(203,169,99,.42);border-radius:16px;background:#101d32;color:#f7f4ed;box-shadow:0 14px 42px #0005;cursor:pointer;text-align:left}.shell-chat-launcher strong,.shell-chat-launcher small{display:block}.shell-chat-launcher strong{font-size:13px}.shell-chat-launcher small{font-size:11px;color:#aab6c5;margin-top:2px}.shell-chat-launch-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#c7a45e22;color:#d7b978;font-size:18px}.shell-chat-launch-arrow{color:#d7b978}.shell-chat-panel{position:fixed;z-index:81;right:28px;bottom:94px;width:min(390px,calc(100vw - 28px));height:min(610px,calc(100dvh - 125px));min-height:420px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #c7a45e55;border-radius:19px;background:#0d192b;color:#f4f5f7;box-shadow:0 24px 75px #0008}.shell-chat-panel[hidden],.shell-chat-thread[hidden],.shell-chat-form[hidden],.shell-chat-reply[hidden]{display:none}.shell-chat-header{display:flex;justify-content:space-between;align-items:center;padding:17px 18px;background:#14243a;border-bottom:1px solid #ffffff14}.shell-chat-agent{display:flex;align-items:center;gap:11px}.shell-chat-avatar{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:#c7a45e;color:#142033;font-weight:800}.shell-chat-agent strong,.shell-chat-agent small{display:block}.shell-chat-agent strong{font-size:14px}.shell-chat-agent small{margin-top:4px;color:#aeb9c7;font-size:11px}.shell-chat-agent small i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#64c69c;margin-right:5px}.shell-chat-close{border:0;background:transparent;color:#dce3ec;font-size:27px;cursor:pointer}.shell-chat-intro{padding:18px 19px 10px}.shell-chat-intro strong{font-size:18px}.shell-chat-intro p{font-size:12px;line-height:1.6;color:#aeb9c7;margin:7px 0 0}.shell-chat-form{display:grid;gap:10px;padding:8px 19px 16px;overflow-y:auto}.shell-chat-form label{display:grid;gap:5px;font-size:11px;color:#c5cfdb}.shell-chat-form input,.shell-chat-form select,.shell-chat-form textarea,.shell-chat-reply textarea{width:100%;box-sizing:border-box;border:1px solid #b4c2d333;border-radius:9px;background:#101f33;color:#f4f5f7;padding:10px 11px;font:inherit;font-size:12px;outline:none}.shell-chat-form input:focus,.shell-chat-form select:focus,.shell-chat-form textarea:focus,.shell-chat-reply textarea:focus{border-color:#c7a45e}.shell-chat-form textarea,.shell-chat-reply textarea{resize:vertical}.shell-chat-form select option{background:#101f33}.shell-chat-submit{width:100%;justify-content:center;min-height:42px}.shell-chat-privacy,.shell-chat-footnote{font-size:10px;color:#8998aa;line-height:1.5}.shell-chat-privacy{text-align:center}.shell-chat-honeypot{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;opacity:0!important}.shell-chat-error{color:#ff9b9b;font-size:11px;margin:0}.shell-chat-thread{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}.shell-chat-message{max-width:88%;padding:10px 12px;border-radius:12px;background:#172941;align-self:flex-start}.shell-chat-message.is-you{align-self:flex-end;background:#263a50}.shell-chat-message strong{display:block;font-size:10px;color:#d7b978;margin-bottom:5px}.shell-chat-message p{font-size:12px;line-height:1.55;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.shell-chat-message time{display:block;font-size:9px;color:#91a0b2;margin-top:6px}.shell-chat-reply{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #ffffff14}.shell-chat-reply textarea{min-height:42px;max-height:100px}.shell-chat-reply button{width:44px;flex:0 0 44px;border:0;border-radius:10px;background:#c7a45e;color:#152238;font-size:17px;cursor:pointer}.shell-chat-footnote{margin:0;padding:0 15px 12px;text-align:center}@media(max-width:600px){.shell-chat-launcher{right:14px;bottom:14px;padding:10px 13px}.shell-chat-panel{right:8px;bottom:78px;width:calc(100vw - 16px);height:min(630px,calc(100dvh - 95px));min-height:390px}}
@@ -144,7 +144,7 @@
         const headers=()=>({'Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||''});
         const errorMessage=data=>data?.message||Object.values(data?.errors||{}).flat()[0]||'Unable to send. Please try again.';
         const show=()=>{panel.hidden=false;launcher.setAttribute('aria-expanded','true')},hide=()=>{panel.hidden=true;launcher.setAttribute('aria-expanded','false')};
-        const appendMessage=m=>{if(!m||Number(m.id)<=lastId)return;lastId=Number(m.id);const el=document.createElement('article');el.className='shell-chat-message'+(m.role==='guest'?' is-you':'');const who=document.createElement('strong');who.textContent=m.sender||'SHELL Support';const body=document.createElement('p');body.textContent=m.message||'';const time=document.createElement('time');const d=new Date(String(m.created_at||'').replace(' ','T'));time.textContent=Number.isNaN(d.getTime())?'':d.toLocaleString();el.append(who,body,time);thread.append(el);thread.scrollTop=thread.scrollHeight};
+        const appendMessage=m=>{if(!m||Number(m.id)<=lastId)return;lastId=Number(m.id);const el=document.createElement('article');el.className='shell-chat-message'+(m.role==='guest'?' is-you':'');const who=document.createElement('strong');who.textContent=m.sender||'Phantom Trades Support';const body=document.createElement('p');body.textContent=m.message||'';const time=document.createElement('time');const d=new Date(String(m.created_at||'').replace(' ','T'));time.textContent=Number.isNaN(d.getTime())?'':d.toLocaleString();el.append(who,body,time);thread.append(el);thread.scrollTop=thread.scrollHeight};
         const render=items=>(items||[]).forEach(appendMessage);
         const stop=()=>{if(pollTimer)clearInterval(pollTimer);pollTimer=null};
         const activate=(id,items)=>{ticket=id;sessionStorage.setItem(key,String(id));intro.hidden=true;startForm.hidden=true;thread.hidden=false;replyForm.hidden=false;thread.replaceChildren();lastId=0;render(items);stop();pollTimer=setInterval(poll,5000)};

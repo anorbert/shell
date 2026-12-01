@@ -158,7 +158,7 @@
         <div>
             <span class="ref-kicker"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m19 8 2 2-2 2m-4-2h6"/></svg> Invite · Earn · Grow</span>
             <h2>Build your network. Earn rewards.</h2>
-            <p>Invite people to SHELL using your personal link. When someone joins through your invitation and makes a qualifying real-money deposit, you can earn a commission at the rates shown below.</p>
+            <p>Invite people to Phantom Trades using your personal link. When someone joins through your invitation and makes a qualifying real-money deposit, you can earn a commission at the rates shown below.</p>
         </div>
         <div class="ref-hero-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9H7.5a2.5 2.5 0 1 1 2.5-2.5V9Zm0 0h4.5A2.5 2.5 0 1 0 14 6.5V9Z"/></svg></div>
     </div>

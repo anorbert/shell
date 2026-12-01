@@ -86,13 +86,13 @@ class GoogleAuthController extends Controller
                 $user = User::where('google_id', $googleId)->lockForUpdate()->first();
 
                 if (!$user) {
-                    // A verified Google email can securely connect to an existing Shell account.
+                    // A verified Google email can securely connect to an existing Phantom Trades account.
                     $user = User::where('email', $email)->lockForUpdate()->first();
                 }
 
                 if ($user) {
                     if ($user->google_id && !hash_equals((string) $user->google_id, $googleId)) {
-                        throw new \RuntimeException('This Shell account is already connected to another Google account.');
+                        throw new \RuntimeException('This Phantom Trades account is already connected to another Google account.');
                     }
 
                     $user->google_id = $googleId;

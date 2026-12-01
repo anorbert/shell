@@ -113,7 +113,7 @@ class InvestmentFundingService
             if ($reconciliation->source_type !== $expectedSource) {
                 throw new RuntimeException($payout->payout_type === 'principal'
                     ? 'Principal must be reserved against verified investment principal funding.'
-                    : 'Profit must be reserved against a reconciled SHELL profit reserve.');
+                    : 'Profit must be reserved against a reconciled Phantom Trades profit reserve.');
             }
 
             if ($payout->payout_type === 'principal'

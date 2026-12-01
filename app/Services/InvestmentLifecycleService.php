@@ -38,7 +38,7 @@ class InvestmentLifecycleService
                 ->where('status', 'active')
                 ->lockForUpdate()->first();
             if (!$profitReconciliation) {
-                throw new RuntimeException('Select an active, independently reconciled SHELL profit reserve before activation.');
+                throw new RuntimeException('Select an active, independently reconciled Phantom Trades profit reserve before activation.');
             }
 
             if (DB::table('investments')->where('application_id', $applicationId)->exists()) {
@@ -175,7 +175,7 @@ class InvestmentLifecycleService
                 'created_at' => now(), 'updated_at' => now(),
             ]);
 
-            // Reserve every scheduled profit period against the selected SHELL reserve,
+            // Reserve every scheduled profit period against the selected Phantom Trades reserve,
             // and reserve principal against the exact verified deposit reconciliation.
             $funding->reserveForActivation(
                 $investmentId,

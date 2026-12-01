@@ -263,7 +263,7 @@
                             <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review" onsubmit="return confirm('Activate this investment and reserve its full payout schedule?')">
                                 @csrf
                                 <label class="ia-field">Approved ROI per completed period (%)<input name="period_roi_percent" type="number" min="{{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}" max="{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}" step="0.0001" required></label>
-                                <label class="ia-field">SHELL profit reserve<select name="profit_reconciliation_id" required>
+                                <label class="ia-field">Phantom Trades profit reserve<select name="profit_reconciliation_id" required>
                                     <option value="">Select reconciled profit funding</option>
                                     @foreach($profitFundingOptions as $fundingOption)
                                         <option value="{{ $fundingOption->id }}">{{ $fundingOption->reference }} · USD {{ $fundingOption->available_amount }} available</option>
