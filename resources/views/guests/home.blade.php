@@ -1,9 +1,9 @@
 @extends('layouts.guest')
-@section('title', 'SHELL · Crypto Markets & Fixed-Time Trading')
+@section('title', 'Phantom Trades · Crypto Markets & Fixed-Time Trading')
 @section('content')
 <div class="marketing-shell shell-home" id="top">
     <header class="marketing-nav">
-        <a class="brand" href="{{ route('home') }}" aria-label="SHELL home"><img class="brand-logo-full" src="{{ asset('logo.svg') }}" alt="SHELL Financial Terminal"></a>
+        <a class="brand" href="{{ route('home') }}" aria-label="Phantom Trades home"><img class="brand-logo-full" src="{{ asset('logo.svg') }}" alt="Phantom Trades"></a>
         <nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#faq">FAQs</a></nav>
         <div class="nav-actions"><a class="button button-quiet" href="{{ route('login') }}">Sign in</a><a class="button button-primary" href="{{ route('register') }}">Get started <span>↗</span></a></div>
     </header>
@@ -14,11 +14,11 @@
                 <span class="eyebrow"><i class="live-dot"></i> YOUR MARKETS. YOUR NEXT MOVE.</span>
                 <h1>Explore crypto markets.<br><em>Trade with intention.</em></h1>
                 <p class="shell-hero-lead">Discover market movements, analyse price charts and experience fixed-time UP or DOWN trading in one focused platform. Start by exploring the demo environment before deciding whether real-money trading is appropriate for you.</p>
-                <div class="hero-actions"><a class="button button-primary button-large" href="{{ route('register') }}">Create your free account <span>↗</span></a><a class="button button-quiet button-large" href="#how-it-works">See how SHELL works</a></div>
+                <div class="hero-actions"><a class="button button-primary button-large" href="{{ route('register') }}">Create your free account <span>↗</span></a><a class="button button-quiet button-large" href="#how-it-works">See how Phantom Trades works</a></div>
             </div>
             <div class="shell-hero-art">
                 <div class="shell-terminal">
-                    <div class="shell-terminal-top"><div><span class="eyebrow">SHELL / MARKET TERMINAL</span><strong>One view. Market movement.</strong></div><span class="terminal-live-label"><i></i> MARKET DATA</span></div>
+                    <div class="shell-terminal-top"><div><span class="eyebrow">PHANTOM TRADES / MARKET TERMINAL</span><strong>One view. Market movement.</strong></div><span class="terminal-live-label"><i></i> MARKET DATA</span></div>
                     <div class="shell-terminal-pair"><div><span class="coin-symbol">₿</span><div><strong>Crypto markets</strong><small>Spot market references</small></div></div></div>
                     <div class="shell-chart">
                         <div class="shell-chart-toolbar"><span class="chart-symbol">BTC / USDT</span><span class="chart-price">67,482.36 <i>+2.41%</i></span><span class="chart-timeframes">1m&nbsp; 5m&nbsp; <b>15m</b>&nbsp; 1H&nbsp; 4H</span></div>
@@ -64,7 +64,7 @@
         <section class="shell-faq-section" id="faq">
             <div class="shell-section-heading"><span class="eyebrow">GOOD QUESTIONS. CLEAR ANSWERS.</span><h2>Before you get started.</h2></div>
             <div class="shell-faq-grid">
-                <article><h3>What can I trade on SHELL?</h3><p>SHELL provides a cryptocurrency-focused trading workspace. Sign in to review the instruments and market information available to your account.</p></article>
+                <article><h3>What can I trade on Phantom Trades?</h3><p>Phantom Trades provides a cryptocurrency-focused trading workspace. Sign in to review the instruments and market information available to your account.</p></article>
                 <article><h3>Can I practise before using real money?</h3><p>Yes. The demo environment uses simulation credits so you can learn the interface and trade lifecycle. Demo credits and demo profits are not withdrawable.</p></article>
                 <article><h3>How does a fixed-time trade work?</h3><p>You select a supported market, choose UP or DOWN, enter a stake and select an expiry duration. The position is evaluated at expiry using the platform's server-side market data and settlement rules.</p></article>
                 <article><h3>Are returns guaranteed?</h3><p>No. A trade can lose the full stake. Market prices can move unexpectedly, and a past or demo result does not predict future performance.</p></article>
@@ -73,7 +73,7 @@
             </div>
         </section>
 
-        <section class="shell-final-cta"><div><span class="eyebrow">TAKE THE FIRST STEP</span><h2>Get to know the platform<br><em>before you commit capital.</em></h2><p>Create an account, explore the markets and understand the tools available to you.</p></div><a class="button button-primary button-large" href="{{ route('register') }}">Create your SHELL account <span>↗</span></a></section>
+        <section class="shell-final-cta"><div><span class="eyebrow">TAKE THE FIRST STEP</span><h2>Get to know the platform<br><em>before you commit capital.</em></h2><p>Create an account, explore the markets and understand the tools available to you.</p></div><a class="button button-primary button-large" href="{{ route('register') }}">Create your Phantom Trades account <span>↗</span></a></section>
 
     </main>
 
@@ -82,19 +82,19 @@
         <div>
             <span class="eyebrow">IMPORTANT RISK INFORMATION</span>
             <h2 id="shell-risk-title">Trading involves significant risk.</h2>
-            <p>Fixed-time and binary-style options are high-risk financial products. You may lose all the money committed to a position. These products may not be suitable for every investor and may be restricted or prohibited in some jurisdictions. Do not trade with money you cannot afford to lose. Understand the product, its payout structure, fees and settlement rules, and seek independent financial and legal advice where appropriate. SHELL does not promise profits or guaranteed income.</p>
+            <p>Fixed-time and binary-style options are high-risk financial products. You may lose all the money committed to a position. These products may not be suitable for every investor and may be restricted or prohibited in some jurisdictions. Do not trade with money you cannot afford to lose. Understand the product, its payout structure, fees and settlement rules, and seek independent financial and legal advice where appropriate. Phantom Trades does not promise profits or guaranteed income.</p>
         </div>
     </section>
 
-    <footer class="shell-home-footer" aria-label="SHELL site footer">
+    <footer class="shell-home-footer" aria-label="Phantom Trades site footer">
         <div class="shell-footer-main">
             <div class="shell-footer-brand">
-                <a class="brand" href="{{ route('home') }}" aria-label="SHELL home"><span class="brand-mark">S</span><span>SHELL<span class="brand-sub">MARKET & TRADING PLATFORM</span></span></a>
+                <a class="brand" href="{{ route('home') }}" aria-label="SHELL home"><img class="brand-logo-mark" src="{{ asset('logo-mark.svg') }}" alt=""><span>PHANTOM TRADES<span class="brand-sub">MARKET & TRADING PLATFORM</span></span></a>
                 <p>A focused workspace to explore supported markets, understand fixed-time trading and review account activity. Explore the demo environment before deciding whether real-money trading is right for you.</p>
                 <span class="shell-footer-note"><i aria-hidden="true"></i> Trade thoughtfully. Understand the risk.</span>
             </div>
 
-            <nav class="shell-footer-column" aria-label="Explore SHELL">
+            <nav class="shell-footer-column" aria-label="Explore Phantom Trades">
                 <h3>Explore</h3>
                 <a href="#how-it-works">How it works</a>
                 <a href="#faq">Frequently asked questions</a>
@@ -103,7 +103,7 @@
         </div>
 
         <div class="shell-home-footer-bottom">
-            <p>© {{ date('Y') }} SHELL. All rights reserved.</p>
+            <p>© {{ date('Y') }} Phantom Trades. All rights reserved.</p>
             <a class="shell-footer-backtop" href="#top">Back to top <span aria-hidden="true">↑</span></a>
         </div>
     </footer>
