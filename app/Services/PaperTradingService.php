@@ -49,10 +49,6 @@ class PaperTradingService
             throw new RuntimeException('Invalid trade direction.');
         }
 
-        if (!$this->payoutRules->forDuration($duration)) {
-            throw new RuntimeException('This expiry duration is unavailable. Please choose an enabled duration.');
-        }
-
         if ($key === '' || strlen($key) > 100) {
             throw new RuntimeException('A valid request key is required.');
         }
@@ -66,6 +62,10 @@ class PaperTradingService
         $existing = DB::table('paper_trades')->where('open_idempotency_key', $key)->first();
         if ($existing) {
             return $this->assertSameOpenRequest($existing, $user, $symbol, $direction, $stake, $duration, $environment);
+        }
+
+        if (!$this->payoutRules->forDuration($duration)) {
+            throw new RuntimeException('This expiry duration is unavailable. Please choose an enabled duration.');
         }
 
         $quote = $this->markets->freshExecutionQuote($symbol);
