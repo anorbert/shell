@@ -79,6 +79,30 @@ test('clients may submit KYC before making a deposit because KYC is a withdrawal
     expect(DB::table('kyc_submissions')->where('user_id', $client->id)->value('status'))->toBe('pending');
 });
 
+test('clients can save or update a withdrawal address before depositing or completing KYC', function () {
+    $client = User::factory()->create();
+    $client->markEmailAsVerified();
+    $method = createCryptoMethodForTest();
+
+    $this->actingAs($client)->post('/wallet-requests/withdrawal-address', [
+        'method_id' => $method,
+        'wallet_address' => 'TClientReceivingAddress123456789',
+        'wallet_memo' => 'first memo',
+    ])->assertRedirect();
+
+    $saved = DB::table('client_withdrawal_addresses')->where('user_id', $client->id)->where('method_id', $method)->first();
+    expect($saved->wallet_address)->toBe('TClientReceivingAddress123456789')
+        ->and($saved->wallet_memo)->toBe('first memo');
+
+    $this->actingAs($client)->post('/wallet-requests/withdrawal-address', [
+        'method_id' => $method,
+        'wallet_address' => 'TUpdatedReceivingAddress123456789',
+    ])->assertRedirect();
+
+    expect(DB::table('client_withdrawal_addresses')->where('user_id', $client->id)->where('method_id', $method)->count())->toBe(1)
+        ->and(DB::table('client_withdrawal_addresses')->where('user_id', $client->id)->where('method_id', $method)->value('wallet_address'))->toBe('TUpdatedReceivingAddress123456789');
+});
+
 test('withdrawals are blocked until KYC is approved, regardless of deposit history', function () {
     $client = User::factory()->create();
     $client->markEmailAsVerified();
@@ -111,9 +135,13 @@ test('KYC-verified withdrawal reserves funds and admin marks it paid only with a
         ['account_id' => $wallet, 'side' => 'credit', 'amount' => '100.00000000'],
     ]);
 
+    DB::table('client_withdrawal_addresses')->insert([
+        'user_id' => $client->id, 'method_id' => $method,
+        'wallet_address' => 'TClientReceivingAddress123456789',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
     $this->actingAs($client)->post('/wallet-requests/withdraw', [
         'method_id' => $method, 'amount_usd' => '30.00000000',
-        'wallet_address' => 'TClientReceivingAddress123456789',
     ])->assertRedirect();
 
     $request = DB::table('wallet_requests')->where('user_id', $client->id)->where('type', 'withdrawal')->first();
@@ -147,9 +175,13 @@ test('rejecting a withdrawal releases its reserved balance', function () {
         ['account_id' => $capital, 'side' => 'debit', 'amount' => '50.00000000'],
         ['account_id' => $wallet, 'side' => 'credit', 'amount' => '50.00000000'],
     ]);
+    DB::table('client_withdrawal_addresses')->insert([
+        'user_id' => $client->id, 'method_id' => $method,
+        'wallet_address' => 'TClientReceivingAddress123456789',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
     $this->actingAs($client)->post('/wallet-requests/withdraw', [
         'method_id' => $method, 'amount_usd' => '20.00000000',
-        'wallet_address' => 'TClientReceivingAddress123456789',
     ])->assertRedirect();
     $request = DB::table('wallet_requests')->where('user_id', $client->id)->where('type', 'withdrawal')->first();
 
