@@ -57,7 +57,9 @@
         .payout-rule-dialog p{font-size:13px;line-height:1.55;margin:14px 0 18px}
         .payout-rule-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
         .payout-rule-fields label{display:block;font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:7px}
-        .payout-rule-fields input{width:100%;min-width:0}
+        .payout-rule-fields input{width:100%;min-width:0;box-sizing:border-box;background:#1e293b!important;color:#f8fafc!important;-webkit-text-fill-color:#f8fafc;border:1px solid #475569;border-radius:9px;padding:11px 12px;caret-color:#f8fafc;color-scheme:dark}
+        .payout-rule-fields input::placeholder{color:#94a3b8!important;-webkit-text-fill-color:#94a3b8;opacity:1}
+        .payout-rule-fields input:focus{outline:none;border-color:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.18)}
         .payout-rule-modal-actions{justify-content:flex-end;margin-top:22px}
         @media(max-width:480px){.payout-rule-fields{grid-template-columns:1fr}.ops-section>summary .button{padding:8px 10px;font-size:11px}}
     </style>
