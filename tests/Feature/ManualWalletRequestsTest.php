@@ -146,6 +146,7 @@ test('KYC-verified withdrawal reserves funds and admin marks it paid only with a
 
     $request = DB::table('wallet_requests')->where('user_id', $client->id)->where('type', 'withdrawal')->first();
     expect($request->status)->toBe('pending')
+        ->and($request->wallet_address)->toBe('TClientReceivingAddress123456789')
         ->and($ledger->balanceUnits($wallet))->toBe(7000000000);
 
     $admin = createVerifiedAdminForTest();
