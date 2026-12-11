@@ -105,6 +105,8 @@ class WalletRequestController extends Controller
     {
         $data = $request->validate([
             'method_id' => ['required', 'integer', 'exists:crypto_payment_methods,id'],
+            'wallet_address' => ['required', 'string', 'min:12', 'max:255'],
+            'wallet_memo' => ['nullable', 'string', 'max:255'],
         ]);
 
         $method = DB::table('crypto_payment_methods')
