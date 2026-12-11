@@ -102,7 +102,7 @@
                 <a href="{{ route('wallet-requests.index') }}" class="{{ request()->routeIs('wallet-requests.*','statement.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-wallet"/></svg><span>Wallet</span></a>
                 <a href="{{ route('referrals.index') }}" class="{{ request()->routeIs('referrals.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-gift"/></svg><span>Referral</span></a>
                 <a href="{{ route('markets.index') }}" class="client-markets-nav-link {{ request()->routeIs('markets.*','convert.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-chart"/></svg><span>Markets</span></a>
-                <a href="{{ route('investments.index') }}" class="{{ request()->routeIs('investments.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-briefcase"/></svg><span>Investment</span></a>
+                <a href="{{ route('investments.index') }}" class="{{ request()->routeIs('investments.*')?'active':'' }}"><svg class="nav-icon"><use href="#i-briefcase"/></svg><span>AI Investment</span></a>
             @endif
         </nav>
     </aside>
