@@ -226,6 +226,82 @@
 .wallet-page #withdrawal-current-address{display:block;color:#c6d5e5;font-size:11px;line-height:1.6;overflow-wrap:anywhere;white-space:normal}
 .wallet-page .crypto-safety-note{margin:0 0 16px}
 @media(max-width:520px){.wallet-page .saved-address-card{align-items:flex-start;flex-direction:column}.wallet-page .saved-address-action{width:100%}.wallet-page .saved-address-list{margin-left:15px;margin-right:15px}}
+
+/* Compact wallet layout: reduce card bulk and keep all sections aligned. */
+.wallet-page .wallet-account-switch{gap:12px;margin-bottom:14px}
+.wallet-page .wallet-account-option{min-height:0;padding:14px 17px;gap:5px;border-radius:13px;box-shadow:none}
+.wallet-page .wallet-account-name{gap:8px;font-size:10px}
+.wallet-page .wallet-account-name .wallet-section-icon{width:28px;height:28px;border-radius:8px}
+.wallet-page .wallet-account-option>strong{margin:3px 0 0;font-size:clamp(21px,2.3vw,26px);line-height:1.15}
+.wallet-page .wallet-account-hint{font-size:11px;line-height:1.35}
+.wallet-page .page-action-row{gap:8px;margin-bottom:14px}
+.wallet-page .page-action-row>.button{min-height:38px;padding:8px 12px;font-size:12px}
+.wallet-page .metric-grid{gap:12px;margin-bottom:14px}
+.wallet-page .metric-card{min-height:94px;padding:14px 16px;border-radius:12px;gap:5px;box-shadow:none}
+.wallet-page .metric-card .metric-label{font-size:9px}
+.wallet-page .metric-card>strong{font-size:clamp(21px,2.2vw,26px)}
+.wallet-page .content-grid{gap:14px;margin-bottom:14px}
+.wallet-page .panel{border-radius:13px;box-shadow:none}
+.wallet-page .panel>.panel-head{min-height:64px;padding:12px 15px;gap:9px}
+.wallet-page .panel-head>div{grid-template-columns:30px minmax(0,1fr);column-gap:8px}
+.wallet-page .panel-head .wallet-section-icon{width:30px;height:30px;border-radius:8px}
+.wallet-page .panel-head h2{font-size:14px}
+.wallet-page .panel-head .eyebrow{font-size:8px}
+.wallet-page .panel>.muted{margin:12px 15px 0;font-size:11px;line-height:1.55}
+.wallet-page .crypto-deposit-intro{margin:13px 15px 10px;font-size:11px}
+.wallet-page .crypto-method-grid{gap:9px;margin:0 15px 13px}
+.wallet-page .crypto-method-card{grid-template-columns:34px minmax(0,1fr) 16px;gap:9px;padding:11px;border-radius:10px}
+.wallet-page .crypto-method-symbol{width:34px;height:34px;border-radius:9px;font-size:14px}
+.wallet-page .crypto-method-copy{gap:2px}
+.wallet-page .crypto-method-copy strong{font-size:12px}
+.wallet-page .crypto-method-copy small{font-size:10px}
+.wallet-page .crypto-method-arrow{font-size:17px}
+.wallet-page .crypto-method-action{font-size:9px}
+.wallet-page .crypto-safety-note{margin:0 15px 15px;padding:10px 11px;font-size:10px;line-height:1.5}
+.wallet-page .saved-address-list{gap:8px;margin:12px 15px 14px}
+.wallet-page .saved-address-card{gap:9px;padding:10px 11px;border-radius:10px}
+.wallet-page .saved-address-main{gap:9px}
+.wallet-page .saved-address-main strong{font-size:11px}
+.wallet-page .saved-address-value{font-size:10px}
+.wallet-page .saved-address-status{font-size:9px}
+.wallet-page .saved-address-action{min-height:33px;padding:6px 10px;font-size:10px}
+.wallet-page .panel-action-footer{margin:0 15px 15px}
+.wallet-page .panel>.form-stack{margin:13px 15px 16px;gap:12px}
+.wallet-page .form-stack label{font-size:10px;gap:5px}
+.wallet-page .form-stack input,.wallet-page .form-stack select,.wallet-page .form-stack textarea{min-height:40px;padding:9px 11px;font-size:12px}
+.wallet-page .form-stack .button{min-height:40px;font-size:12px}
+.wallet-page>.panel{margin-top:14px}
+.wallet-page>.panel>.panel-head{min-height:64px;padding:12px 15px}
+.wallet-page .data-table th{padding:10px 12px}
+.wallet-page .data-table td{padding:11px 12px}
+@media(max-width:900px){
+ .wallet-page .content-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media(max-width:700px){
+ .wallet-page .wallet-account-switch{gap:9px}
+ .wallet-page .wallet-account-option{padding:12px 13px}
+ .wallet-page .content-grid{grid-template-columns:1fr;gap:11px}
+ .wallet-page .panel>.panel-head{min-height:60px;padding:11px 13px}
+ .wallet-page .panel>.muted{margin:11px 13px 0}
+ .wallet-page .crypto-method-grid,.wallet-page .saved-address-list{margin-left:13px;margin-right:13px}
+ .wallet-page .crypto-safety-note{margin-left:13px;margin-right:13px}
+ .wallet-page .saved-address-card{flex-direction:row;align-items:center}
+ .wallet-page .saved-address-action{width:auto}
+}
+@media(max-width:440px){
+ .wallet-page .wallet-account-switch{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wallet-page .wallet-account-option{min-height:104px}
+ .wallet-page .wallet-account-option>strong{font-size:19px}
+ .wallet-page .wallet-account-hint{font-size:10px}
+ .wallet-page .metric-grid,.wallet-page .wallet-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wallet-page .metric-card{min-height:88px;padding:12px}
+ .wallet-page .metric-card>strong{font-size:20px}
+ .wallet-page .saved-address-card{align-items:flex-start;flex-direction:column}
+ .wallet-page .saved-address-action{width:100%}
+ .wallet-page .page-action-row{flex-direction:row;align-items:stretch}
+ .wallet-page .page-action-row>.button{flex:1 1 auto;white-space:normal}
+}
+
 </style>
 <div class="wallet-page">
 
