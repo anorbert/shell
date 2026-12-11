@@ -85,8 +85,21 @@ class VisitorTrackingService
         $visitorKey = $request->cookie('shell_visitor_id');
         if (!$visitorKey || !Str::isUuid($visitorKey) || $request->cookie('shell_analytics_consent') === 'rejected') return;
 
-        $profileId = DB::table('visitor_profiles')->where('visitor_key', $visitorKey)->value('id');
-        if (!$profileId) return;
+        $profile = DB::table('visitor_profiles')->where('visitor_key', $visitorKey)->first();
+        if (!$profile) return;
+
+        $profileId = $profile->id;
+
+        // Link the browser profile to the authenticated account when the
+        // login/registration event is recorded, not only on a later page view.
+        $userId = $request->user()?->id;
+        if ($userId && !$profile->user_id) {
+            DB::table('visitor_profiles')->where('id', $profileId)->whereNull('user_id')->update([
+                'user_id' => $userId,
+                'last_seen_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
 
         $sessionFingerprint = hash('sha256', (string) $request->session()->getId());
         $sessionId = DB::table('visitor_sessions')->where('session_fingerprint', $sessionFingerprint)->value('id');
