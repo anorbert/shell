@@ -13,7 +13,8 @@ class PaperTradingService
     public function __construct(
         private LedgerService $ledger,
         private MarketQuoteService $markets,
-        private PlatformControlService $controls
+        private PlatformControlService $controls,
+        private TradingPayoutRuleService $payoutRules
     ) {}
 
     public function open(User $user, string $symbol, string $direction, string $stake, int $duration, string $key, string $environment = 'demo'): int
@@ -48,8 +49,8 @@ class PaperTradingService
             throw new RuntimeException('Invalid trade direction.');
         }
 
-        if (!in_array($duration, config('shell.paper.durations', []), true)) {
-            throw new RuntimeException('Invalid trade duration.');
+        if (!$this->payoutRules->forDuration($duration)) {
+            throw new RuntimeException('This expiry duration is unavailable. Please choose an enabled duration.');
         }
 
         if ($key === '' || strlen($key) > 100) {
@@ -91,10 +92,13 @@ class PaperTradingService
                 ['account_id' => $wallet, 'side' => 'debit', 'amount' => $stake],
                 ['account_id' => $escrow, 'side' => 'credit', 'amount' => $stake],
             ];
-            $payoutBasisPoints = (int) config('shell.paper.payout_basis_points', 18000);
-            if ($payoutBasisPoints < 10000) {
-                throw new RuntimeException('The configured payout rate is invalid; real and demo trading are paused until it is corrected.');
+            // Lock the active rule while creating the position. The resulting gross
+            // payout multiplier is snapshotted on the trade and never changes later.
+            $payoutRule = $this->payoutRules->forDuration($duration, true);
+            if (!$payoutRule) {
+                throw new RuntimeException('This expiry duration was just disabled. Please refresh the trading terminal.');
             }
+            $payoutBasisPoints = $this->payoutRules->payoutBasisPoints($payoutRule);
             // Real positions are not gated by the platform's prefunded payout reserve.
             // The stake remains escrowed; winning profit is recognized as a payout expense
             // at settlement. This is an explicit platform credit exposure.
