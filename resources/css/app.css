@@ -1279,3 +1279,19 @@ input,select,textarea{accent-color:var(--gold)}
     font-size: 10px !important;
   }
 }
+
+
+/* Keep the Support label visible beside its icon on narrow client top bars. */
+@media (max-width: 720px) {
+  .topbar-nav > a.topbar-support-link {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+  }
+  .topbar-nav > a.topbar-support-link > .topbar-support-label {
+    display: inline-block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+}
