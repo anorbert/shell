@@ -152,7 +152,7 @@
                 </label>
                 <div class="payout-preview"><span>Potential total return · <b id="payout-rate-label">—</b> net profit</span><strong><b id="potential-return">—</b>
                         {{ $currency }}</strong><small>Estimated amount returned if this position wins, including your
-                        stake. A loss forfeits the stake; a tie returns the stake.</small></div>
+                        stake. Estimated net profit: <b id="potential-profit">—</b> {{ $currency }}. A loss forfeits the stake; a tie returns the stake.</small></div>
                 <details class="trade-process-hint">
                     <summary>How this trade works <span>Quick guide</span></summary>
                     <ol>
