@@ -150,7 +150,7 @@
                         @endforeach
                     </select>
                 </label>
-                <div class="payout-preview"><span>Potential total return</span><strong><b id="potential-return">—</b>
+                <div class="payout-preview"><span>Potential total return · <b id="payout-rate-label">—</b> net profit</span><strong><b id="potential-return">—</b>
                         {{ $currency }}</strong><small>Estimated amount returned if this position wins, including your
                         stake. A loss forfeits the stake; a tie returns the stake.</small></div>
                 <details class="trade-process-hint">
@@ -2569,7 +2569,7 @@
             const durationSelect = document.getElementById('trade-duration');
             const tradeForm = document.getElementById('paper-trade-form');
             const tradingPreferencesStorageKey = 'shell.trading.preferences.v1';
-            const payoutRate = {{ (int) config('shell.paper.payout_basis_points', 18000) / 10000 }};
+            const payoutRates = @json($payoutRates);
 
             // Restore only values that remain valid under the current server-rendered
             // stake limits and duration options. Preferences are client-wide and
@@ -2613,9 +2613,13 @@
 
             function updatePayout() {
                 const stake = Math.max(0, Number(stakeInput.value) || 0);
-                document.getElementById('potential-return').textContent = new Intl.NumberFormat(undefined, {
-                    maximumFractionDigits: 2
-                }).format(stake * payoutRate);
+                const profitRate = Number(payoutRates[String(durationSelect.value)] ?? 0);
+                const profit = stake * profitRate / 100;
+                const totalReturn = stake + profit;
+                const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+                document.getElementById('potential-return').textContent = formatter.format(totalReturn);
+                document.getElementById('potential-profit').textContent = formatter.format(profit);
+                document.getElementById('payout-rate-label').textContent = formatter.format(profitRate) + '%';
             }
             function normalizeStakeInput() {
                 const value = limitStakePrecision(stakeInput.value);
@@ -2630,6 +2634,10 @@
                     saveTradingPreferences({ stake });
                 }
             }
+            durationSelect.addEventListener('change', () => {
+                updatePayout();
+                saveTradingPreferences({ duration: durationSelect.value });
+            });
             stakeInput.addEventListener('input', () => {
                 updatePayout();
                 rememberStake();
