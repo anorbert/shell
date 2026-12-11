@@ -35,13 +35,15 @@ class WalletRequestController extends Controller
         $realBalance = Decimal::fromUnits($ledger->balanceUnits($wallets['real']));
         $methods = DB::table('crypto_payment_methods')->orderBy('asset')->orderBy('network')->get();
         $requests = DB::table('wallet_requests')->where('user_id', $user->id)->latest()->paginate(15);
+        $withdrawalMethods = $methods->where('withdrawals_enabled', true)->values();
+        $savedWithdrawalAddresses = DB::table('client_withdrawal_addresses')->where('user_id', $user->id)->get()->keyBy('method_id');
         $kycVerified = app(ManualWalletService::class)->hasApprovedKyc($user);
         $hasConfirmedDeposit = DB::table('wallet_requests')
             ->where('user_id', $user->id)
             ->where('type', 'deposit')
             ->where('status', 'confirmed')
             ->exists();
-        return view('client.wallet-requests', compact('methods', 'requests', 'kycVerified', 'hasConfirmedDeposit', 'selectedAccount', 'selectedBalance', 'demoBalance', 'realBalance', 'currency'));
+        return view('client.wallet-requests', compact('methods', 'requests', 'withdrawalMethods', 'savedWithdrawalAddresses', 'kycVerified', 'hasConfirmedDeposit', 'selectedAccount', 'selectedBalance', 'demoBalance', 'realBalance', 'currency'));
     }
 
     public function deposit(Request $request, ManualWalletService $wallets, \App\Services\PlatformControlService $controls)
@@ -99,6 +101,31 @@ class WalletRequestController extends Controller
         return back()->with('status', 'Deposit submitted. Your transaction is being reviewed.');
     }
 
+    public function saveWithdrawalAddress(Request $request)
+    {
+        $data = $request->validate([
+            'method_id' => ['required', 'integer', 'exists:crypto_payment_methods,id'],
+        ]);
+
+        $method = DB::table('crypto_payment_methods')
+            ->where('id', $data['method_id'])
+            ->where('withdrawals_enabled', true)
+            ->first();
+        abort_unless($method, 422, 'This withdrawal network is not currently available.');
+
+        DB::table('client_withdrawal_addresses')->updateOrInsert(
+            ['user_id' => $request->user()->id, 'method_id' => $method->id],
+            [
+                'wallet_address' => trim($data['wallet_address']),
+                'wallet_memo' => filled($data['wallet_memo'] ?? null) ? trim($data['wallet_memo']) : null,
+                'created_at' => DB::raw('COALESCE(created_at, NOW())'),
+                'updated_at' => now(),
+            ]
+        );
+
+        return back()->with('status', 'Your '.$method->asset.' '.$method->network.' withdrawal address has been saved.');
+    }
+
     public function withdraw(Request $request, ManualWalletService $wallets)
     {
         $data = $request->validate([
@@ -110,11 +137,19 @@ class WalletRequestController extends Controller
         ]);
         $method = DB::table('crypto_payment_methods')->where('id', $data['method_id'])->where('withdrawals_enabled', true)->first();
         abort_unless($method, 422, 'Withdrawals are not enabled for this asset/network.');
+        $savedAddress = DB::table('client_withdrawal_addresses')
+            ->where('user_id', $request->user()->id)
+            ->where('method_id', $method->id)
+            ->first();
+        if (!$savedAddress) {
+            return back()->withErrors(['withdrawal' => 'Save a receiving wallet address for this network before requesting a withdrawal.']);
+        }
+
         try {
             $id = $wallets->requestWithdrawal($request->user(), [
                 'amount_usd' => $data['amount_usd'], 'asset' => $method->asset,
-                'network' => $method->network, 'wallet_address' => $data['wallet_address'],
-                'wallet_memo' => $data['wallet_memo'] ?? null, 'client_note' => $data['client_note'] ?? null,
+                'network' => $method->network, 'wallet_address' => $savedAddress->wallet_address,
+                'wallet_memo' => $savedAddress->wallet_memo, 'client_note' => $data['client_note'] ?? null,
             ]);
             return back()->with('status', 'Withdrawal request #'.$id.' submitted. Funds are reserved while admin reviews it.');
         } catch (RuntimeException $exception) {
