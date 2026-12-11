@@ -36,7 +36,12 @@ class WalletRequestController extends Controller
         $methods = DB::table('crypto_payment_methods')->orderBy('asset')->orderBy('network')->get();
         $requests = DB::table('wallet_requests')->where('user_id', $user->id)->latest()->paginate(15);
         $kycVerified = app(ManualWalletService::class)->hasApprovedKyc($user);
-        return view('client.wallet-requests', compact('methods', 'requests', 'kycVerified', 'selectedAccount', 'selectedBalance', 'demoBalance', 'realBalance', 'currency'));
+        $hasConfirmedDeposit = DB::table('wallet_requests')
+            ->where('user_id', $user->id)
+            ->where('type', 'deposit')
+            ->where('status', 'confirmed')
+            ->exists();
+        return view('client.wallet-requests', compact('methods', 'requests', 'kycVerified', 'hasConfirmedDeposit', 'selectedAccount', 'selectedBalance', 'demoBalance', 'realBalance', 'currency'));
     }
 
     public function deposit(Request $request, ManualWalletService $wallets, \App\Services\PlatformControlService $controls)
