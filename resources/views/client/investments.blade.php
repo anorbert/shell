@@ -35,6 +35,18 @@
 .invest-estimate-note{margin:0;color:var(--muted,#91a0b5);font-size:9px;line-height:1.55}
 @media(max-width:420px){.invest-estimate{padding:12px}.invest-estimate-item{padding:9px}.invest-estimate-item strong{font-size:16px}.invest-estimate-summary-row{align-items:flex-start;flex-direction:column;gap:5px}.invest-estimate-summary-row>strong{text-align:left}}
 
+.invest-model-panel{display:grid;gap:13px;padding:19px;border:1px solid rgba(212,168,67,.27);border-radius:15px;background:linear-gradient(125deg,rgba(201,145,10,.09),rgba(16,26,43,.88) 55%)}
+.invest-model-top{display:flex;align-items:center;gap:11px}.invest-model-mark{display:grid;place-items:center;flex:0 0 38px;height:38px;border:1px solid rgba(212,168,67,.3);border-radius:11px;background:rgba(212,168,67,.12);color:#e8c36c;font-size:20px}
+.invest-model-top h2{margin:3px 0 0;font-size:17px;letter-spacing:-.02em}.invest-model-panel>p{margin:0;color:var(--muted,#91a0b5);font-size:11px;line-height:1.65}
+.invest-model-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.invest-model-steps>div{display:grid;gap:5px;align-content:start;min-width:0;padding:11px;border:1px solid rgba(148,163,184,.13);border-radius:10px;background:rgba(7,15,27,.45)}
+.invest-model-steps strong{color:#e5bd63;font-size:10px;letter-spacing:.08em}.invest-model-steps span{font-size:11px;font-weight:800}.invest-model-steps small{color:var(--muted,#91a0b5);font-size:9px;line-height:1.5}
+.invest-model-guarantee{padding:12px 14px;border:1px solid rgba(103,214,162,.22);border-radius:10px;background:rgba(34,197,94,.045)}
+.invest-model-guarantee strong{display:block;margin-bottom:4px;color:#83dcb0;font-size:11px}.invest-model-guarantee p{margin:0;color:#c4d2df;font-size:10px;line-height:1.65}
+.invest-model-panel .invest-model-note{font-size:9px}.invest-model-manual{justify-self:start;color:#e5bd63;font-size:10px;font-weight:800;text-decoration:none}.invest-model-manual:hover{text-decoration:underline}
+@media(max-width:760px){.invest-model-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.invest-model-panel{padding:14px}.invest-model-top h2{font-size:15px}.invest-model-steps{gap:7px}.invest-model-steps>div{padding:9px}}
+
 </style>
 @endpush
 
@@ -48,7 +60,26 @@
     @if($errors->any())<div class="invest-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
     <section class="invest-intro">
         <h2>AI Investment Plans</h2>
-        <p>Review the available package terms and submit an application for administrative review. Submit your investment amount and payment screenshot in the package modal.</p>
+        <p>Choose a plan for an AI-managed trading strategy. Review its investment range, duration, profit schedule and agreed return terms before submitting your application for administrative review.</p>
+    </section>
+    <section class="invest-model-panel" aria-labelledby="invest-model-title">
+        <div class="invest-model-top">
+            <span class="invest-model-mark" aria-hidden="true">✦</span>
+            <div><span class="eyebrow">HOW THE SERVICE WORKS</span><h2 id="invest-model-title">AI-managed trading. Company-backed commitment.</h2></div>
+        </div>
+        <p>Our AI team manages the trading strategy for approved investment plans. Your plan sets out the investment amount, duration, profit schedule and agreed fixed return before you proceed.</p>
+        <div class="invest-model-steps">
+            <div><strong>01</strong><span>Choose a plan</span><small>Review the amount range and duration.</small></div>
+            <div><strong>02</strong><span>Submit your application</span><small>Provide the requested details and payment evidence.</small></div>
+            <div><strong>03</strong><span>AI-managed execution</span><small>The team manages trading under the service strategy.</small></div>
+            <div><strong>04</strong><span>Plan settlement</span><small>Payments follow the approved plan and agreement.</small></div>
+        </div>
+        <div class="invest-model-guarantee">
+            <strong>Phantom Trades company commitment</strong>
+            <p>Under the investment agreement, Phantom Trades is responsible for returning the invested principal and paying the agreed fixed return. Trading shortfalls are covered by the company in accordance with that commitment, using allocated company reserves and capital.</p>
+        </div>
+        <p class="invest-model-note">The exact amount, applicable return, payment dates, duration, approval status and withdrawal conditions are governed by the approved plan and investment agreement. Review these terms before submitting an application.</p>
+        <a href="{{ route('trading.index') }}" class="invest-model-manual">Prefer to make your own trading decisions? Explore Manual Trading <span aria-hidden="true">→</span></a>
     </section>
 
     @if($packages->isNotEmpty())
