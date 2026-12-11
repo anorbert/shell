@@ -36,10 +36,13 @@ class TradingPayoutRuleController extends Controller
 
     public function update(Request $request, int $rule)
     {
-        $data = $this->validated($request, $rule);
+        $data = $this->validated($request);
         $before = DB::table('trading_payout_rules')->where('id', $rule)->first();
         abort_unless($before, 404);
         $seconds = (int) $data['duration_minutes'] * 60;
+        if ((int) $before->duration_seconds !== $seconds && DB::table('paper_trades')->where('duration_seconds', $before->duration_seconds)->exists()) {
+            throw ValidationException::withMessages(['duration_minutes' => 'This duration has trade history and cannot be renamed. Disable it and create a new duration rule instead.']);
+        }
 
         if (DB::table('trading_payout_rules')->where('duration_seconds', $seconds)->where('id', '<>', $rule)->exists()) {
             throw ValidationException::withMessages(['duration_minutes' => 'Another rule already uses this duration.']);
