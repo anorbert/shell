@@ -41,8 +41,6 @@
 .invest-model-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 .invest-model-steps>div{display:grid;gap:5px;align-content:start;min-width:0;padding:11px;border:1px solid rgba(148,163,184,.13);border-radius:10px;background:rgba(7,15,27,.45)}
 .invest-model-steps strong{color:#e5bd63;font-size:10px;letter-spacing:.08em}.invest-model-steps span{font-size:11px;font-weight:800}.invest-model-steps small{color:var(--muted,#91a0b5);font-size:9px;line-height:1.5}
-.invest-model-guarantee{padding:12px 14px;border:1px solid rgba(103,214,162,.22);border-radius:10px;background:rgba(34,197,94,.045)}
-.invest-model-guarantee strong{display:block;margin-bottom:4px;color:#83dcb0;font-size:11px}.invest-model-guarantee p{margin:0;color:#c4d2df;font-size:10px;line-height:1.65}
 .invest-model-panel .invest-model-note{font-size:9px}.invest-model-manual{justify-self:start;color:#e5bd63;font-size:10px;font-weight:800;text-decoration:none}.invest-model-manual:hover{text-decoration:underline}
 @media(max-width:760px){.invest-model-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.invest-model-panel{padding:14px}.invest-model-top h2{font-size:15px}.invest-model-steps{gap:7px}.invest-model-steps>div{padding:9px}}
