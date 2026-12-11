@@ -55,6 +55,8 @@
     <span class="mode-tag">MONITORING</span>
 </div>
 
+@include('admin.partials.trading-payout-rules')
+
 <div class="metric-grid ops-metrics">
     <article class="metric-card" style="--ops-accent:#f59e0b;--ops-tint:rgba(245,158,11,.10)"><span class="metric-label"><span class="ops-metric-icon"><svg viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span>STALE QUOTES</span><strong>{{ $staleQuoteCount }}</strong><small>Configured markets without a fresh quote</small></article>
     <article class="metric-card" style="--ops-accent:#ef4444;--ops-tint:rgba(239,68,68,.10)"><span class="metric-label"><span class="ops-metric-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>OVERDUE POSITIONS</span><strong>{{ $overdueTradeCount }}</strong><small>Positions awaiting settlement</small></article>
