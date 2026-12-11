@@ -113,15 +113,24 @@ class WalletRequestController extends Controller
             ->first();
         abort_unless($method, 422, 'This withdrawal network is not currently available.');
 
-        DB::table('client_withdrawal_addresses')->updateOrInsert(
-            ['user_id' => $request->user()->id, 'method_id' => $method->id],
-            [
-                'wallet_address' => trim($data['wallet_address']),
-                'wallet_memo' => filled($data['wallet_memo'] ?? null) ? trim($data['wallet_memo']) : null,
-                'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                'updated_at' => now(),
-            ]
-        );
+        $addressQuery = DB::table('client_withdrawal_addresses')
+            ->where('user_id', $request->user()->id)
+            ->where('method_id', $method->id);
+        $savedAddress = $addressQuery->first();
+        $addressValues = [
+            'wallet_address' => trim($data['wallet_address']),
+            'wallet_memo' => filled($data['wallet_memo'] ?? null) ? trim($data['wallet_memo']) : null,
+            'updated_at' => now(),
+        ];
+        if ($savedAddress) {
+            $addressQuery->update($addressValues);
+        } else {
+            DB::table('client_withdrawal_addresses')->insert(array_merge($addressValues, [
+                'user_id' => $request->user()->id,
+                'method_id' => $method->id,
+                'created_at' => now(),
+            ]));
+        }
 
         return back()->with('status', 'Your '.$method->asset.' '.$method->network.' withdrawal address has been saved.');
     }
@@ -131,12 +140,14 @@ class WalletRequestController extends Controller
         $data = $request->validate([
             'amount_usd' => ['required', 'regex:/^(?:[1-9][0-9]{0,7})(?:\.[0-9]{1,8})?$/'],
             'method_id' => ['required', 'integer', 'exists:crypto_payment_methods,id'],
-            'wallet_address' => ['required', 'string', 'min:12', 'max:255'],
-            'wallet_memo' => ['nullable', 'string', 'max:255'],
             'client_note' => ['nullable', 'string', 'max:1000'],
         ]);
         $method = DB::table('crypto_payment_methods')->where('id', $data['method_id'])->where('withdrawals_enabled', true)->first();
         abort_unless($method, 422, 'Withdrawals are not enabled for this asset/network.');
+        if (!$wallets->hasApprovedKyc($request->user())) {
+            return back()->withErrors(['withdrawal' => 'An approved KYC profile is required before requesting a withdrawal.']);
+        }
+
         $savedAddress = DB::table('client_withdrawal_addresses')
             ->where('user_id', $request->user()->id)
             ->where('method_id', $method->id)
