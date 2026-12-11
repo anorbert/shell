@@ -306,7 +306,7 @@
         </section>
         <section class="panel">
             <div class="panel-head"><div><span class="wallet-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-wallet"/></svg></span><span class="eyebrow">PAYOUT</span><h2>Withdrawal address</h2></div></div>
-            <p class="muted">Add or update your receiving wallet address at any time. You do not need to deposit first or complete KYC to save it. Use the exact network shown by your receiving wallet.</p>
+            <p class="muted">Add or update your receiving wallet address for each available network.</p>
             @if($withdrawalMethods->isEmpty())
                 <p class="muted">No withdrawal networks are currently available. Your saved addresses will remain available if a network is temporarily disabled.</p>
             @else
@@ -317,17 +317,11 @@
                         <label>{{ $method->asset }} · {{ $method->network }} receiving address
                             <input name="wallet_address" maxlength="255" minlength="12" value="{{ old('method_id') == $method->id ? old('wallet_address') : ($savedAddress->wallet_address ?? '') }}" placeholder="Paste your {{ $method->network }} wallet address" required>
                         </label>
-                        <label>Memo / destination tag (only if your wallet requires one)
-                            <input name="wallet_memo" maxlength="255" value="{{ old('method_id') == $method->id ? old('wallet_memo') : ($savedAddress->wallet_memo ?? '') }}" placeholder="Optional memo or tag">
-                        </label>
                         <button class="button button-secondary" type="submit">{{ $savedAddress ? 'Update saved address' : 'Save withdrawal address' }}</button>
                     </form>
                 @endforeach
             @endif
-            <div class="panel-head" style="margin-top:4px"><div><span class="eyebrow">WITHDRAWAL REQUEST</span><h2>Withdraw real funds</h2></div></div>
-            @if(!$hasConfirmedDeposit)
-                <p class="muted">You can prepare your address now. Withdrawal requests become available after your first confirmed deposit.</p>
-            @elseif(!$kycVerified)
+            @if($hasConfirmedDeposit && !$kycVerified)
                 <p class="muted">Your address is saved. Complete identity verification before requesting a withdrawal.</p>
                 <a class="button button-secondary" href="{{ route('kyc.index') }}">Verify my identity</a>
             @elseif($withdrawalMethods->isEmpty())
