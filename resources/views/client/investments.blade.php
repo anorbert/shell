@@ -36,7 +36,7 @@
 @media(max-width:420px){.invest-estimate{padding:12px}.invest-estimate-item{padding:9px}.invest-estimate-item strong{font-size:16px}.invest-estimate-summary-row{align-items:flex-start;flex-direction:column;gap:5px}.invest-estimate-summary-row>strong{text-align:left}}
 
 .invest-model-panel{display:grid;gap:13px;padding:19px;border:1px solid rgba(212,168,67,.27);border-radius:15px;background:linear-gradient(125deg,rgba(201,145,10,.09),rgba(16,26,43,.88) 55%)}
-.invest-model-top{display:flex;align-items:center;gap:11px}.invest-model-mark{display:grid;place-items:center;flex:0 0 38px;height:38px;border:1px solid rgba(212,168,67,.3);border-radius:11px;background:rgba(212,168,67,.12);color:#e8c36c;font-size:20px}
+.invest-model-top{display:flex;align-items:center;gap:11px}.invest-model-toggle{cursor:pointer;list-style:none}.invest-model-toggle::-webkit-details-marker{display:none}.invest-model-toggle::marker{content:""}.invest-model-chevron{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;margin-left:auto;border:1px solid rgba(212,168,67,.25);border-radius:8px;color:#e5bd63;font-size:19px;line-height:1;transition:transform .18s ease}.invest-model-panel[open] .invest-model-chevron{transform:rotate(180deg)}.invest-model-toggle:focus-visible{outline:2px solid #d4a843;outline-offset:5px;border-radius:7px}.invest-model-panel:not([open]){gap:0}.invest-model-panel:not([open]) .invest-model-toggle{min-height:38px}.invest-model-mark{display:grid;place-items:center;flex:0 0 38px;height:38px;border:1px solid rgba(212,168,67,.3);border-radius:11px;background:rgba(212,168,67,.12);color:#e8c36c;font-size:20px}
 .invest-model-top h2{margin:3px 0 0;font-size:17px;letter-spacing:-.02em}.invest-model-panel>p{margin:0;color:var(--muted,#91a0b5);font-size:11px;line-height:1.65}
 .invest-model-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 .invest-model-steps>div{display:grid;gap:5px;align-content:start;min-width:0;padding:11px;border:1px solid rgba(148,163,184,.13);border-radius:10px;background:rgba(7,15,27,.45)}
@@ -62,11 +62,12 @@
         <h2>AI Investment Plans</h2>
         <p>Choose a plan for an AI-managed trading strategy. Review its investment range, duration, profit schedule and agreed return terms before submitting your application for administrative review.</p>
     </section>
-    <section class="invest-model-panel" aria-labelledby="invest-model-title">
-        <div class="invest-model-top">
+    <details class="invest-model-panel">
+        <summary class="invest-model-top invest-model-toggle">
             <span class="invest-model-mark" aria-hidden="true">✦</span>
-            <div><span class="eyebrow">HOW THE SERVICE WORKS</span><h2 id="invest-model-title">AI-managed trading. Company-backed commitment.</h2></div>
-        </div>
+            <div><span class="eyebrow">HOW THE SERVICE WORKS</span><h2>AI-managed trading. Company-backed commitment.</h2></div>
+            <span class="invest-model-chevron" aria-hidden="true">⌄</span>
+        </summary>
         <p>Our AI team manages the trading strategy for approved investment plans. Your plan sets out the investment amount, duration, profit schedule and agreed fixed return before you proceed.</p>
         <div class="invest-model-steps">
             <div><strong>01</strong><span>Choose a plan</span><small>Review the amount range and duration.</small></div>
@@ -80,7 +81,7 @@
         </div>
         <p class="invest-model-note">The exact amount, applicable return, payment dates, duration, approval status and withdrawal conditions are governed by the approved plan and investment agreement. Review these terms before submitting an application.</p>
         <a href="{{ route('trading.index') }}" class="invest-model-manual">Prefer to make your own trading decisions? Explore Manual Trading <span aria-hidden="true">→</span></a>
-    </section>
+    </details>
 
     @if($packages->isNotEmpty())
     <div class="invest-grid">
