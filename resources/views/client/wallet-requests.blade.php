@@ -302,8 +302,16 @@
  .wallet-page .page-action-row>.button{flex:1 1 auto;white-space:normal}
 }
 
-.wallet-page .wallet-choice-panel{margin:0 0 19px;padding:17px;border:1px solid var(--line,#26364a);border-radius:15px;background:linear-gradient(120deg,rgba(39,103,145,.10),rgba(201,145,10,.07))}
-.wallet-page .wallet-choice-heading h2{margin:4px 0;font-size:17px}.wallet-page .wallet-choice-heading p{margin:0;color:var(--muted,#91a0b5);font-size:11px;line-height:1.6}
+.wallet-page .wallet-choice-panel{margin:0 0 19px;padding:0;border:1px solid var(--line,#26364a);border-radius:15px;background:linear-gradient(120deg,rgba(39,103,145,.10),rgba(201,145,10,.07));overflow:hidden}
+.wallet-page .wallet-choice-toggle{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 17px;cursor:pointer;list-style:none}
+.wallet-page .wallet-choice-toggle::-webkit-details-marker{display:none}
+.wallet-page .wallet-choice-toggle:focus-visible{outline:2px solid #69b8e6;outline-offset:-3px}
+.wallet-page .wallet-choice-toggle h2{margin:4px 0;font-size:17px}
+.wallet-page .wallet-choice-toggle p{margin:0;color:var(--muted,#91a0b5);font-size:11px;line-height:1.6}
+.wallet-page .wallet-choice-chevron{flex:0 0 auto;color:#80c8ef;font-size:20px;transition:transform .2s}
+.wallet-page .wallet-choice-panel[open] .wallet-choice-chevron{transform:rotate(180deg)}
+.wallet-page .wallet-choice-content{padding:0 17px 17px}
+
 .wallet-page .wallet-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:13px}
 .wallet-page .wallet-choice-card{display:grid;grid-template-columns:34px minmax(0,1fr);gap:9px;padding:13px;border:1px solid var(--line,#26364a);border-radius:11px;background:rgba(8,17,30,.62)}
 .wallet-page .wallet-choice-symbol{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:rgba(91,170,215,.13);color:#80c8ef;font-size:19px}
@@ -329,26 +337,31 @@
         <span class="wallet-account-hint">Simulation funds and demo trading</span>
     </a>
 </div>
-<section class="wallet-choice-panel" aria-labelledby="wallet-choice-title">
-    <div class="wallet-choice-heading">
-        <span class="eyebrow">MAKE MORE OF YOUR ACCOUNT</span>
-        <h2 id="wallet-choice-title">Two ways to participate</h2>
-        <p>Use your wallet to support the service that matches how you want to take part.</p>
+<details class="wallet-choice-panel" aria-labelledby="wallet-choice-title">
+    <summary class="wallet-choice-toggle">
+        <span>
+            <span class="eyebrow">MAKE MORE OF YOUR ACCOUNT</span>
+            <h2 id="wallet-choice-title">Two ways to participate</h2>
+            <p>Use your wallet to support the service that matches how you want to take part.</p>
+        </span>
+        <span class="wallet-choice-chevron" aria-hidden="true">⌄</span>
+    </summary>
+    <div class="wallet-choice-content">
+        <div class="wallet-choice-grid">
+            <article class="wallet-choice-card">
+                <span class="wallet-choice-symbol" aria-hidden="true">↗</span>
+                <div><h3>Trading</h3><p>Fund your real trading wallet, choose a market and manage your own positions.</p></div>
+                <a href="{{ route('trading.index') }}">Go to trading <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="wallet-choice-card wallet-choice-ai">
+                <span class="wallet-choice-symbol" aria-hidden="true">✦</span>
+                <div><h3>AI-Powered Investment</h3><p>Apply for an AI-managed plan with its own investment amount, duration and agreed return terms. Phantom Trades backs the principal and agreed return under the plan agreement.</p></div>
+                <a href="{{ route('investments.index') }}">View AI investment plans <span aria-hidden="true">→</span></a>
+            </article>
+        </div>
+        <p class="wallet-choice-footnote">Trading and AI investment are separate services. Moving funds into an investment requires a separate plan application and approval; your wallet balance is not automatically invested.</p>
     </div>
-    <div class="wallet-choice-grid">
-        <article class="wallet-choice-card">
-            <span class="wallet-choice-symbol" aria-hidden="true">↗</span>
-            <div><h3>Manual Trading</h3><p>Fund your real trading wallet, choose a market and manage your own positions.</p></div>
-            <a href="{{ route('trading.index') }}">Go to trading <span aria-hidden="true">→</span></a>
-        </article>
-        <article class="wallet-choice-card wallet-choice-ai">
-            <span class="wallet-choice-symbol" aria-hidden="true">✦</span>
-            <div><h3>AI-Powered Investment</h3><p>Apply for an AI-managed plan with its own investment amount, duration and agreed return terms. Phantom Trades backs the principal and agreed return under the plan agreement.</p></div>
-            <a href="{{ route('investments.index') }}">View AI investment plans <span aria-hidden="true">→</span></a>
-        </article>
-    </div>
-    <p class="wallet-choice-footnote">Manual trading and AI investment are separate services. Moving funds into an investment requires a separate plan application and approval; your wallet balance is not automatically invested.</p>
-</section>
+</details>
 <div class="page-action-row">
     @if($selectedAccount === 'real')
         <a href="#deposit-form" class="button button-primary" id="wallet-deposit-shortcut"><svg class="nav-icon"><use href="#i-plus"/></svg> Deposit crypto</a>
