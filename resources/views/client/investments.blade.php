@@ -68,11 +68,11 @@
             <div><span class="eyebrow">HOW THE SERVICE WORKS</span><h2>AI-managed trading. Company-backed commitment.</h2></div>
             <span class="invest-model-chevron" aria-hidden="true">⌄</span>
         </summary>
-        <p>Our AI team manages the trading strategy for approved investment plans. Your plan sets out the investment amount, duration, profit schedule and agreed fixed return before you proceed.</p>
+        <p>AI manages trading according to the strategy and terms of your approved investment plan. Before you proceed, the plan sets out your investment amount, duration, profit schedule and agreed fixed return.</p>
         <div class="invest-model-steps">
             <div><strong>01</strong><span>Choose a plan</span><small>Review the amount range and duration.</small></div>
             <div><strong>02</strong><span>Submit your application</span><small>Provide the requested details and payment evidence.</small></div>
-            <div><strong>03</strong><span>AI-managed execution</span><small>The team manages trading under the service strategy.</small></div>
+            <div><strong>03</strong><span>AI-managed execution</span><small>AI carries out trading according to the approved plan's strategy.</small></div>
             <div><strong>04</strong><span>Plan settlement</span><small>Payments follow the approved plan and agreement.</small></div>
         </div>
         <div class="invest-model-guarantee">
