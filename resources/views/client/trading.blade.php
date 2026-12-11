@@ -1990,7 +1990,8 @@
                 window.dispatchEvent(new CustomEvent('shell:market-price', {
                     detail: {
                         symbol: marketSelect.value,
-                        price: candle.close
+                        price: candle.close,
+                        source: 'websocket'
                     }
                 }));
                 setText('chart-health', 'LIVE');
@@ -2055,9 +2056,10 @@
 
             function connectLiveStream(symbol, selectedInterval, generation, hostIndex = 0) {
                 if (generation !== streamGeneration) return;
-                // Trade stream delivers every executed market trade. Kline streams
-                // can update only once every 1–2 seconds for larger intervals.
-                const streamKey = symbol.toLowerCase() + '@trade';
+                // Use the selected interval's kline stream instead of every executed
+                // trade tick. This cuts incoming mobile data dramatically while keeping
+                // the active candle and indicative position price refreshed regularly.
+                const streamKey = symbol.toLowerCase() + '@kline_' + selectedInterval;
                 const hosts = [
                     'wss://stream.binance.com:443/ws/',
                     'wss://data-stream.binance.vision:443/ws/'
@@ -2100,7 +2102,7 @@
                     if (generation !== streamGeneration) return;
                     try {
                         const message = JSON.parse(event.data);
-                        if (message.e === 'trade' && message.p !== undefined) applyLiveTrade(message);
+                        if (message.e === 'kline' && message.k) applyLiveCandle(message.k);
                     } catch (_) {
                         // Ignore malformed stream messages; the next valid candle update will recover.
                     }
@@ -2128,7 +2130,7 @@
                         await pollPublicTicker(symbol);
                         schedulePublicTickerFallback(symbol, generation);
                     }
-                }, 2000);
+                }, 5000);
             }
 
             function scheduleStreamReconnect(symbol, selectedInterval, generation) {
@@ -2192,9 +2194,9 @@
                 throw lastError || new Error('No public market feed is available.');
             }
 
-            // The public trade WebSocket is the live tick source. The HTTP ticker
-            // helper is retained only as an unused compatibility fallback; it is not
-            // polled on a timer and never authorizes a trade or settlement.
+            // The kline WebSocket is the low-bandwidth chart/indicative-price source.
+            // HTTP ticker reads are a bounded recovery path only; they never authorize
+            // a trade or settlement.
             async function pollPublicTicker(requestedSymbol = marketSelect.value) {
                 if (tickerFallbackBusy || !requestedSymbol || marketSelect.value !== requestedSymbol) return;
                 const symbol = requestedSymbol;
@@ -2486,9 +2488,13 @@
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) {
                     closeLiveStream();
+                    stopPositionPricePolling();
                     return;
                 }
                 loadCandles();
+                if (activePosition && activePosition.status === 'open' && positionModal.classList.contains('is-visible')) {
+                    schedulePositionPricePoll(0);
+                }
             });
 
             // The market WebSocket is the primary live price source. Do not
@@ -2799,21 +2805,21 @@
                 positionPricePollBusy = false;
             }
 
-            function schedulePositionPricePoll(delay = 1000) {
-                if (positionPricePollTimer || !positionModal.classList.contains('is-visible')
+            function schedulePositionPricePoll(delay = 5000) {
+                if (document.hidden || positionPricePollTimer || !positionModal.classList.contains('is-visible')
                     || !activePosition || activePosition.status !== 'open') return;
                 positionPricePollTimer = window.setTimeout(async () => {
                     positionPricePollTimer = null;
-                    if (!positionModal.classList.contains('is-visible') || !activePosition
+                    if (document.hidden || !positionModal.classList.contains('is-visible') || !activePosition
                         || activePosition.status !== 'open') return;
 
                     // Prefer a recent browser tick. Once it is older than three
                     // seconds, use the authenticated server-captured quote.
-                    if (Date.now() - lastPositionWebSocketTickAt <= 3000) {
+                    if (Date.now() - lastPositionWebSocketTickAt <= 7000) {
                         setPositionText('position-feed-badge', 'Live feed');
                         const badge = document.getElementById('position-feed-badge');
                         if (badge) badge.className = 'position-feed-badge is-live';
-                        schedulePositionPricePoll(1000);
+                        schedulePositionPricePoll(5000);
                         return;
                     }
 
@@ -2842,7 +2848,7 @@
                         }
                     } finally {
                         positionPricePollBusy = false;
-                        const backoff = Math.min(8000, 1000 * Math.pow(2, positionPricePollFailures));
+                        const backoff = Math.min(20000, 5000 * Math.pow(2, positionPricePollFailures));
                         schedulePositionPricePoll(backoff);
                     }
                 }, delay);
