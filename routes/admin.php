@@ -35,6 +35,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::post('/investments/deposits/{deposit}/review', [InvestmentController::class, 'reviewDeposit'])->whereNumber('deposit')->middleware('throttle:10,1')->name('investments.deposits.review');
     Route::post('/investments/deposits/{deposit}/refund', [InvestmentController::class, 'refundDeposit'])->whereNumber('deposit')->middleware('throttle:5,1')->name('investments.deposits.refund');
     Route::get('/operations', OperationsController::class)->name('operations');
+    Route::post('/trading-payout-rules', [TradingPayoutRuleController::class, 'store'])->middleware('throttle:10,1')->name('trading-payout-rules.store');
+    Route::put('/trading-payout-rules/{rule}', [TradingPayoutRuleController::class, 'update'])->whereNumber('rule')->middleware('throttle:10,1')->name('trading-payout-rules.update');
+    Route::post('/trading-payout-rules/{rule}/toggle', [TradingPayoutRuleController::class, 'toggle'])->whereNumber('rule')->middleware('throttle:10,1')->name('trading-payout-rules.toggle');
+    Route::delete('/trading-payout-rules/{rule}', [TradingPayoutRuleController::class, 'destroy'])->whereNumber('rule')->middleware('throttle:10,1')->name('trading-payout-rules.destroy');
     Route::get('/referrals', [ReferralAdminController::class, 'index'])->name('referrals.index');
     Route::post('/referrals/settings', [ReferralAdminController::class, 'save'])->name('referrals.settings');
     Route::post('/referrals/{commission}/approve', [ReferralAdminController::class, 'approve'])->whereNumber('commission')->name('referrals.approve');
