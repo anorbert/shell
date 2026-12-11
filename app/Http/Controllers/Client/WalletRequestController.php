@@ -106,8 +106,13 @@ class WalletRequestController extends Controller
         $data = $request->validate([
             'method_id' => ['required', 'integer', 'exists:crypto_payment_methods,id'],
             'wallet_address' => ['required', 'string', 'min:12', 'max:255'],
-            'wallet_memo' => ['nullable', 'string', 'max:255'],
+            'current_password' => ['required', 'string'],
         ]);
+
+        $user = $request->user();
+        if (!Hash::check($data['current_password'], $user->password)) {
+            return back()->withErrors(['current_password' => 'The account password is incorrect.'])->withInput($request->except('current_password'));
+        }
 
         $method = DB::table('crypto_payment_methods')
             ->where('id', $data['method_id'])
@@ -115,26 +120,46 @@ class WalletRequestController extends Controller
             ->first();
         abort_unless($method, 422, 'This withdrawal network is not currently available.');
 
-        $addressQuery = DB::table('client_withdrawal_addresses')
-            ->where('user_id', $request->user()->id)
-            ->where('method_id', $method->id);
-        $savedAddress = $addressQuery->first();
-        $addressValues = [
-            'wallet_address' => trim($data['wallet_address']),
-            'wallet_memo' => filled($data['wallet_memo'] ?? null) ? trim($data['wallet_memo']) : null,
-            'updated_at' => now(),
-        ];
-        if ($savedAddress) {
-            $addressQuery->update($addressValues);
-        } else {
-            DB::table('client_withdrawal_addresses')->insert(array_merge($addressValues, [
-                'user_id' => $request->user()->id,
-                'method_id' => $method->id,
-                'created_at' => now(),
-            ]));
-        }
+        $newAddress = trim($data['wallet_address']);
+        DB::transaction(function () use ($user, $method, $newAddress) {
+            $savedAddress = DB::table('client_withdrawal_addresses')
+                ->where('user_id', $user->id)
+                ->where('method_id', $method->id)
+                ->lockForUpdate()
+                ->first();
 
-        return back()->with('status', 'Your '.$method->asset.' '.$method->network.' withdrawal address has been saved.');
+            if ($savedAddress && hash_equals($savedAddress->wallet_address, $newAddress)) {
+                return;
+            }
+
+            DB::table('client_withdrawal_address_changes')->insert([
+                'user_id' => $user->id,
+                'method_id' => $method->id,
+                'old_wallet_address' => $savedAddress->wallet_address ?? null,
+                'new_wallet_address' => $newAddress,
+                'created_at' => now(),
+            ]);
+
+            $values = [
+                'wallet_address' => $newAddress,
+                'wallet_memo' => null,
+                'updated_at' => now(),
+            ];
+
+            if ($savedAddress) {
+                DB::table('client_withdrawal_addresses')
+                    ->where('id', $savedAddress->id)
+                    ->update($values);
+            } else {
+                DB::table('client_withdrawal_addresses')->insert(array_merge($values, [
+                    'user_id' => $user->id,
+                    'method_id' => $method->id,
+                    'created_at' => now(),
+                ]));
+            }
+        });
+
+        return back()->with('status', 'Your '.$method->asset.' '.$method->network.' withdrawal address has been securely saved.');
     }
 
     public function withdraw(Request $request, ManualWalletService $wallets)
