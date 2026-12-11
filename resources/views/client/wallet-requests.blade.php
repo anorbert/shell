@@ -321,7 +321,8 @@
                     </form>
                 @endforeach
             @endif
-            @if($hasConfirmedDeposit && !$kycVerified)
+            @if(!$hasConfirmedDeposit)
+            @elseif(!$kycVerified)
                 <p class="muted">Your address is saved. Complete identity verification before requesting a withdrawal.</p>
                 <a class="button button-secondary" href="{{ route('kyc.index') }}">Verify my identity</a>
             @elseif($withdrawalMethods->isEmpty())
