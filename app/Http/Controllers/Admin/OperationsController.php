@@ -168,6 +168,7 @@ class OperationsController extends Controller
 
         return view('admin.operations', [
             'quotes' => $quotes,
+            'payoutRules' => DB::table('trading_payout_rules')->orderBy('sort_order')->orderBy('duration_seconds')->get(),
             'staleQuoteCount' => $staleQuoteCount,
             'overdueTradeCount' => DB::table('paper_trades')->where('status', 'open')->where('expires_at', '<=', now())->count(),
             'openTradeCount' => DB::table('paper_trades')->where('status', 'open')->count(),
