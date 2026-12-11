@@ -70,6 +70,7 @@ test('email verification link can be opened using a different host alias', funct
 test('a welcome email is sent to a client after successful email verification', function () {
     $user = User::factory()->unverified()->create();
 
+    $user->markEmailAsVerified();
     Mail::fake();
 
     event(new Verified($user));
@@ -81,9 +82,11 @@ test('a welcome email is sent to a client after successful email verification', 
 });
 
 test('a welcome email is not sent for admin accounts', function () {
-    $user = User::factory()->unverified()->create(['role' => 'admin']);
+    $user = User::factory()->unverified()->create();
+    $user->forceFill(['role' => 'admin'])->save();
 
     Mail::fake();
+    $user->markEmailAsVerified();
 
     event(new Verified($user));
 
