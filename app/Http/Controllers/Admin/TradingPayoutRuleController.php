@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TradingPayoutRuleController extends Controller
@@ -88,6 +87,9 @@ class TradingPayoutRuleController extends Controller
     {
         $record = DB::table('trading_payout_rules')->where('id', $rule)->first();
         abort_unless($record, 404);
+        if ((bool) $record->is_enabled) {
+            return back()->withErrors(['payout_rules' => 'Disable a payout rule before deleting it.']);
+        }
 
         $used = DB::table('paper_trades')->where('duration_seconds', $record->duration_seconds)->exists();
         if ($used) {
@@ -103,7 +105,7 @@ class TradingPayoutRuleController extends Controller
         return back()->with('status', 'Unused payout rule deleted.');
     }
 
-    private function validated(Request $request, ?int $ignoreId = null): array
+    private function validated(Request $request): array
     {
         return $request->validate([
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:10080'],
