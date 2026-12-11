@@ -66,8 +66,8 @@ class PaperTradingController extends Controller
             'selectedSymbol' => in_array(strtoupper((string) $request->query('symbol')), config('shell.market.symbols', []), true)
                 ? strtoupper((string) $request->query('symbol'))
                 : (config('shell.market.symbols')[0] ?? ''),
-            'durations' => app(\\App\\Services\\TradingPayoutRuleService::class)->activeRules()->pluck('duration_seconds')->all(),
-            'payoutRates' => app(\\App\\Services\\TradingPayoutRuleService::class)->activeRules()->mapWithKeys(fn ($rule) => [(string) $rule->duration_seconds => (int) $rule->profit_basis_points / 100])->all(),
+            'durations' => app(\App\Services\TradingPayoutRuleService::class)->activeRules()->pluck('duration_seconds')->all(),
+            'payoutRates' => app(\App\Services\TradingPayoutRuleService::class)->activeRules()->mapWithKeys(fn ($rule) => [(string) $rule->duration_seconds => (int) $rule->profit_basis_points / 100])->all(),
         ]);
     }
 
@@ -234,7 +234,7 @@ class PaperTradingController extends Controller
             // Canonicalize decimal input before fixed-point ledger arithmetic.
             // This accepts 10, 10.0, 10.00 and leading-zero input safely.
             $rawStake = trim((string) $values['stake']);
-            if (!preg_match('/\\A[0-9]+(?:\\.[0-9]{1,8})?\\z/D', $rawStake)) {
+            if (!preg_match('/\A[0-9]+(?:\.[0-9]{1,8})?\z/D', $rawStake)) {
                 return response()->json(['message' => 'Enter a valid stake using digits and up to 8 decimal places (for example, 10 or 10.50).'], 422);
             }
             [$whole, $fraction] = array_pad(explode('.', $rawStake, 2), 2, '');
