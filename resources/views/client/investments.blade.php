@@ -1,7 +1,7 @@
 @extends('layouts.app')
-@section('title', 'Investment')
+@section('title', 'AI-Powered Investment')
 @section('eyebrow', 'CAPITAL OPPORTUNITIES')
-@section('heading', 'Investment')
+@section('heading', 'AI-Powered Investment')
 
 @push('styles')
 <style>
@@ -47,7 +47,7 @@
     @if(session('status'))<div class="invest-flash">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="invest-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
     <section class="invest-intro">
-        <h2>Explore investment packages</h2>
+        <h2>AI Investment Plans</h2>
         <p>Review the available package terms and submit an application for administrative review. Submit your investment amount and payment screenshot in the package modal.</p>
     </section>
 
