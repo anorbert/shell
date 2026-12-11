@@ -73,6 +73,20 @@
         .dash-hero{padding:14px}
     }
 
+    .dash-opportunities{display:grid;gap:14px;margin:0 0 20px;padding:19px;border:1px solid var(--line,#263247);border-radius:16px;background:linear-gradient(120deg,rgba(32,111,164,.10),rgba(201,145,10,.07))}
+    .dash-opportunities-heading h2{margin:4px 0 5px;font-size:18px;letter-spacing:-.025em}
+    .dash-opportunities-heading p{margin:0;color:var(--muted,#91a0b5);font-size:11px;line-height:1.6}
+    .dash-opportunities-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .dash-opportunity{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:start;min-width:0;padding:14px;border:1px solid var(--line,#263247);border-radius:12px;background:rgba(9,18,31,.72)}
+    .dash-opportunity-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:rgba(91,170,215,.13);color:#80c8ef}
+    .dash-opportunity-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .dash-opportunity-ai .dash-opportunity-icon{background:rgba(212,168,67,.13);color:#e5bd63}
+    .dash-opportunity .eyebrow{font-size:8px;letter-spacing:.1em}
+    .dash-opportunity h3{margin:3px 0 5px;font-size:14px}
+    .dash-opportunity p{margin:0;color:var(--muted,#91a0b5);font-size:10px;line-height:1.6}
+    .dash-opportunity .button{grid-column:2;justify-self:start;margin-top:3px;min-height:36px;padding:8px 12px;font-size:10px}
+    @media(max-width:650px){.dash-opportunities{padding:14px}.dash-opportunities-grid{grid-template-columns:1fr}.dash-opportunity{padding:12px}}
+
 </style>
 @endpush
 
@@ -89,6 +103,26 @@
             @else
                 <a href="{{ route('portfolio.index') }}" class="button button-quiet"><svg class="nav-icon"><use href="#i-wallet"/></svg> Manage demo wallet</a>
             @endif
+        </div>
+    </section>
+
+    <section class="dash-opportunities" aria-labelledby="dash-opportunities-title">
+        <div class="dash-opportunities-heading">
+            <span class="eyebrow">TWO WAYS TO PARTICIPATE</span>
+            <h2 id="dash-opportunities-title">Choose how you want to take part</h2>
+            <p>Trade independently or apply for an AI-managed investment plan. Both services are available from your Phantom Trades account.</p>
+        </div>
+        <div class="dash-opportunities-grid">
+            <article class="dash-opportunity dash-opportunity-manual">
+                <span class="dash-opportunity-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg></span>
+                <div><span class="eyebrow">SELF-DIRECTED</span><h3>Manual Trading</h3><p>Choose your markets, analyze price movements and manage your own trading positions.</p></div>
+                <a href="{{ route('trading.index') }}" class="button button-secondary">Open trading <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="dash-opportunity dash-opportunity-ai">
+                <span class="dash-opportunity-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg></span>
+                <div><span class="eyebrow">AI-MANAGED</span><h3>AI-Powered Investment</h3><p>Choose an investment plan with defined terms while the AI team manages the trading strategy. Phantom Trades backs the principal and agreed return under the plan agreement.</p></div>
+                <a href="{{ route('investments.index') }}" class="button button-primary">Explore AI plans <span aria-hidden="true">→</span></a>
+            </article>
         </div>
     </section>
 
