@@ -106,26 +106,6 @@
         </div>
     </section>
 
-    <section class="dash-opportunities" aria-labelledby="dash-opportunities-title">
-        <div class="dash-opportunities-heading">
-            <span class="eyebrow">TWO WAYS TO PARTICIPATE</span>
-            <h2 id="dash-opportunities-title">Choose how you want to take part</h2>
-            <p>Trade independently or apply for an AI-managed investment plan. Both services are available from your Phantom Trades account.</p>
-        </div>
-        <div class="dash-opportunities-grid">
-            <article class="dash-opportunity dash-opportunity-manual">
-                <span class="dash-opportunity-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg></span>
-                <div><span class="eyebrow">SELF-DIRECTED</span><h3>Manual Trading</h3><p>Choose your markets, analyze price movements and manage your own trading positions.</p></div>
-                <a href="{{ route('trading.index') }}" class="button button-secondary">Open trading <span aria-hidden="true">→</span></a>
-            </article>
-            <article class="dash-opportunity dash-opportunity-ai">
-                <span class="dash-opportunity-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg></span>
-                <div><span class="eyebrow">AI-MANAGED</span><h3>AI-Powered Investment</h3><p>Choose an investment plan with defined terms while the AI team manages the trading strategy. Phantom Trades backs the principal and agreed return under the plan agreement.</p></div>
-                <a href="{{ route('investments.index') }}" class="button button-primary">Explore AI plans <span aria-hidden="true">→</span></a>
-            </article>
-        </div>
-    </section>
-
     <div class="dash-metrics">
         <article class="dash-metric">
             <div class="dash-metric-top"><span>Demo balance</span><span class="dash-metric-icon"><svg><use href="#i-wallet"/></svg></span></div>
@@ -169,6 +149,26 @@
             @endforeach
         </div>
         <p class="dash-market-note">Momentum is calculated from the latest 30 one-minute candle closes. “ON FIRE” means a rise of at least 0.5% over that short window; it is not a prediction or a trading signal. Prices can reverse quickly.</p>
+    </section>
+
+    <section class="dash-opportunities" aria-labelledby="dash-opportunities-title">
+        <div class="dash-opportunities-heading">
+            <span class="eyebrow">TWO WAYS TO PARTICIPATE</span>
+            <h2 id="dash-opportunities-title">Choose how you want to take part</h2>
+            <p>Trade independently or apply for an AI-managed investment plan. Both services are available from your Phantom Trades account.</p>
+        </div>
+        <div class="dash-opportunities-grid">
+            <article class="dash-opportunity dash-opportunity-manual">
+                <span class="dash-opportunity-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg></span>
+                <div><span class="eyebrow">SELF-DIRECTED</span><h3>Manual Trading</h3><p>Choose your markets, analyze price movements and manage your own trading positions.</p></div>
+                <a href="{{ route('trading.index') }}" class="button button-secondary">Open trading <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="dash-opportunity dash-opportunity-ai">
+                <span class="dash-opportunity-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg></span>
+                <div><span class="eyebrow">AI-MANAGED</span><h3>AI-Powered Investment</h3><p>Choose an investment plan with defined terms while the AI team manages the trading strategy. Phantom Trades backs the principal and agreed return under the plan agreement.</p></div>
+                <a href="{{ route('investments.index') }}" class="button button-primary">Explore AI plans <span aria-hidden="true">→</span></a>
+            </article>
+        </div>
     </section>
 
     <div class="dash-layout">
