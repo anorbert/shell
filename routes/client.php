@@ -41,6 +41,7 @@ Route::middleware(['auth', 'client', 'verified', ResolveActiveWallet::class])->g
     Route::get('/kyc', [KycController::class, 'index'])->name('kyc.index');
     Route::post('/kyc', [KycController::class, 'submit'])->middleware('throttle:3,60')->name('kyc.submit');
     Route::post('/wallet-requests/deposit', [WalletRequestController::class, 'deposit'])->middleware('throttle:5,60')->name('wallet-requests.deposit');
+    Route::post('/wallet-requests/withdrawal-address', [WalletRequestController::class, 'saveWithdrawalAddress'])->middleware('throttle:10,1')->name('wallet-requests.address.save');
     Route::post('/wallet-requests/withdraw', [WalletRequestController::class, 'withdraw'])->middleware('throttle:5,60')->name('wallet-requests.withdraw');
     Route::post('/portfolio/demo/top-up', [DemoWalletController::class, 'topUp'])->middleware('throttle:5,1')->name('portfolio.demo.top-up');
 
