@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\OperationsController;
 use App\Http\Controllers\Admin\PlatformControlController;
 use App\Http\Controllers\Admin\ReferralAdminController;
 use App\Http\Controllers\Admin\SupportController;
+use App\Http\Controllers\Admin\TradingPayoutRuleController;
 use App\Http\Controllers\Admin\WalletOperationsController;
 use App\Http\Controllers\Admin\VisitorController;
 use Illuminate\Support\Facades\Route;
