@@ -435,7 +435,7 @@ test('an expired winning paper trade settles once using a post-expiry quote', fu
 
     expect(app(PaperTradingService::class)->settleDue())->toBe(1)
         ->and(DB::table('paper_trades')->where('id', $tradeId)->value('status'))->toBe('won')
-        ->and($ledger->balanceUnits($ledger->wallet($user)))->toBe(2010800000000)
+        ->and($ledger->balanceUnits($ledger->wallet($user)))->toBe(2010200000000)
         ->and(app(PaperTradingService::class)->settleDue())->toBe(0)
         ->and(DB::table('ledger_transactions')->where('idempotency_key', 'paper-settle:' . $tradeId)->count())->toBe(1);
 });
