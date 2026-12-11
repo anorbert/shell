@@ -305,20 +305,38 @@
             @endif
         </section>
         <section class="panel">
-            <div class="panel-head"><div><span class="wallet-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-wallet"/></svg></span><span class="eyebrow">PAYOUT</span><h2>Withdraw real funds</h2></div></div>
-            @if(!$hasConfirmedDeposit)
-                <p class="muted">Withdrawal information will appear here after your first confirmed deposit.</p>
-            @elseif(!$kycVerified)
-                <p class="muted">Before you can withdraw, please complete identity verification. Our team must approve your KYC documents.</p>
-                <a class="button button-secondary" href="{{ route('kyc.index') }}">Verify my identity</a>
-            @elseif($methods->where('withdrawals_enabled', true)->isEmpty())
-                <p class="muted">Withdrawal networks configured for your account will appear here. Contact support if you need help with an available network.</p>
+            <div class="panel-head"><div><span class="wallet-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-wallet"/></svg></span><span class="eyebrow">PAYOUT</span><h2>Withdrawal address</h2></div></div>
+            <p class="muted">Add or update your receiving wallet address at any time. You do not need to deposit first or complete KYC to save it. Use the exact network shown by your receiving wallet.</p>
+            @if($withdrawalMethods->isEmpty())
+                <p class="muted">No withdrawal networks are currently available. Your saved addresses will remain available if a network is temporarily disabled.</p>
             @else
-                <p class="muted">Your identity is verified. Submit a payout request to an eligible wallet address.</p>
+                @foreach($withdrawalMethods as $method)
+                    @php($savedAddress = $savedWithdrawalAddresses->get($method->id))
+                    <form method="POST" action="{{ route('wallet-requests.address.save') }}" class="form-stack" style="padding:0 20px 18px;margin-top:16px;border-bottom:1px solid rgba(120,145,170,.12)">@csrf
+                        <input type="hidden" name="method_id" value="{{ $method->id }}">
+                        <label>{{ $method->asset }} · {{ $method->network }} receiving address
+                            <input name="wallet_address" maxlength="255" minlength="12" value="{{ old('method_id') == $method->id ? old('wallet_address') : ($savedAddress->wallet_address ?? '') }}" placeholder="Paste your {{ $method->network }} wallet address" required>
+                        </label>
+                        <label>Memo / destination tag (only if your wallet requires one)
+                            <input name="wallet_memo" maxlength="255" value="{{ old('method_id') == $method->id ? old('wallet_memo') : ($savedAddress->wallet_memo ?? '') }}" placeholder="Optional memo or tag">
+                        </label>
+                        <button class="button button-secondary" type="submit">{{ $savedAddress ? 'Update saved address' : 'Save withdrawal address' }}</button>
+                    </form>
+                @endforeach
+            @endif
+            <div class="panel-head" style="margin-top:4px"><div><span class="eyebrow">WITHDRAWAL REQUEST</span><h2>Withdraw real funds</h2></div></div>
+            @if(!$hasConfirmedDeposit)
+                <p class="muted">You can prepare your address now. Withdrawal requests become available after your first confirmed deposit.</p>
+            @elseif(!$kycVerified)
+                <p class="muted">Your address is saved. Complete identity verification before requesting a withdrawal.</p>
+                <a class="button button-secondary" href="{{ route('kyc.index') }}">Verify my identity</a>
+            @elseif($withdrawalMethods->isEmpty())
+                <p class="muted">No withdrawal networks are currently enabled. Contact support if you need help.</p>
+            @else
+                <p class="muted">Choose a network with a saved receiving address. The saved address will be attached to your request.</p>
                 <form method="POST" action="{{ route('wallet-requests.withdraw') }}" class="form-stack">@csrf
-                    <label>Asset / network<select name="method_id" required><option value="">Choose network</option>@foreach($methods->where('withdrawals_enabled', true) as $method)<option value="{{ $method->id }}">{{ $method->asset }} · {{ $method->network }}</option>@endforeach</select></label>
+                    <label>Asset / network<select name="method_id" required><option value="">Choose network</option>@foreach($withdrawalMethods as $method)@if($savedWithdrawalAddresses->has($method->id))<option value="{{ $method->id }}">{{ $method->asset }} · {{ $method->network }}</option>@endif @endforeach</select></label>
                     <label>Amount (USD)<input name="amount_usd" type="number" min="1" step="0.00000001" required></label>
-                    <label>Your receiving wallet address<input name="wallet_address" maxlength="255" required></label>
                     <button class="button button-primary" type="submit">Request withdrawal</button>
                 </form>
             @endif
