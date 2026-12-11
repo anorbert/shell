@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Http\\Controllers\\Admin;
+namespace App\Http\Controllers\Admin;
 
-use App\\Http\\Controllers\\Controller;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Validation\\Rule;
-use Illuminate\\Validation\\ValidationException;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class TradingPayoutRuleController extends Controller
 {
@@ -107,7 +107,7 @@ class TradingPayoutRuleController extends Controller
     {
         return $request->validate([
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:10080'],
-            'profit_percentage' => ['required', 'numeric', 'min:0', 'max:500', 'regex:/^\\d+(?:\\.\\d{1,2})?$/'],
+            'profit_percentage' => ['required', 'numeric', 'min:0', 'max:500', 'regex:/^\d+(?:\.\d{1,2})?$/'],
         ]);
     }
 
