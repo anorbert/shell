@@ -368,12 +368,50 @@
     <section class="panel"><div class="panel-head"><div><span class="wallet-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-receipt"/></svg></span><span class="eyebrow">REAL WALLET</span><h2>Deposit and withdrawal history</h2></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>REQUEST</th><th>TYPE</th><th>AMOUNT</th><th>ASSET / NETWORK</th><th>TRANSACTION HASH</th><th>STATUS</th><th>CREATED</th><th>ADMIN NOTE</th></tr></thead><tbody>
     @forelse($requests as $item)<tr><td>#{{ $item->id }}</td><td>{{ strtoupper($item->type) }}</td><td>@money($item->amount_usd) USD</td><td>{{ $item->asset }} · {{ $item->network }}</td><td style="max-width:190px;overflow-wrap:anywhere;font-family:monospace">{{ $item->transaction_hash ?: '—' }}</td><td><span class="table-status {{ in_array($item->status,['confirmed','paid']) ? 'verified' : 'pending' }}">{{ strtoupper($item->status) }}</span></td><td>{{ $item->created_at }}</td><td>{{ $item->admin_note ?: '—' }}</td></tr>@empty<tr><td colspan="8" class="table-empty">No requests submitted.</td></tr>@endforelse
     </tbody></table></div><div class="pagination-wrap">{{ $requests->links() }}</div></section>
+
+    <div class="crypto-modal" id="withdrawal-address-modal" hidden aria-hidden="true">
+        <button type="button" class="crypto-modal-backdrop" data-close-wallet-modal aria-label="Close address editor"></button>
+        <section class="crypto-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="withdrawal-address-modal-title">
+            <div class="crypto-modal-head"><div><span class="eyebrow">PROTECTED WALLET SETTING</span><h3 id="withdrawal-address-modal-title">Save withdrawal address</h3><p id="withdrawal-address-modal-subtitle">Confirm the destination before saving.</p></div><button type="button" class="crypto-modal-close" data-close-wallet-modal aria-label="Close">×</button></div>
+            <div class="crypto-modal-body">
+                <div class="crypto-safety-note"><strong>Security check:</strong> Changing this destination affects where future withdrawals are sent. Verify the network and address carefully.</div>
+                <div class="crypto-address-panel" id="withdrawal-current-address-wrap" hidden><div class="crypto-field-heading"><strong>Currently saved address</strong><span>Compare this with the new destination.</span></div><code id="withdrawal-current-address"></code></div>
+                <form method="POST" action="{{ route('wallet-requests.address.save') }}" class="form-stack wallet-modal-form" id="withdrawal-address-form">
+                    @csrf
+                    <input type="hidden" name="method_id" id="withdrawal-address-method-id">
+                    <label>New receiving address<input name="wallet_address" id="withdrawal-new-address" type="text" minlength="12" maxlength="255" autocomplete="off" spellcheck="false" placeholder="Paste the receiving address" required></label>
+                    <label>Current account password<input name="current_password" type="password" autocomplete="current-password" required></label>
+                    <p class="muted">Your password is checked securely and is never stored with the address.</p>
+                    <button type="submit" class="button button-primary">Confirm and save address</button>
+                </form>
+            </div>
+        </section>
+    </div>
+    @if($hasConfirmedDeposit && $kycVerified && $withdrawalMethods->contains(fn ($method) => $savedWithdrawalAddresses->has($method->id)))
+    <div class="crypto-modal" id="withdrawal-request-modal" hidden aria-hidden="true">
+        <button type="button" class="crypto-modal-backdrop" data-close-wallet-modal aria-label="Close withdrawal form"></button>
+        <section class="crypto-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="withdrawal-request-modal-title">
+            <div class="crypto-modal-head"><div><span class="eyebrow">REAL WALLET</span><h3 id="withdrawal-request-modal-title">Request withdrawal</h3><p>Review the saved destination and amount before submitting.</p></div><button type="button" class="crypto-modal-close" data-close-wallet-modal aria-label="Close">×</button></div>
+            <div class="crypto-modal-body">
+                <form method="POST" action="{{ route('wallet-requests.withdraw') }}" class="form-stack wallet-modal-form">
+                    @csrf
+                    <label>Asset / network<select name="method_id" required><option value="">Choose saved network</option>@foreach($withdrawalMethods as $method)@if($savedWithdrawalAddresses->has($method->id))<option value="{{ $method->id }}">{{ $method->asset }} · {{ $method->network }}</option>@endif @endforeach</select></label>
+                    <label>Amount (USD)<input name="amount_usd" type="number" min="1" step="0.00000001" required></label>
+                    <p class="muted">The withdrawal will be sent to the saved address for the selected network. Funds are reserved while the request is reviewed.</p>
+                    <button type="submit" class="button button-primary">Submit withdrawal request</button>
+                </form>
+            </div>
+        </section>
+    </div>
+    @endif
+
 @endif
 </div>
 @endsection
 @push('scripts')
 <script>
-const cryptoModal=document.getElementById('crypto-deposit-modal');\n
+const cryptoModal=document.getElementById('crypto-deposit-modal');
+
 const addressModal=document.getElementById('withdrawal-address-modal');
 const withdrawalModal=document.getElementById('withdrawal-request-modal');
 let walletModalPreviousFocus=null;
