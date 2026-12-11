@@ -32,7 +32,7 @@ class PaperTradingController extends Controller
             'demoBalance' => Decimal::fromUnits($ledger->balanceUnits($ledger->demoWallet($request->user(), $currency))),
             'realBalance' => Decimal::fromUnits($ledger->balanceUnits($ledger->realWallet($request->user(), $currency))),
             'currency' => $currency,
-            'payoutPercentage' => number_format((int) config('shell.paper.payout_basis_points', 18000) / 100, 2),
+
             'quotes' => $markets->freshQuotes(),
             'trades' => DB::table('paper_trades')
                 ->where('user_id', $request->user()->id)
@@ -66,7 +66,8 @@ class PaperTradingController extends Controller
             'selectedSymbol' => in_array(strtoupper((string) $request->query('symbol')), config('shell.market.symbols', []), true)
                 ? strtoupper((string) $request->query('symbol'))
                 : (config('shell.market.symbols')[0] ?? ''),
-            'durations' => config('shell.paper.durations'),
+            'durations' => app(\\App\\Services\\TradingPayoutRuleService::class)->activeRules()->pluck('duration_seconds')->all(),
+            'payoutRates' => app(\\App\\Services\\TradingPayoutRuleService::class)->activeRules()->mapWithKeys(fn ($rule) => [(string) $rule->duration_seconds => (int) $rule->profit_basis_points / 100])->all(),
         ]);
     }
 
@@ -298,6 +299,7 @@ class PaperTradingController extends Controller
                     'opened_at' => $position->opened_at !== null ? Carbon::parse((string) $position->opened_at, 'UTC')->toIso8601String() : null,
                     'expires_at' => $position->expires_at !== null ? Carbon::parse((string) $position->expires_at, 'UTC')->toIso8601String() : null,
                     'status' => $position->status,
+                    'payout_basis_points' => (int) ($position->payout_basis_points ?? 18000),
                     'closing_price' => null,
                     'settled_at' => null,
                 ],
