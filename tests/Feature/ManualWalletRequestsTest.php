@@ -79,28 +79,38 @@ test('clients may submit KYC before making a deposit because KYC is a withdrawal
     expect(DB::table('kyc_submissions')->where('user_id', $client->id)->value('status'))->toBe('pending');
 });
 
-test('clients can save or update a withdrawal address before depositing or completing KYC', function () {
-    $client = User::factory()->create();
+test('clients can securely save and change a withdrawal address before depositing or completing KYC', function () {
+    $client = User::factory()->create(['password' => bcrypt('correct-password')]);
     $client->markEmailAsVerified();
     $method = createCryptoMethodForTest();
 
     $this->actingAs($client)->post('/wallet-requests/withdrawal-address', [
         'method_id' => $method,
         'wallet_address' => 'TClientReceivingAddress123456789',
-        'wallet_memo' => 'first memo',
+        'current_password' => 'correct-password',
     ])->assertRedirect();
 
     $saved = DB::table('client_withdrawal_addresses')->where('user_id', $client->id)->where('method_id', $method)->first();
     expect($saved->wallet_address)->toBe('TClientReceivingAddress123456789')
-        ->and($saved->wallet_memo)->toBe('first memo');
+        ->and(DB::table('client_withdrawal_address_changes')->where('user_id', $client->id)->count())->toBe(1);
 
     $this->actingAs($client)->post('/wallet-requests/withdrawal-address', [
         'method_id' => $method,
         'wallet_address' => 'TUpdatedReceivingAddress123456789',
+        'current_password' => 'wrong-password',
+    ])->assertSessionHasErrors('current_password');
+
+    expect(DB::table('client_withdrawal_addresses')->where('user_id', $client->id)->where('method_id', $method)->value('wallet_address'))->toBe('TClientReceivingAddress123456789');
+
+    $this->actingAs($client)->post('/wallet-requests/withdrawal-address', [
+        'method_id' => $method,
+        'wallet_address' => 'TUpdatedReceivingAddress123456789',
+        'current_password' => 'correct-password',
     ])->assertRedirect();
 
     expect(DB::table('client_withdrawal_addresses')->where('user_id', $client->id)->where('method_id', $method)->count())->toBe(1)
-        ->and(DB::table('client_withdrawal_addresses')->where('user_id', $client->id)->where('method_id', $method)->value('wallet_address'))->toBe('TUpdatedReceivingAddress123456789');
+        ->and(DB::table('client_withdrawal_addresses')->where('user_id', $client->id)->where('method_id', $method)->value('wallet_address'))->toBe('TUpdatedReceivingAddress123456789')
+        ->and(DB::table('client_withdrawal_address_changes')->where('user_id', $client->id)->count())->toBe(2);
 });
 
 test('withdrawals are blocked until KYC is approved, regardless of deposit history', function () {
