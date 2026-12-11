@@ -65,7 +65,7 @@
     <details class="invest-model-panel">
         <summary class="invest-model-top invest-model-toggle">
             <span class="invest-model-mark" aria-hidden="true">✦</span>
-            <div><span class="eyebrow">HOW THE SERVICE WORKS</span><h2>AI-managed trading. Company-backed commitment.</h2></div>
+            <div><span class="eyebrow">HOW THE SERVICE WORKS</span><h2>AI-managed trading. Clear plan terms.</h2></div>
             <span class="invest-model-chevron" aria-hidden="true">⌄</span>
         </summary>
         <p>AI manages trading according to the strategy and terms of your approved investment plan. Before you proceed, the plan sets out your investment amount, duration, profit schedule and agreed fixed return.</p>
@@ -74,10 +74,6 @@
             <div><strong>02</strong><span>Submit your application</span><small>Provide the requested details and payment evidence.</small></div>
             <div><strong>03</strong><span>AI-managed execution</span><small>AI carries out trading according to the approved plan's strategy.</small></div>
             <div><strong>04</strong><span>Plan settlement</span><small>Payments follow the approved plan and agreement.</small></div>
-        </div>
-        <div class="invest-model-guarantee">
-            <strong>Phantom Trades company commitment</strong>
-            <p>Under the investment agreement, Phantom Trades is responsible for returning the invested principal and paying the agreed fixed return. Trading shortfalls are covered by the company in accordance with that commitment, using allocated company reserves and capital.</p>
         </div>
         <p class="invest-model-note">The exact amount, applicable return, payment dates, duration, approval status and withdrawal conditions are governed by the approved plan and investment agreement. Review these terms before submitting an application.</p>
         <a href="{{ route('trading.index') }}" class="invest-model-manual">Prefer to make your own trading decisions? Explore Manual Trading <span aria-hidden="true">→</span></a>
