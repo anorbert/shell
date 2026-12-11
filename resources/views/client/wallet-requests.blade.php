@@ -395,9 +395,10 @@
             <div class="crypto-modal-body">
                 <form method="POST" action="{{ route('wallet-requests.withdraw') }}" class="form-stack wallet-modal-form">
                     @csrf
-                    <label>Asset / network<select name="method_id" required><option value="">Choose saved network</option>@foreach($withdrawalMethods as $method)@if($savedWithdrawalAddresses->has($method->id))<option value="{{ $method->id }}">{{ $method->asset }} · {{ $method->network }}</option>@endif @endforeach</select></label>
+                    <label>Asset / network<select name="method_id" required><option value="">Choose saved network</option>@foreach($withdrawalMethods as $method)@if($savedWithdrawalAddresses->has($method->id))<option value="{{ $method->id }}" data-saved-address="{{ $savedWithdrawalAddresses->get($method->id)->wallet_address }}">{{ $method->asset }} · {{ $method->network }}</option>@endif @endforeach</select></label>
+                    <div class="crypto-address-panel"><div class="crypto-field-heading"><strong>Saved destination</strong><span id="withdrawal-destination-network">Choose a network to view its saved address.</span></div><code id="withdrawal-destination-address">—</code></div>
                     <label>Amount (USD)<input name="amount_usd" type="number" min="1" step="0.00000001" required></label>
-                    <p class="muted">The withdrawal will be sent to the saved address for the selected network. Funds are reserved while the request is reviewed.</p>
+                    <p class="muted">The request will use this saved destination. Funds are reserved while the request is reviewed.</p>
                     <button type="submit" class="button button-primary">Submit withdrawal request</button>
                 </form>
             </div>
@@ -429,6 +430,13 @@ document.querySelectorAll('[data-open-address-modal]').forEach(button=>button.ad
  openWalletModal(addressModal);
 }));
 document.querySelector('[data-open-withdrawal-modal]')?.addEventListener('click',()=>openWalletModal(withdrawalModal));
+const withdrawalNetworkSelect=withdrawalModal?.querySelector('select[name="method_id"]');
+withdrawalNetworkSelect?.addEventListener('change',()=>{
+ const option=withdrawalNetworkSelect.selectedOptions[0];
+ document.getElementById('withdrawal-destination-address').textContent=option?.dataset.savedAddress||'—';
+ document.getElementById('withdrawal-destination-network').textContent=option?.textContent||'Choose a network to view its saved address.';
+});
+
 document.querySelectorAll('[data-close-wallet-modal]').forEach(button=>button.addEventListener('click',()=>closeWalletModal(button.closest('.crypto-modal'))));
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){[addressModal,withdrawalModal].forEach(modal=>{if(modal&&!modal.hidden)closeWalletModal(modal);});}});
 
