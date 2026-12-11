@@ -55,6 +55,28 @@
         .wallet-switch-amount small{color:#8493a8;font-size:8px}
         .wallet-switch-check{color:#70c9a0;font-size:13px;font-weight:800}
         .wallet-switch-manage{display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding:11px 9px 4px;border-top:1px solid #29384d;color:#d7bd86;font-size:10px;font-weight:700;text-decoration:none}
+        /* Keep the client Support shortcut labelled on phones even if cached Vite CSS has the compact icon-only rule. */
+        @media(max-width:720px){
+            .topbar-nav>a.topbar-support-link{
+                display:inline-flex!important;flex:0 0 auto!important;width:auto!important;min-width:82px!important;
+                min-height:38px!important;height:38px!important;padding:0 11px!important;gap:7px!important;
+                justify-content:center!important;align-items:center!important;white-space:nowrap!important;
+                border:1px solid #806b43!important;border-radius:9px!important;
+                background:linear-gradient(135deg,#30291d,#211f1b)!important;color:#f0d99f!important;
+                font-size:11px!important;font-weight:800!important;
+            }
+            .topbar-nav>a.topbar-support-link>.topbar-support-label{
+                display:inline-block!important;visibility:visible!important;opacity:1!important;
+                position:static!important;width:auto!important;height:auto!important;overflow:visible!important;
+                clip:auto!important;white-space:nowrap!important;
+            }
+            .topbar-nav>a.topbar-support-link>.nav-icon{
+                display:block!important;flex:0 0 16px!important;width:16px!important;height:16px!important;
+            }
+        }
+        @media(max-width:380px){
+            .topbar-nav>a.topbar-support-link{min-width:76px!important;padding-inline:8px!important;font-size:10px!important;gap:5px!important}
+        }
         @media(max-width:720px){.topbar-wallet-menu>.topbar-wallet-balance{min-width:112px;min-height:40px;padding:5px 8px}.wallet-switch-dropdown{top:calc(100% + 8px)!important;right:0!important;width:min(290px,calc(100vw - 20px))}}
         @media(max-width:380px){.topbar-wallet-menu>.topbar-wallet-balance{min-width:102px;padding:5px 6px}.wallet-switch-dropdown{right:-4px!important;width:min(280px,calc(100vw - 16px))}}
     </style>
