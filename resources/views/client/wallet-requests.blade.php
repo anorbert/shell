@@ -209,6 +209,23 @@
 @media(max-width:640px){.wallet-page .crypto-method-grid{grid-template-columns:1fr;margin-left:15px;margin-right:15px}.wallet-page .crypto-deposit-intro{margin-left:15px;margin-right:15px}.wallet-page .crypto-safety-note{margin-left:15px;margin-right:15px}.wallet-page .crypto-modal{padding:9px}.wallet-page .crypto-modal-dialog{max-height:94vh;border-radius:15px}.wallet-page .crypto-modal-head,.wallet-page .crypto-modal-body{padding-left:16px;padding-right:16px}}
 
 .wallet-page .crypto-address-layout{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:stretch}.wallet-page .crypto-qr-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-width:0;padding:13px;border:1px solid #34465c;border-radius:12px;background:#fff}.wallet-page #crypto-deposit-qr{display:grid;place-items:center;width:124px;height:124px}.wallet-page #crypto-deposit-qr canvas,.wallet-page #crypto-deposit-qr img{display:block;max-width:100%;height:auto}.wallet-page .crypto-qr-panel small{color:#43546a;font-size:10px;font-weight:800;text-align:center}.wallet-page .crypto-address-layout .crypto-address-panel{min-width:0}.wallet-page .crypto-form-title{margin-top:18px}.wallet-page .crypto-deposit-form .button{margin-top:3px}@media(max-width:480px){.wallet-page .crypto-address-layout{grid-template-columns:1fr}.wallet-page .crypto-qr-panel{flex-direction:row;justify-content:flex-start}.wallet-page #crypto-deposit-qr{width:112px;height:112px}}
+
+.wallet-page .saved-address-list{display:grid;gap:10px;margin:16px 20px 18px}
+.wallet-page .saved-address-card{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:14px;border:1px solid #2d4056;border-radius:13px;background:linear-gradient(145deg,rgba(25,43,64,.72),rgba(12,23,38,.88))}
+.wallet-page .saved-address-main{display:flex;align-items:center;gap:11px;min-width:0}
+.wallet-page .saved-address-main>div{display:grid;gap:5px;min-width:0}
+.wallet-page .saved-address-main strong{font-size:12px;color:#edf4fa}
+.wallet-page .saved-address-value{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;color:#b4c5d8;overflow-wrap:anywhere}
+.wallet-page .saved-address-status{display:flex;align-items:center;gap:7px;color:#8fa3b9;font-size:10px}
+.wallet-page .saved-address-status .crypto-live-dot{width:6px;height:6px}
+.wallet-page .saved-address-action{flex:0 0 auto;min-height:38px;padding:8px 12px;font-size:11px}
+.wallet-page .panel-action-footer{margin:0 20px 20px}
+.wallet-page .wallet-modal-form{margin:0!important}
+.wallet-page .wallet-modal-form .button{width:100%}
+.wallet-page #withdrawal-current-address-wrap{margin-bottom:16px;overflow-wrap:anywhere}
+.wallet-page #withdrawal-current-address{display:block;color:#c6d5e5;font-size:11px;line-height:1.6;overflow-wrap:anywhere;white-space:normal}
+.wallet-page .crypto-safety-note{margin:0 0 16px}
+@media(max-width:520px){.wallet-page .saved-address-card{align-items:flex-start;flex-direction:column}.wallet-page .saved-address-action{width:100%}.wallet-page .saved-address-list{margin-left:15px;margin-right:15px}}
 </style>
 <div class="wallet-page">
 
@@ -304,36 +321,47 @@
                 </div>
             @endif
         </section>
-        <section class="panel">
-            <div class="panel-head"><div><span class="wallet-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-wallet"/></svg></span><span class="eyebrow">PAYOUT</span><h2>Withdrawal address</h2></div></div>
-            <p class="muted">Add or update your receiving wallet address for each available network.</p>
+        <section class="panel wallet-address-panel">
+            <div class="panel-head"><div><span class="wallet-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-wallet"/></svg></span><span class="eyebrow">PAYOUT SECURITY</span><h2>Saved withdrawal addresses</h2></div></div>
+            <p class="muted">Your saved destinations stay locked. A password and confirmation are required to add or change an address.</p>
             @if($withdrawalMethods->isEmpty())
-                <p class="muted">No withdrawal networks are currently available. Your saved addresses will remain available if a network is temporarily disabled.</p>
+                <p class="muted">No withdrawal networks are currently available.</p>
             @else
-                @foreach($withdrawalMethods as $method)
-                    @php($savedAddress = $savedWithdrawalAddresses->get($method->id))
-                    <form method="POST" action="{{ route('wallet-requests.address.save') }}" class="form-stack" style="padding:0 20px 18px;margin-top:16px;border-bottom:1px solid rgba(120,145,170,.12)">@csrf
-                        <input type="hidden" name="method_id" value="{{ $method->id }}">
-                        <label>{{ $method->asset }} · {{ $method->network }} receiving address
-                            <input name="wallet_address" maxlength="255" minlength="12" value="{{ old('method_id') == $method->id ? old('wallet_address') : ($savedAddress->wallet_address ?? '') }}" placeholder="Paste your {{ $method->network }} wallet address" required>
-                        </label>
-                        <button class="button button-secondary" type="submit">{{ $savedAddress ? 'Update saved address' : 'Save withdrawal address' }}</button>
-                    </form>
-                @endforeach
+                <div class="saved-address-list">
+                    @foreach($withdrawalMethods as $method)
+                        @php($savedAddress = $savedWithdrawalAddresses->get($method->id))
+                        <article class="saved-address-card">
+                            <div class="saved-address-main">
+                                <span class="crypto-method-symbol">{{ strtoupper(substr($method->asset, 0, 1)) }}</span>
+                                <div><strong>{{ $method->asset }} · {{ $method->network }}</strong>
+                                    @if($savedAddress)
+                                        <small class="saved-address-value">{{ substr($savedAddress->wallet_address, 0, 7) }}••••••{{ substr($savedAddress->wallet_address, -5) }}</small>
+                                        <small class="saved-address-status"><span class="crypto-live-dot"></span> Saved and locked</small>
+                                    @else
+                                        <small class="saved-address-status">No address saved</small>
+                                    @endif
+                                </div>
+                            </div>
+                            <button type="button" class="button button-secondary saved-address-action" data-open-address-modal
+                                data-method-id="{{ $method->id }}" data-asset="{{ $method->asset }}" data-network="{{ $method->network }}"
+                                data-current-address="{{ $savedAddress->wallet_address ?? '' }}">{{ $savedAddress ? 'Change address' : 'Add address' }}</button>
+                        </article>
+                    @endforeach
+                </div>
             @endif
             @if(!$hasConfirmedDeposit)
+                <p class="muted">Withdrawal requests become available after your first confirmed deposit.</p>
             @elseif(!$kycVerified)
-                <p class="muted">Your address is saved. Complete identity verification before requesting a withdrawal.</p>
+                <p class="muted">Complete identity verification before requesting a withdrawal.</p>
                 <a class="button button-secondary" href="{{ route('kyc.index') }}">Verify my identity</a>
             @elseif($withdrawalMethods->isEmpty())
                 <p class="muted">No withdrawal networks are currently enabled. Contact support if you need help.</p>
+            @elseif($withdrawalMethods->contains(fn ($method) => $savedWithdrawalAddresses->has($method->id)))
+                <div class="panel-action-footer">
+                    <button type="button" class="button button-primary" data-open-withdrawal-modal>Request withdrawal</button>
+                </div>
             @else
-                <p class="muted">Choose a network with a saved receiving address. The saved address will be attached to your request.</p>
-                <form method="POST" action="{{ route('wallet-requests.withdraw') }}" class="form-stack">@csrf
-                    <label>Asset / network<select name="method_id" required><option value="">Choose network</option>@foreach($withdrawalMethods as $method)@if($savedWithdrawalAddresses->has($method->id))<option value="{{ $method->id }}">{{ $method->asset }} · {{ $method->network }}</option>@endif @endforeach</select></label>
-                    <label>Amount (USD)<input name="amount_usd" type="number" min="1" step="0.00000001" required></label>
-                    <button class="button button-primary" type="submit">Request withdrawal</button>
-                </form>
+                <p class="muted">Save a receiving address before requesting a withdrawal.</p>
             @endif
         </section>
     </div>
@@ -345,7 +373,27 @@
 @endsection
 @push('scripts')
 <script>
-const cryptoModal=document.getElementById('crypto-deposit-modal');
+const cryptoModal=document.getElementById('crypto-deposit-modal');\n
+const addressModal=document.getElementById('withdrawal-address-modal');
+const withdrawalModal=document.getElementById('withdrawal-request-modal');
+let walletModalPreviousFocus=null;
+function openWalletModal(modal){if(!modal)return;walletModalPreviousFocus=document.activeElement;modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-open');modal.querySelector('.crypto-modal-close')?.focus();}
+function closeWalletModal(modal){if(!modal)return;modal.hidden=true;modal.setAttribute('aria-hidden','true');if(!document.querySelector('.crypto-modal:not([hidden])'))document.body.classList.remove('modal-open');walletModalPreviousFocus?.focus();}
+document.querySelectorAll('[data-open-address-modal]').forEach(button=>button.addEventListener('click',()=>{
+ const d=button.dataset,form=document.getElementById('withdrawal-address-form'),current=d.currentAddress||'';
+ document.getElementById('withdrawal-address-method-id').value=d.methodId||'';
+ document.getElementById('withdrawal-address-modal-title').textContent=current?'Change withdrawal address':'Add withdrawal address';
+ document.getElementById('withdrawal-address-modal-subtitle').textContent=(d.asset||'')+' · '+(d.network||'');
+ document.getElementById('withdrawal-current-address-wrap').hidden=!current;
+ document.getElementById('withdrawal-current-address').textContent=current;
+ document.getElementById('withdrawal-new-address').value='';
+ form.querySelector('[name="current_password"]').value='';
+ openWalletModal(addressModal);
+}));
+document.querySelector('[data-open-withdrawal-modal]')?.addEventListener('click',()=>openWalletModal(withdrawalModal));
+document.querySelectorAll('[data-close-wallet-modal]').forEach(button=>button.addEventListener('click',()=>closeWalletModal(button.closest('.crypto-modal'))));
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){[addressModal,withdrawalModal].forEach(modal=>{if(modal&&!modal.hidden)closeWalletModal(modal);});}});
+
 let cryptoQrInstance=null;
 function renderCryptoQr(address){const target=document.getElementById('crypto-deposit-qr');if(!target)return;target.replaceChildren();if(!address){target.textContent='QR unavailable';return;}if(typeof QRCode==='undefined'){target.textContent='QR library unavailable';return;}cryptoQrInstance=new QRCode(target,{text:address,width:124,height:124,colorDark:'#101c2c',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});}
 const cryptoOpeners=document.querySelectorAll('[data-crypto-method]');
