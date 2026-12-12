@@ -187,17 +187,31 @@ class InvestmentUpgradeService
                     throw new RuntimeException('The external upgrade contribution has no matching active treasury reconciliation.');
                 }
             }
+            // Resolve the principal backing this investment using either supported ledger
+            // representation: the original verified deposit, or the aggregate reconciliation
+            // created by a previous upgrade. Older records may carry BOTH investment_id and
+            // deposit_id, so do not require investment_id to be NULL for the deposit match.
+            $originalDepositId = $investment->deposit_id ?: DB::table('investment_deposits')
+                ->where('investment_application_id', $investment->application_id)
+                ->where('status', 'confirmed')
+                ->value('id');
+
             $oldPrincipalReconciliation = DB::table('investment_treasury_reconciliations')
-                ->where('source_type', 'investment_principal')->where('status', 'active')
-                ->where(function ($query) use ($investment): void {
-                    $query->where(function ($original) use ($investment): void {
-                        $original->whereNull('investment_id')->where('deposit_id', $investment->deposit_id);
-                    })->orWhere(function ($aggregate) use ($investment): void {
-                        $aggregate->where('investment_id', $investment->id)->whereNull('deposit_id');
-                    });
-                })->lockForUpdate()->first();
-            if (!$oldPrincipalReconciliation || Decimal::compare((string) $oldPrincipalReconciliation->amount_usd, (string) $upgrade->previous_principal) !== 0) {
-                throw new RuntimeException('The original investment principal reconciliation is unavailable or does not match the recorded principal.');
+                ->where('source_type', 'investment_principal')
+                ->where('status', 'active')
+                ->where('amount_usd', $upgrade->previous_principal)
+                ->where(function ($query) use ($investment, $originalDepositId): void {
+                    $query->where('investment_id', $investment->id);
+                    if ($originalDepositId) {
+                        $query->orWhere('deposit_id', $originalDepositId);
+                    }
+                })
+                ->orderByRaw('CASE WHEN investment_id = ? THEN 0 ELSE 1 END', [$investment->id])
+                ->lockForUpdate()
+                ->first();
+
+            if (!$oldPrincipalReconciliation) {
+                throw new RuntimeException('The verified principal record for this investment could not be matched to its current principal. Check the original confirmed deposit or the latest upgrade principal reconciliation.');
             }
 
             $lockDays = (int) $upgrade->new_lock_days;
