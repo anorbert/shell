@@ -120,17 +120,51 @@ class InvestmentController extends Controller
                 'investment_deposits.verified_amount_usd as upgrade_verified_amount')
             ->latest('investment_upgrades.created_at')->limit(50)->get();
 
-        $settlementGates = [
-            ['label' => 'Automatic payout processor', 'enabled' => (bool) config('shell.investments.payouts_enabled')],
-            ['label' => 'Legal review sign-off flag', 'enabled' => (bool) config('shell.investments.legal_approval')],
-            ['label' => 'Funding reconciliation sign-off flag', 'enabled' => (bool) config('shell.investments.funding_reconciled')],
-            ['label' => 'Production ledger sign-off flag', 'enabled' => (bool) config('shell.investments.ledger_signoff')],
-        ];
+        $settlementGates = app(\App\Services\InvestmentSettlementGateService::class)->all();
 
         return view('admin.investments', compact(
             'applications', 'packages', 'stats', 'deposits', 'investments', 'payouts', 'investmentStats',
             'fundingReconciliations', 'profitFundingOptions', 'unreconciledDeposits', 'settlementGates', 'upgrades'
         ));
+    }
+
+    public function updateSettlementGate(Request $request, string $gate, \App\Services\InvestmentSettlementGateService $gates)
+    {
+        abort_unless(array_key_exists($gate, \App\Services\InvestmentSettlementGateService::FLAGS), 404);
+
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'confirm_change' => ['required', 'accepted'],
+        ]);
+
+        $enabled = (bool) $data['enabled'];
+        $previous = $gates->enabled($gate);
+        if ($previous === $enabled) {
+            return back()->with('status', 'Settlement flag is already '.($enabled ? 'ON.' : 'OFF.'));
+        }
+
+        DB::transaction(function () use ($request, $gate, $enabled, $previous): void {
+            DB::table('investment_deployment_flags')->updateOrInsert(
+                ['flag_key' => $gate],
+                ['enabled' => $enabled, 'updated_by' => $request->user()->id, 'updated_at' => now()]
+            );
+
+            DB::table('investment_audit_logs')->insert([
+                'actor_id' => $request->user()->id,
+                'event' => 'settlement_gate_'.($enabled ? 'enabled' : 'disabled'),
+                'correlation_id' => 'settlement-gate:'.$gate,
+                'details' => json_encode([
+                    'flag_key' => $gate,
+                    'previous_enabled' => $previous,
+                    'enabled' => $enabled,
+                    'admin_name' => $request->user()->name,
+                    'admin_note' => 'Changed from the investment settlement readiness dashboard.',
+                ], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+            ]);
+        }, 3);
+
+        return back()->with('status', 'Settlement flag '.($enabled ? 'enabled' : 'disabled').'. The payout processor still requires all four flags and valid payout funding reservations.');
     }
 
     public function storePackage(Request $request)
