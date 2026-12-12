@@ -87,7 +87,7 @@ class VisitorTrackingService
             ]);
 
             if (!$location['country_code'] && $ipHash && !$knownLocation) {
-                LookupVisitorLocation::dispatch($sessionId, $ip);
+                $this->queueLocationLookup($sessionId, $ip, $ipHash);
             }
         } else {
             $sessionId = $session->id;
@@ -152,6 +152,33 @@ class VisitorTrackingService
             'properties' => json_encode($safeProperties),
             'occurred_at' => now(),
         ]);
+    }
+
+
+    private function queueLocationLookup(int $sessionId, ?string $ip, ?string $ipHash): void
+    {
+        if (!$ip || !$ipHash) return;
+
+        $claimed = DB::table('visitor_sessions')
+            ->where('id', $sessionId)
+            ->whereNull('country_code')
+            ->whereNull('location_lookup_queued_at')
+            ->update([
+                'location_lookup_queued_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        if (!$claimed) return;
+
+        try {
+            LookupVisitorLocation::dispatch($sessionId, $ip);
+        } catch (\Throwable $exception) {
+            DB::table('visitor_sessions')->where('id', $sessionId)->update([
+                'location_lookup_queued_at' => null,
+                'updated_at' => now(),
+            ]);
+            throw $exception;
+        }
     }
 
     private function publicIpHash(?string $ip): ?string
