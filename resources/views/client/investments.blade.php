@@ -77,6 +77,11 @@
         <a href="{{ route('trading.index') }}" class="invest-model-manual">Prefer to make your own trading decisions? Explore Manual Trading <span aria-hidden="true">→</span></a>
     </details>
 
+    @php
+        $activeInvestment = $investments->where('status', 'active')->sortByDesc('activated_at')->first();
+        $hasActivePlan = $activeInvestment !== null;
+        $hasPendingUpgrade = $upgradeRequests->contains(fn ($upgrade) => in_array($upgrade->status, ['pending', 'awaiting_funding', 'awaiting_review'], true));
+    @endphp
     @if($packages->isNotEmpty())
     <div class="invest-grid">
         @foreach($packages as $package)
@@ -106,8 +111,55 @@
             <div class="invest-label">ROI EVERY {{ $package->profit_period_days }} DAYS</div>
             <div style="margin-top:15px"><div class="invest-label">INVESTMENT RANGE</div><div class="invest-range">$ {{ ($formatInvestmentNumber)($package->min_amount_usd) }} – $ {{ ($formatInvestmentNumber)($package->max_amount_usd) }}</div></div>
             <div class="invest-card-example">Estimated profit every {{ $package->profit_period_days }} days at minimum investment: <strong data-card-period-profit>—</strong></div>
-            <button class="invest-btn" type="button" data-invest-open="invest-modal-{{ $package->id }}">Apply Now</button>
+            @if(!$hasActivePlan)
+                <button class="invest-btn" type="button" data-invest-open="invest-modal-{{ $package->id }}">Apply Now</button>
+            @elseif((int) $package->id === (int) $activeInvestment->package_id)
+                <div class="invest-plan-current"><span class="invest-plan-current-dot"></span> Current plan</div>
+            @elseif((int) $package->sort_order > (int) $activeInvestment->package_sort_order)
+                <button class="invest-btn invest-btn-upgrade" type="button" data-invest-open="upgrade-modal-{{ $package->id }}" {{ $hasPendingUpgrade ? 'disabled' : '' }}>{{ $hasPendingUpgrade ? 'Upgrade pending' : 'Upgrade' }}</button>
+            @else
+                <button class="invest-btn invest-btn-muted" type="button" disabled>Lower than current plan</button>
+            @endif
         </article>
+
+        @if($hasActivePlan && (int) $package->sort_order > (int) $activeInvestment->package_sort_order)
+        <div class="invest-modal" id="upgrade-modal-{{ $package->id }}" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="upgrade-modal-title-{{ $package->id }}">
+            <div class="invest-modal-dialog" role="document">
+                <div class="invest-modal-head">
+                    <div><h2 id="upgrade-modal-title-{{ $package->id }}">Upgrade to {{ $package->name }}</h2>
+                        <div class="invest-modal-subtitle">Current plan: {{ $activeInvestment->package_name }} · Investment #{{ $activeInvestment->id }}</div>
+                    </div>
+                    <button class="invest-modal-close" type="button" data-invest-close aria-label="Close upgrade form">&times;</button>
+                </div>
+                <div class="invest-upgrade-summary">
+                    <div><span>Current principal</span><strong>USD {{ ($formatInvestmentNumber)($activeInvestment->principal_amount) }}</strong></div>
+                    <div><span>REAL Wallet available</span><strong>USD {{ ($formatInvestmentNumber)($realWalletBalance) }}</strong></div>
+                    <p>The upgrade adds only the difference between your current principal and the new target. Your existing investment record and paid profits remain intact.</p>
+                </div>
+                <form method="POST" enctype="multipart/form-data" action="{{ route('investments.upgrade', $activeInvestment->id) }}" class="invest-upgrade-form">
+                    @csrf
+                    <select name="package_id" required hidden>
+                        <option value="{{ $package->id }}" data-min="{{ $package->min_amount_usd }}" data-max="{{ $package->max_amount_usd }}" data-roi="{{ $package->roi_max_percent }}" selected>{{ $package->name }}</option>
+                    </select>
+                    <label>New total principal (USD)
+                        <input name="target_principal" type="number" min="{{ max((float) $package->min_amount_usd, (float) $activeInvestment->principal_amount + 0.01) }}" max="{{ $package->max_amount_usd }}" step="0.01" data-current="{{ $activeInvestment->principal_amount }}" value="{{ max((float) $package->min_amount_usd, (float) $activeInvestment->principal_amount + 0.01) }}" required>
+                        <small>Package range: USD {{ ($formatInvestmentNumber)($package->min_amount_usd) }} – {{ ($formatInvestmentNumber)($package->max_amount_usd) }}</small>
+                    </label>
+                    <div class="invest-upgrade-calculation">The upgrade difference and funding split will be calculated here.</div>
+                    <label>Crypto network, only if a balance remains
+                        <select name="method_id"><option value="">Select network</option>
+                            @foreach($depositMethods as $upgradeMethod)<option value="{{ $upgradeMethod->id }}">{{ strtoupper($upgradeMethod->asset) }} · {{ $upgradeMethod->network }}</option>@endforeach
+                        </select>
+                    </label>
+                    <label>Crypto amount sent<input name="asset_amount" type="number" min="0.00000001" step="0.00000001"></label>
+                    <label>Crypto payment screenshot<input name="payment_screenshot" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                    <div class="invest-modal-note">The REAL Wallet is used first. Only the remaining amount requires crypto verification. The new package's maximum ROI applies to future unpaid profit periods. Returns are not guaranteed.</div>
+                    <label class="invest-check"><input type="checkbox" name="terms_accepted" value="1" required><span>I accept the new package terms and understand that the upgrade changes future payout terms and maturity.</span></label>
+                    <button type="submit" class="invest-btn">Confirm upgrade</button>
+                </form>
+            </div>
+        </div>
+        @endif
 
         <div class="invest-modal" id="invest-modal-{{ $package->id }}" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="invest-modal-title-{{ $package->id }}">
             <div class="invest-modal-dialog" role="document">
@@ -169,14 +221,30 @@
     @endif
 
 
-    <style>.invest-upgrade-details{min-width:220px}.invest-upgrade-details summary{cursor:pointer;color:#d8b45f;font-weight:800;font-size:11px}.invest-upgrade-form{display:grid;gap:8px;min-width:240px;max-width:330px;padding:12px;margin-top:8px;border:1px solid var(--line,#34445a);border-radius:10px;background:#0b1423}.invest-upgrade-form label{display:grid;gap:5px;color:var(--muted,#91a0b5);font-size:10px}.invest-upgrade-form input,.invest-upgrade-form select{width:100%;padding:8px;border:1px solid var(--line,#34445a);border-radius:7px;background:#101a2b;color:#e9edf7}.invest-upgrade-form p,.invest-upgrade-form small,.invest-upgrade-calculation{font-size:10px;line-height:1.5;color:var(--muted,#91a0b5)}.invest-upgrade-calculation{padding:8px;border-radius:7px;background:rgba(201,145,10,.08)}</style>
+    <style>
+.invest-plan-current{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:17px;padding:11px 13px;border:1px solid rgba(103,214,162,.28);border-radius:8px;background:rgba(34,197,94,.08);color:#8ee0b6;font-size:11px;font-weight:850}
+.invest-plan-current-dot{width:7px;height:7px;border-radius:50%;background:#67d6a2;box-shadow:0 0 0 4px rgba(103,214,162,.12)}
+.invest-btn-upgrade{background:linear-gradient(115deg,#d5ad58,#a77a2c);color:#111827}
+.invest-btn-muted{border-color:rgba(148,163,184,.18)!important;background:rgba(148,163,184,.08)!important;color:#8190a5!important;box-shadow:none!important;cursor:not-allowed}
+.invest-upgrade-summary{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:15px}
+.invest-upgrade-summary>div{padding:12px;border:1px solid rgba(148,163,184,.14);border-radius:9px;background:rgba(7,15,27,.5)}
+.invest-upgrade-summary span{display:block;color:var(--muted,#91a0b5);font-size:9px;font-weight:700}
+.invest-upgrade-summary strong{display:block;margin-top:5px;color:#e8c36c;font-size:15px}
+.invest-upgrade-summary p{grid-column:1/-1;margin:0;color:var(--muted,#91a0b5);font-size:10px;line-height:1.6}
+.invest-upgrade-form{display:grid;gap:11px}
+.invest-upgrade-form label{display:grid;gap:6px;color:var(--muted,#91a0b5);font-size:10px;font-weight:750}
+.invest-upgrade-form input:not([type=checkbox]),.invest-upgrade-form select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line,#34445a);border-radius:8px;background:#0b1423;color:#e9edf7;font:inherit;font-size:12px}
+.invest-upgrade-form small,.invest-upgrade-calculation{font-size:10px;line-height:1.55;color:var(--muted,#91a0b5)}
+.invest-upgrade-calculation{padding:11px 12px;border:1px solid rgba(212,168,67,.2);border-radius:9px;background:rgba(201,145,10,.07);color:#e5c77f}
+.invest-upgrade-form .invest-btn{margin-top:2px}
+</style>
 @if($investments->isNotEmpty())
     <section class="invest-panel">
         <div class="invest-panel-head"><h2>My active investments</h2></div>
         @if($investments->isEmpty())
             <div class="invest-empty">No investment has been activated yet. An application becomes active only after payment verification, application approval and admin activation.</div>
         @else
-        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>PRINCIPAL LOCKED</th><th>APPROVED ROI RATE</th><th>PROFIT EVERY</th><th>PROJECTED PROFIT</th><th>PROFIT PAID</th><th>MATURITY</th><th>STATUS</th><th>UPGRADE</th></tr></thead><tbody>
+        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>PRINCIPAL LOCKED</th><th>APPROVED ROI RATE</th><th>PROFIT EVERY</th><th>PROJECTED PROFIT</th><th>PROFIT PAID</th><th>MATURITY</th><th>STATUS</th></tr></thead><tbody>
         @foreach($investments as $investment)
             @php($investmentTerms = json_decode($investment->terms_snapshot, true) ?: [])
             <tr><td><strong>{{ $investmentTerms['package_name'] ?? $investment->package_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">#{{ $investment->id }}</small></td>
@@ -184,32 +252,11 @@
             <td>{{ ($formatInvestmentNumber)($investment->period_roi_percent) }}%</td><td>Every {{ $investment->profit_period_days }} days</td>
             <td>$ {{ ($formatInvestmentNumber)($investment->total_profit_due) }}</td><td>$ {{ ($formatInvestmentNumber)($investment->total_profit_paid) }}</td>
             <td>{{ \Illuminate\Support\Carbon::parse($investment->matures_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $investment->status }}">{{ str_replace("_", " ", $investment->status) }}</span></td>
-            <td>
-                @if($investment->status === 'active')
-                <details class="invest-upgrade-details"><summary>Upgrade plan</summary>
-                    <form method="POST" enctype="multipart/form-data" action="{{ route('investments.upgrade', $investment->id) }}" class="invest-upgrade-form">
-                        @csrf
-                        <p>REAL Wallet available: <strong>USD {{ ($formatInvestmentNumber)($realWalletBalance) }}</strong>. Wallet funds are applied first; crypto is required only for any remaining balance.</p>
-                        <label>New package<select name="package_id" required><option value="">Choose a higher package</option>
-                            @foreach($packages as $upgradePackage)
-                            <option value="{{ $upgradePackage->id }}" data-min="{{ $upgradePackage->min_amount_usd }}" data-max="{{ $upgradePackage->max_amount_usd }}" data-roi="{{ $upgradePackage->roi_max_percent }}">{{ $upgradePackage->name }} · USD {{ number_format((float)$upgradePackage->min_amount_usd,2) }}–{{ number_format((float)$upgradePackage->max_amount_usd,2) }} · up to {{ $upgradePackage->roi_max_percent }}%</option>
-                            @endforeach
-                        </select></label>
-                        <label>New total principal (USD)<input name="target_principal" type="number" min="{{ (float)$investment->principal_amount + 0.01 }}" data-current="{{ $investment->principal_amount }}" step="0.01" required></label>
-                        <div class="invest-upgrade-calculation">Select a package and enter the new total principal.</div>
-                        <label>Crypto network, if needed<select name="method_id"><option value="">Select network</option>
-                            @foreach($depositMethods as $upgradeMethod)<option value="{{ $upgradeMethod->id }}">{{ strtoupper($upgradeMethod->asset) }} · {{ $upgradeMethod->network }}</option>@endforeach
-                        </select></label>
-                        <label>Crypto amount sent<input name="asset_amount" type="number" min="0.00000001" step="0.00000001"></label>
-                        <label>Crypto payment screenshot<input name="payment_screenshot" type="file" accept="image/jpeg,image/png,image/webp"></label>
-                        <small>Crypto proof is required only when the REAL Wallet cannot cover the full upgrade difference. Wallet-only upgrades activate automatically when an already reconciled profit reserve can fund the new schedule; crypto-funded upgrades await admin verification. Returns are not guaranteed.</small>
-                        <label class="invest-check"><input type="checkbox" name="terms_accepted" value="1" required><span>I accept the selected package terms and understand the upgrade changes future payout terms and maturity.</span></label>
-                        <button type="submit" class="invest-btn">Submit upgrade request</button>
-                    </form>
-                </details>
-                @else — @endif
-            </td></tr>
+            </tr>
         @endforeach
+        </tbody></table></div>
+        @endif
+    </section>
         </tbody></table></div>
         @endif
     </section>
