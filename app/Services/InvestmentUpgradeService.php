@@ -200,7 +200,8 @@ class InvestmentUpgradeService
             [$whole, $fraction] = array_pad(explode('.', $roi, 2), 2, '');
             $roiNumerator = ((int) $whole * 10000) + (int) str_pad($fraction, 4, '0');
             $principalUnits = Decimal::units((string) $upgrade->target_principal);
-            $periodProfitUnits = intdiv($principalUnits * $roiNumerator, 1000000);
+            $periodProfitUnits = intdiv($principalUnits, 1000000) * $roiNumerator
+                + intdiv(($principalUnits % 1000000) * $roiNumerator, 1000000);
             if ($periodProfitUnits <= 0 || $periodProfitUnits > intdiv(999999999999999999, $periodCount)) {
                 throw new RuntimeException('The revised profit obligation exceeds supported ledger precision.');
             }
@@ -312,8 +313,8 @@ class InvestmentUpgradeService
             $profitPayable = $ledger->system('INVESTMENT_PROFIT_PAYABLE', 'USD', 'credit');
             $ledger->post('investment-upgrade:'.$upgradeId.':profit-obligation',
                 'Recognize revised future profit obligation for upgrade #'.$upgradeId, [
-                    ['account_id' => $profitExpense, 'side' => 'debit', 'amount' => $periodProfit],
-                    ['account_id' => $profitPayable, 'side' => 'credit', 'amount' => $periodProfit],
+                    ['account_id' => $profitExpense, 'side' => 'debit', 'amount' => Decimal::fromUnits($newProfitUnits)],
+                    ['account_id' => $profitPayable, 'side' => 'credit', 'amount' => Decimal::fromUnits($newProfitUnits)],
                 ], ['upgrade_id' => $upgradeId, 'investment_id' => $investment->id, 'period_count' => $periodCount, 'roi' => $roi]);
             for ($sequence = 1; $sequence <= $periodCount; $sequence++) {
                 $payoutId = DB::table('investment_payouts')->insertGetId([
