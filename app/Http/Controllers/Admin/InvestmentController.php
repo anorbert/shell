@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\InvestmentClientNotificationService;
 use App\Support\Decimal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -183,7 +184,7 @@ class InvestmentController extends Controller
         return back()->with('status', 'Investment package updated.');
     }
 
-    public function review(Request $request, int $application)
+    public function review(Request $request, int $application, InvestmentClientNotificationService $notifications)
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['accepted', 'rejected'])],
@@ -239,6 +240,16 @@ class InvestmentController extends Controller
             return back()->withErrors(['application' => $exception->getMessage()]);
         }
 
+        $record = DB::table('investment_applications')->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
+            ->where('investment_applications.id', $application)->select('investment_applications.*', 'investment_packages.name as package_name')->first();
+        if ($record && ($client = \App\Models\User::find($record->user_id))) {
+            $decision = $data['status'];
+            $notifications->notify($client, 'investment-application-decision:'.$application, 'Investment application '.$decision,
+                'Your investment application INV-APP-'.$application.' for '.$record->package_name.' ($'.$record->amount_usd.' USD) was '.$decision.'. Administrator note: '.$data['admin_note'],
+                ['application_reference' => 'INV-APP-'.$application, 'package' => (string) $record->package_name, 'amount_usd' => (string) $record->amount_usd, 'decision' => $decision, 'reason' => (string) $data['admin_note']]
+            );
+        }
+
         return back()->with('status', 'Application marked '.$data['status'].'. No funds or investment returns were transferred.');
     }
 
@@ -247,7 +258,8 @@ class InvestmentController extends Controller
         int $application,
         \App\Services\InvestmentLifecycleService $lifecycle,
         \App\Services\LedgerService $ledger,
-        \App\Services\InvestmentFundingService $funding
+        \App\Services\InvestmentFundingService $funding,
+        InvestmentClientNotificationService $notifications
     ) {
         $data = $request->validate([
             'period_roi_percent' => ['required', 'string', 'regex:/^\\d+(?:\\.\\d{1,4})?$/'],
@@ -262,14 +274,24 @@ class InvestmentController extends Controller
             return back()->withErrors(['activation' => $exception->getMessage()]);
         }
 
+        $record = DB::table('investments')->join('investment_applications', 'investment_applications.id', '=', 'investments.application_id')
+            ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
+            ->where('investments.id', $investmentId)->select('investments.*', 'investment_applications.user_id', 'investment_packages.name as package_name')->first();
+        if ($record && ($client = \App\Models\User::find($record->user_id))) {
+            $notifications->notify($client, 'investment-activated:'.$investmentId, 'Investment activated',
+                'Investment INV-'.$investmentId.' is active with principal $'.$record->principal_amount.' USD, ROI '.$record->period_roi_percent.'% every '.$record->profit_period_days.' days, and maturity on '.$record->matures_at.'.',
+                ['investment_reference' => 'INV-'.$investmentId, 'package' => (string) $record->package_name, 'principal_usd' => (string) $record->principal_amount, 'approved_roi_percent' => (string) $record->period_roi_percent, 'payout_frequency' => 'Every '.(int) $record->profit_period_days.' days', 'lock_period_days' => (int) $record->principal_lock_days, 'maturity_date' => (string) $record->matures_at]
+            );
+        }
+
         return back()->with('status', 'Investment #'.$investmentId.' activated. The investment schedule has been generated. Wallet credits remain subject to the production approval gates.');
     }
 
 
-    public function activateUpgrade(Request $request, int $upgrade, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger)
+    public function activateUpgrade(Request $request, int $upgrade, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger, InvestmentClientNotificationService $notifications)
     {
         try {
-            $investmentId = $upgrades->activate($upgrade, $request->user(), $ledger);
+            $investmentId = $upgrades->activate($upgrade, $request->user(), $ledger, $notifications);
         } catch (RuntimeException $exception) {
             return back()->withErrors(['upgrade' => $exception->getMessage()]);
         }
@@ -431,7 +453,7 @@ class InvestmentController extends Controller
         return back()->with('status', 'External crypto refund recorded and the unactivated request rejected. Any reserved REAL Wallet contribution for the upgrade has also been returned.');
     }
 
-    public function reviewDeposit(Request $request, int $deposit, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger)
+    public function reviewDeposit(Request $request, int $deposit, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger, InvestmentClientNotificationService $notifications)
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'rejected'])],
@@ -542,6 +564,25 @@ class InvestmentController extends Controller
             }, 3);
         } catch (RuntimeException $exception) {
             return back()->withErrors(['deposit' => $exception->getMessage()]);
+        }
+
+        $depositRecord = DB::table('investment_deposits')->where('id', $deposit)->first();
+        $applicationRecord = $depositRecord ? DB::table('investment_applications')->where('id', $depositRecord->investment_application_id)->first() : null;
+        if ($applicationRecord && !empty($applicationRecord->investment_upgrade_id)) {
+            $upgradeRecord = DB::table('investment_upgrades')->where('id', $applicationRecord->investment_upgrade_id)->first();
+            $client = $depositRecord ? \App\Models\User::find($depositRecord->user_id) : null;
+            if ($upgradeRecord && $client) {
+                $confirmed = $data['status'] === 'confirmed';
+                $walletReleased = !empty($upgradeRecord->wallet_release_transaction_id);
+                $nextSteps = $confirmed
+                    ? 'The external contribution is verified. Your upgrade is now awaiting administrator activation.'
+                    : ($walletReleased ? 'The external contribution was rejected. Your reserved REAL Wallet contribution has been returned. Submit a new upgrade request if you still wish to proceed.' : 'The external contribution was rejected. No crypto amount was credited. Contact support for the next steps.');
+                $notifications->notify($client, 'investment-upgrade-deposit-review:'.$deposit,
+                    $confirmed ? 'Upgrade deposit confirmed' : 'Upgrade deposit rejected',
+                    'The external deposit for upgrade UPG-'.$upgradeRecord->id.' was '.($confirmed ? 'confirmed' : 'rejected').'. '.$nextSteps,
+                    ['upgrade_reference' => 'UPG-'.$upgradeRecord->id, 'verification_result' => $confirmed ? 'confirmed' : 'rejected', 'verified_amount_usd' => $depositRecord->verified_amount_usd ? (string) $depositRecord->verified_amount_usd : null, 'asset' => (string) $depositRecord->asset, 'network' => (string) $depositRecord->network, 'transaction_hash' => $depositRecord->transaction_hash, 'wallet_contribution_usd' => (string) $upgradeRecord->wallet_amount, 'wallet_contribution_released' => $walletReleased, 'next_steps' => $nextSteps]
+                );
+            }
         }
 
         return back()->with('status', $data['status'] === 'confirmed'
