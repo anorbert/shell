@@ -11,7 +11,7 @@ use Illuminate\Console\Command;
 class ProcessInvestmentPayouts extends Command
 {
     protected $signature = 'investments:process-payouts';
-    protected $description = 'Settle due, funded investment payouts after all production safety gates pass';
+    protected $description = 'Process due investment payouts after all production safety gates pass';
 
     public function handle(
         InvestmentLifecycleService $investments,
@@ -48,9 +48,9 @@ class ProcessInvestmentPayouts extends Command
                         'payout_type' => $payout->payout_type,
                         'scheduled_due_at' => $payout->due_at,
                         'current_status' => $payout->status,
-                        'blocker' => $payout->status === 'reserved'
-                            ? 'Reserved payout was not settled; processor will retry on its next run.'
-                            : 'Payout cannot be credited until its required funding reservation and production approvals are complete.',
+                        'blocker' => $gates->allEnabled()
+                            ? ($payout->failure_reason ?: 'Payout remains overdue and will be retried by the normal processor.')
+                            : 'One or more production settlement approval gates remain disabled.',
                         'checked_at' => now()->toDateTimeString(),
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
@@ -59,7 +59,7 @@ class ProcessInvestmentPayouts extends Command
         }
 
         if ($overdue->isNotEmpty()) {
-            $this->warn('Daily payout check found '.$overdue->count().' overdue payout(s). They are audited; eligible reserved payouts are retried by the normal processor.');
+            $this->warn('Daily payout check found '.$overdue->count().' overdue payout(s). They are audited and retried by the normal processor when settlement approvals permit.');
         }
 
 
