@@ -468,7 +468,7 @@ class InvestmentController extends Controller
                 }
             } elseif ($client) {
                 $reason = 'Refund completed before activation: '.$data['admin_note'];
-                $notifications->notify($client, 'investment-application-decision:'.$applicationRecord->id.':rejected, 'Investment application rejected',
+                $notifications->notify($client, 'investment-application-decision:'.$applicationRecord->id.':rejected', 'Investment application rejected',
                     'Your investment application INV-APP-'.$applicationRecord->id.' was rejected because its deposit was refunded before activation. '.$reason,
                     ['application_reference' => 'INV-APP-'.$applicationRecord->id, 'decision' => 'rejected', 'reason' => $reason, 'refunded_amount_usd' => (string) $data['refund_amount_usd'], 'refund_transaction_hash' => strtolower($data['transaction_hash'])]
                 );
