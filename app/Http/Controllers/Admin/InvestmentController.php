@@ -244,7 +244,7 @@ class InvestmentController extends Controller
             ->where('investment_applications.id', $application)->select('investment_applications.*', 'investment_packages.name as package_name')->first();
         if ($record && ($client = \App\Models\User::find($record->user_id))) {
             $decision = $data['status'];
-            $notifications->notify($client, 'investment-application-decision:'.$application, 'Investment application '.$decision,
+            $notifications->notify($client, 'investment-application-decision:'.$application.':'.$decision, 'Investment application '.$decision,
                 'Your investment application INV-APP-'.$application.' for '.$record->package_name.' ($'.$record->amount_usd.' USD) was '.$decision.'. Administrator note: '.$data['admin_note'],
                 ['application_reference' => 'INV-APP-'.$application, 'package' => (string) $record->package_name, 'amount_usd' => (string) $record->amount_usd, 'decision' => $decision, 'reason' => (string) $data['admin_note']]
             );
@@ -461,14 +461,14 @@ class InvestmentController extends Controller
                     $nextSteps = $walletReleased
                         ? 'The external crypto contribution was refunded and the reserved REAL Wallet contribution was returned. Submit a new upgrade request if you still wish to proceed.'
                         : 'The external crypto contribution was refunded. No crypto amount was credited to a trading wallet. Contact support for the next steps.';
-                    $notifications->notify($client, 'investment-upgrade-deposit-review:'.$deposit, 'Upgrade deposit rejected',
+                    $notifications->notify($client, 'investment-upgrade-deposit-review:'.$deposit.':refunded, 'Upgrade deposit rejected',
                         'The external deposit for upgrade UPG-'.$upgradeRecord->id.' was refunded before activation. '.$nextSteps,
                         ['upgrade_reference' => 'UPG-'.$upgradeRecord->id, 'verification_result' => 'rejected_refunded', 'refunded_amount_usd' => (string) $data['refund_amount_usd'], 'asset' => (string) $depositRecord->asset, 'network' => (string) $depositRecord->network, 'refund_transaction_hash' => strtolower($data['transaction_hash']), 'wallet_contribution_usd' => (string) $upgradeRecord->wallet_amount, 'wallet_contribution_released' => $walletReleased, 'next_steps' => $nextSteps]
                     );
                 }
             } elseif ($client) {
                 $reason = 'Refund completed before activation: '.$data['admin_note'];
-                $notifications->notify($client, 'investment-application-decision:'.$applicationRecord->id, 'Investment application rejected',
+                $notifications->notify($client, 'investment-application-decision:'.$applicationRecord->id.':rejected, 'Investment application rejected',
                     'Your investment application INV-APP-'.$applicationRecord->id.' was rejected because its deposit was refunded before activation. '.$reason,
                     ['application_reference' => 'INV-APP-'.$applicationRecord->id, 'decision' => 'rejected', 'reason' => $reason, 'refunded_amount_usd' => (string) $data['refund_amount_usd'], 'refund_transaction_hash' => strtolower($data['transaction_hash'])]
                 );
@@ -602,7 +602,7 @@ class InvestmentController extends Controller
                 $nextSteps = $confirmed
                     ? 'The external contribution is verified. Your upgrade is now awaiting administrator activation.'
                     : ($walletReleased ? 'The external contribution was rejected. Your reserved REAL Wallet contribution has been returned. Submit a new upgrade request if you still wish to proceed.' : 'The external contribution was rejected. No crypto amount was credited. Contact support for the next steps.');
-                $notifications->notify($client, 'investment-upgrade-deposit-review:'.$deposit,
+                $notifications->notify($client, 'investment-upgrade-deposit-review:'.$deposit.':'.($confirmed ? 'confirmed' : 'rejected'),
                     $confirmed ? 'Upgrade deposit confirmed' : 'Upgrade deposit rejected',
                     'The external deposit for upgrade UPG-'.$upgradeRecord->id.' was '.($confirmed ? 'confirmed' : 'rejected').'. '.$nextSteps,
                     ['upgrade_reference' => 'UPG-'.$upgradeRecord->id, 'verification_result' => $confirmed ? 'confirmed' : 'rejected', 'verified_amount_usd' => $depositRecord->verified_amount_usd ? (string) $depositRecord->verified_amount_usd : null, 'asset' => (string) $depositRecord->asset, 'network' => (string) $depositRecord->network, 'transaction_hash' => $depositRecord->transaction_hash, 'wallet_contribution_usd' => (string) $upgradeRecord->wallet_amount, 'wallet_contribution_released' => $walletReleased, 'next_steps' => $nextSteps]
