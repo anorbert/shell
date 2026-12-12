@@ -2720,6 +2720,9 @@
                 hasPositionPrice = false,
                 positionPricePollBusy = false;
             const positionPriceCache = new Map();
+            // Keep the latest chart quote even when it arrives before the trade
+            // details request completes and activePosition has been assigned.
+            const latestMarketPriceBySymbol = new Map();
             const money = (value) => new Intl.NumberFormat(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
@@ -2841,10 +2844,21 @@
 
             }
             window.addEventListener('shell:market-price', event => {
-                if (!activePosition || event.detail?.symbol !== activePosition.symbol) return;
-                const source = event.detail?.source;
-                if (source === 'websocket' || source === 'public-http') {
-                    updatePositionPrice(event.detail.price, source, Number(event.detail.receivedAt) || Date.now());
+                const detail = event.detail || {};
+                const source = detail.source;
+                const price = Number(detail.price);
+                if (!detail.symbol || !Number.isFinite(price) || price <= 0
+                    || (source !== 'websocket' && source !== 'public-http')) return;
+
+                const quote = {
+                    price: String(detail.price),
+                    source,
+                    receivedAt: Number(detail.receivedAt) || Date.now()
+                };
+                latestMarketPriceBySymbol.set(detail.symbol, quote);
+
+                if (activePosition && detail.symbol === activePosition.symbol) {
+                    updatePositionPrice(quote.price, quote.source, quote.receivedAt);
                 }
             });
 
@@ -3093,7 +3107,8 @@
                     if (activePosition.status === 'open') chartEntryPositions.set(String(activePosition.id), activePosition);
                     else chartEntryPositions.delete(String(activePosition.id));
                     if (candles.length) draw();
-                    const cachedPositionPrice = positionPriceCache.get(String(activePosition.id));
+                    const cachedPositionPrice = positionPriceCache.get(String(activePosition.id))
+                        || latestMarketPriceBySymbol.get(activePosition.symbol);
                     positionSettlementInFlight = false;
                     if (positionSettlementRetryTimer) { window.clearTimeout(positionSettlementRetryTimer); positionSettlementRetryTimer = null; }
                     const resultHero = document.getElementById('position-result-hero');
@@ -3139,9 +3154,11 @@
                     }
 
                     updatePositionClock();
-                    // Prime the modal only when the chart stream has not delivered
-                    // a recent update. The HTTP read is one small recovery request.
-                    if (Date.now() - lastStreamMessageAt > 2500) pollPublicTicker(activePosition.symbol);
+                    // Chart updates received before the trade-details request
+                    // completed are cached above. If none is available for this
+                    // position, request a fresh indicative quote immediately; a
+                    // recent chart tick alone must never suppress the modal's first price.
+                    if (!hasPositionPrice) pollPublicTicker(activePosition.symbol);
                     schedulePositionPricePoll(0);
                     if (positionPollTimer) window.clearInterval(positionPollTimer);
                     if (positionClockTimer) window.clearInterval(positionClockTimer);
