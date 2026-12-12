@@ -17,15 +17,13 @@ class ProcessInvestmentPayouts extends Command
         InvestmentLifecycleService $investments,
         InvestmentFundingService $funding,
         LedgerService $ledger,
-        ManualWalletService $notifications
+        ManualWalletService $notifications,
+        \App\Services\InvestmentSettlementGateService $gates
     ): int {
         $processed = $investments->processDuePayouts($ledger, $funding, $notifications);
         $this->info("Investment payout rows settled: {$processed}");
 
-        if (!$processed && (!config('shell.investments.payouts_enabled')
-            || !config('shell.investments.legal_approval')
-            || !config('shell.investments.funding_reconciled')
-            || !config('shell.investments.ledger_signoff'))) {
+        if (!$processed && !$gates->allEnabled()) {
             $this->comment('Settlement remains disabled because one or more production safety gates are not approved.');
         }
 
