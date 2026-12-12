@@ -305,6 +305,10 @@ class InvestmentUpgradeService
                 'roi_per_period' => $roi, 'effective_at' => $activatedAt->toDateTimeString(),
             ]]);
             $investmentTerms['package_name'] = $terms['package_name'] ?? 'Updated package';
+            $investmentTerms['roi_min_percent_at_application'] = (string) ($terms['roi_min_percent'] ?? '0');
+            $investmentTerms['roi_max_percent_at_application'] = $roi;
+            $investmentTerms['period_count'] = $periodCount;
+            $investmentTerms['period_profit'] = $periodProfit;
             DB::table('investments')->where('id', $investment->id)->update([
                 'principal_amount' => $upgrade->target_principal, 'principal_lock_days' => $lockDays,
                 'profit_period_days' => $periodDays, 'period_roi_percent' => $roi,
