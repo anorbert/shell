@@ -168,6 +168,9 @@ class InvestmentController extends Controller
                 if (!$applicationRow || $applicationRow->status !== 'pending') {
                     throw new RuntimeException('This application has already been reviewed. Refresh the queue.');
                 }
+                if (!empty($applicationRow->investment_upgrade_id)) {
+                    throw new RuntimeException('Upgrade balance applications must be processed through the dedicated investment upgrade workflow.');
+                }
 
                 $deposit = DB::table('investment_deposits')
                     ->where('investment_application_id', $application)
