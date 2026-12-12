@@ -14,7 +14,7 @@
 <div class="invest-admin">
     @if(session('status'))<div class="ia-flash">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="ia-errors">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
-    <div class="ia-toolbar"><div class="ia-section-kicker">Investment operations overview</div><nav class="ia-jumps" aria-label="Investment sections"><a href="#ia-packages">Packages</a><a href="#ia-deposits">Deposits</a><a href="#ia-applications">Applications</a><a href="#ia-register">Investments</a><a href="#ia-payouts">Payout schedule</a></nav></div>
+    <div class="ia-toolbar"><div class="ia-section-kicker">Investment operations overview</div><nav class="ia-jumps" aria-label="Investment sections"><a href="#ia-packages">Packages</a><a href="#ia-deposits">Deposits</a><a href="#ia-upgrades">Upgrades</a><a href="#ia-applications">Applications</a><a href="#ia-register">Investments</a><a href="#ia-payouts">Payout schedule</a></nav></div>
     <div class="ia-stats">
         <article class="ia-stat"><small>TOTAL APPLICATIONS</small><strong>{{ number_format((int)$stats->total) }}</strong><span>All client submissions</span></article>
         <article class="ia-stat"><small>PENDING REVIEW</small><strong>{{ number_format((int)$stats->pending) }}</strong><span>Awaiting admin decision</span></article>
@@ -202,6 +202,40 @@
                 </td></tr>
         @empty<tr><td colspan="8" class="invest-empty">No payout schedule generated.</td></tr>@endforelse
         </tbody></table></div><div style="padding:12px 16px">{{ $payouts->links() }}</div>
+    </section>
+
+
+    <section class="ia-panel" id="ia-upgrades">
+        <div class="ia-head"><h2>Investment upgrade requests</h2><p>Wallet contributions are reserved in the REAL Wallet ledger. External crypto must be confirmed against the exact remaining amount. Upgrade ROI is fixed automatically at the new package maximum; administrators cannot override it.</p></div>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT / INVESTMENT</th><th>PACKAGE CHANGE</th><th>PRINCIPAL CHANGE</th><th>FUNDING SPLIT</th><th>STATUS</th><th>ADMIN ACTION</th></tr></thead><tbody>
+        @forelse($upgrades as $upgrade)
+            <tr>
+                <td><strong>{{ $upgrade->client_name }}</strong><small class="ia-subtle">{{ $upgrade->client_email }} · Investment #{{ $upgrade->investment_id }} · Upgrade #{{ $upgrade->id }}</small></td>
+                <td>{{ $upgrade->old_package_name }} → <strong>{{ $upgrade->new_package_name }}</strong><small class="ia-subtle">New ROI: {{ $upgrade->new_period_roi_percent }}% per {{ $upgrade->new_profit_period_days }} days (package maximum)</small></td>
+                <td>USD {{ number_format((float)$upgrade->previous_principal,2) }} → USD {{ number_format((float)$upgrade->target_principal,2) }}<small class="ia-subtle">Difference: USD {{ number_format((float)$upgrade->upgrade_amount,2) }}</small></td>
+                <td>REAL Wallet: USD {{ number_format((float)$upgrade->wallet_amount,2) }}<small class="ia-subtle">Crypto remainder: USD {{ number_format((float)$upgrade->external_amount,2) }}</small>
+                    @if($upgrade->external_amount > 0)<small class="ia-subtle">Deposit #{{ $upgrade->upgrade_deposit_id }} · {{ $upgrade->upgrade_deposit_status ?: 'Not submitted' }} · verified USD {{ $upgrade->upgrade_verified_amount ?: '—' }}</small>@endif
+                </td>
+                <td><span class="ia-status {{ $upgrade->status }}">{{ str_replace('_',' ',$upgrade->status) }}</span></td>
+                <td>
+                    @if($upgrade->status === 'pending_admin_activation')
+                    <form method="POST" action="{{ route('admin.investments.upgrades.activate', $upgrade->id) }}" class="ia-review" onsubmit="return confirm('Activate this upgrade on the existing investment and replace future payout terms?')">
+                        @csrf
+                        <label class="ia-field">Company profit reserve
+                            <select name="profit_reconciliation_id" required><option value="">Select profit reserve</option>
+                                @foreach($profitFundingOptions as $profitOption)<option value="{{ $profitOption->id }}">{{ $profitOption->reference }} · USD {{ number_format((float)$profitOption->available_amount,2) }} available</option>@endforeach
+                            </select>
+                        </label>
+                        <textarea name="admin_note" minlength="10" maxlength="2000" placeholder="Record activation verification" required></textarea>
+                        <button class="ia-btn" type="submit" {{ $profitFundingOptions->isEmpty() ? 'disabled' : '' }}>Activate upgrade</button>
+                    </form>
+                    @elseif($upgrade->status === 'pending_funding')
+                        <span class="ia-subtle">Waiting for the exact crypto remainder to be verified. Reject the linked deposit in the deposit queue to release the wallet hold.</span>
+                    @endif
+                </td>
+            </tr>
+        @empty<tr><td colspan="6" class="ia-empty">No pending upgrade requests.</td></tr>@endforelse
+        </tbody></table></div>
     </section>
 
     <section class="ia-panel" id="ia-applications">
