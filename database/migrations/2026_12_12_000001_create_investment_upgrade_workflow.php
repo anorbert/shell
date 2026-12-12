@@ -8,6 +8,12 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::table('investment_treasury_reconciliations', function (Blueprint $table): void {
+            $table->foreignId('investment_id')->nullable()->after('deposit_id')->constrained('investments')->restrictOnDelete();
+        });
+        Schema::table('investment_treasury_reconciliations', function (Blueprint $table): void {
+            $table->dropConstrainedForeignId('investment_id');
+        });
         Schema::table('investment_applications', function (Blueprint $table): void {
             $table->unsignedBigInteger('investment_upgrade_id')->nullable()->unique()->after('user_id');
             $table->index(['investment_upgrade_id', 'status'], 'investment_applications_upgrade_status_idx');
