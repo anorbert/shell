@@ -681,15 +681,8 @@ test('server modal price endpoint rejects unsupported symbols', function () {
         ->assertJsonPath('message', 'Unsupported market symbol.');
 });
 
-test('server modal price refresh lock limits provider calls for a stale symbol', function () {
-    Http::fake([
-        'api.binance.com/api/v3/ticker/price*' => Http::response([
-            'symbol' => 'BTCUSDT',
-            'price' => '91234.56000000',
-        ], 200),
-    ]);
-
-    Cache::flush();
+test('server modal price returns the latest stored quote immediately without waiting for the provider', function () {
+    Http::fake();
     $user = User::factory()->create();
     $user->markEmailAsVerified();
     $staleAt = now('UTC')->subSeconds(10);
@@ -703,31 +696,23 @@ test('server modal price refresh lock limits provider calls for a stale symbol',
         'updated_at' => $staleAt,
     ]);
 
-    // Simulate another worker currently refreshing this symbol. This request
-    // must not start a second provider call while the distributed lock is held.
-    $heldLock = Cache::lock('market-price-refresh:BTCUSDT', 10);
-    expect($heldLock->get())->toBeTrue();
-
-    $this->actingAs($user)->getJson('/markets/price?symbol=BTCUSDT')->assertStatus(503);
-    Http::assertNothingSent();
-    $heldLock->release();
-
-    $first = $this->getJson('/markets/price?symbol=BTCUSDT')
+    $response = $this->actingAs($user)->getJson('/markets/price?symbol=BTCUSDT')
         ->assertOk()
         ->assertJsonPath('symbol', 'BTCUSDT')
-        ->assertJsonPath('price', '91234.56');
-    $this->getJson('/markets/price?symbol=BTCUSDT')
-        ->assertOk()
-        ->assertJsonPath('price', '91234.56');
+        ->assertJsonPath('price', '90000.000000000000')
+        ->assertJsonPath('is_fresh', false)
+        ->assertJsonPath('source', 'server_snapshot');
 
-    Http::assertSentCount(1);
-    expect($first->json('captured_at'))->toBeString();
+    Http::assertNothingSent();
+    expect($response->json('captured_at'))->toBeString()
+        ->and($response->json('age_seconds'))->toBeGreaterThanOrEqual(10);
 });
-test('position modal never restores the waiting placeholder after receiving a price', function () {
+test('position modal labels stored quotes as indicative and displays their age', function () {
     $view = file_get_contents(resource_path('views/client/trading.blade.php'));
 
     expect($view)->toContain('hasPositionPrice = true;')
         ->and($view)->toContain("if (!hasPositionPrice) setPositionText('position-current-price', 'Waiting for live price…');")
-        ->and($view)->toContain("source === 'websocket' ? 'LIVE MARKET PRICE' : 'SERVER MARKET PRICE · INDICATIVE'")
+        ->and($view)->toContain("'Last known price') + ' · ' + age + 's old'")
+        ->and($view)->toContain("'SERVER SNAPSHOT · INDICATIVE'")
         ->and($view)->toContain("detail: { symbol: marketSelect.value, price: value, source: 'websocket' }");
 });
