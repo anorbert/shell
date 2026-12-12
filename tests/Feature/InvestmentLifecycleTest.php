@@ -514,7 +514,7 @@ test('upgrade activation safely repairs a missing principal reconciliation from 
         'sort_order' => 20,
     ]);
 
-    $upgrades = app(\\App\\Services\\InvestmentUpgradeService::class);
+    $upgrades = app(\App\Services\InvestmentUpgradeService::class);
     $upgradeId = $upgrades->create($client, $investmentId, $newPackageId, '3000.00000000', null, $ledger);
 
     DB::table('investment_treasury_reconciliations')->where('id', $originalReconciliation->id)
