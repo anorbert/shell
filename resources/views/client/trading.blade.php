@@ -2078,6 +2078,9 @@
                         setText('position-price-move', 'Live feed delayed · switching to backup price feed.');
                     }
                     try { socket.close(); } catch (_) {}
+                    // Start the lightweight HTTP backup immediately; do not wait
+                    // for the alternate WebSocket host to fail as well.
+                    schedulePublicTickerFallback(symbol, generation);
                 }, 8000);
             }
 
@@ -2160,7 +2163,7 @@
                 if (generation !== streamGeneration || tickerFallbackTimer) return;
                 tickerFallbackTimer = window.setTimeout(async () => {
                     tickerFallbackTimer = null;
-                    if (generation !== streamGeneration || !marketSelect.value || marketSelect.value !== symbol) return;
+                    if (generation !== streamGeneration || document.hidden || !marketSelect.value || marketSelect.value !== symbol) return;
                     if (!liveSocket || liveSocket.readyState !== WebSocket.OPEN) {
                         await pollPublicTicker(symbol);
                         schedulePublicTickerFallback(symbol, generation);
@@ -2233,7 +2236,7 @@
             // HTTP ticker reads are a bounded recovery path only; they never authorize
             // a trade or settlement.
             async function pollPublicTicker(requestedSymbol = marketSelect.value) {
-                if (tickerFallbackBusy || !requestedSymbol || marketSelect.value !== requestedSymbol) return;
+                if (document.hidden || tickerFallbackBusy || !requestedSymbol || marketSelect.value !== requestedSymbol) return;
                 const symbol = requestedSymbol;
                 tickerFallbackBusy = true;
                 const query = new URLSearchParams({ symbol });
@@ -3136,9 +3139,9 @@
                     }
 
                     updatePositionClock();
-                    // Prime the modal from the same lightweight public ticker backup
-                    // used when WebSocket is unavailable; this is indicative only.
-                    pollPublicTicker(activePosition.symbol);
+                    // Prime the modal only when the chart stream has not delivered
+                    // a recent update. The HTTP read is one small recovery request.
+                    if (Date.now() - lastStreamMessageAt > 2500) pollPublicTicker(activePosition.symbol);
                     schedulePositionPricePoll(0);
                     if (positionPollTimer) window.clearInterval(positionPollTimer);
                     if (positionClockTimer) window.clearInterval(positionClockTimer);
