@@ -155,14 +155,31 @@ class InvestmentUpgradeService
                 ], JSON_THROW_ON_ERROR), 'created_at' => now(),
             ]);
 
+            // Wallet-only upgrades activate immediately when an existing admin-reconciled
+            // company profit reserve can cover the entire revised schedule. Otherwise the
+            // wallet contribution remains safely held for administrator review.
+            if ($externalUnits === 0) {
+                $approvedReserve = DB::table('investment_treasury_reconciliations')
+                    ->where('source_type', 'company_profit_reserve')->where('status', 'active')
+                    ->whereNotNull('verified_by')->latest('verified_at')->first();
+                $reserveVerifier = $approvedReserve ? User::query()->find($approvedReserve->verified_by) : null;
+                if ($approvedReserve && $reserveVerifier) {
+                    try {
+                        $this->activate($upgradeId, $reserveVerifier, (int) $approvedReserve->id, $ledger, app(InvestmentFundingService::class), true);
+                    } catch (RuntimeException $exception) {
+                        // Leave the request pending; the admin queue can select an adequate reserve.
+                    }
+                }
+            }
+
             return $upgradeId;
         }, 3);
     }
 
 
-    public function activate(int $upgradeId, User $admin, int $profitReconciliationId, LedgerService $ledger, InvestmentFundingService $funding): int
+    public function activate(int $upgradeId, User $admin, int $profitReconciliationId, LedgerService $ledger, InvestmentFundingService $funding, bool $automatic = false): int
     {
-        return DB::transaction(function () use ($upgradeId, $admin, $profitReconciliationId, $ledger, $funding): int {
+        return DB::transaction(function () use ($upgradeId, $admin, $profitReconciliationId, $ledger, $funding, $automatic): int {
             $upgrade = DB::table('investment_upgrades')->where('id', $upgradeId)->lockForUpdate()->first();
             if (!$upgrade || $upgrade->status !== 'pending_admin_activation') {
                 throw new RuntimeException('This upgrade is not fully funded and awaiting activation.');
@@ -363,18 +380,19 @@ class InvestmentUpgradeService
 
             DB::table('investment_upgrades')->where('id', $upgradeId)->update([
                 'status' => 'activated', 'activation_transaction_id' => $activationTx,
-                'reviewed_by' => $admin->id, 'reviewed_at' => now(), 'activated_at' => now(),
+                'reviewed_by' => $automatic ? null : $admin->id, 'reviewed_at' => now(), 'activated_at' => now(),
+                'admin_note' => $automatic ? 'Automatically activated using the reserved REAL Wallet contribution and an existing admin-reconciled profit reserve.' : $upgrade->admin_note,
                 'updated_at' => now(),
             ]);
             DB::table('investment_audit_logs')->insert([
                 'investment_id' => $investment->id, 'application_id' => $upgrade->application_id,
-                'actor_id' => $admin->id, 'event' => 'investment_upgrade_activated',
+                'actor_id' => $automatic ? null : $admin->id, 'event' => 'investment_upgrade_activated',
                 'correlation_id' => 'investment-upgrade:'.$upgradeId,
                 'details' => json_encode([
                     'upgrade_id' => $upgradeId, 'new_principal' => $upgrade->target_principal,
                     'wallet_contribution' => $upgrade->wallet_amount, 'external_contribution' => $upgrade->external_amount,
                     'new_roi' => $roi, 'new_maturity' => $maturesAt->toDateTimeString(),
-                    'principal_reconciliation' => $principalReference,
+                    'principal_reconciliation' => $principalReference, 'activation_mode' => $automatic ? 'automatic_real_wallet' : 'administrator_approved',
                 ], JSON_THROW_ON_ERROR), 'created_at' => now(),
             ]);
             return (int) $investment->id;
