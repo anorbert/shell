@@ -7,6 +7,7 @@ use App\Services\MarketQuoteService;
 use App\Exceptions\MarketDataUnavailableException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use RuntimeException;
