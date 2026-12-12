@@ -92,7 +92,11 @@ class InvestmentController extends Controller
             if ($proofPath) Storage::disk('local')->delete($proofPath);
             throw $exception;
         }
-        return redirect()->route('investments.index')->with('status', 'Upgrade request #'.$upgradeId.' recorded. REAL Wallet funds have been reserved first; any remaining crypto balance must be verified before activation.');
+        $upgradeStatus = DB::table('investment_upgrades')->where('id', $upgradeId)->value('status');
+        $message = $upgradeStatus === 'activated'
+            ? 'Upgrade #'.$upgradeId.' was automatically activated using your REAL Wallet. Your existing investment ID and paid profit history were preserved.'
+            : 'Upgrade request #'.$upgradeId.' recorded. REAL Wallet funds have been reserved first; any remaining crypto balance must be verified before activation.';
+        return redirect()->route('investments.index')->with('status', $message);
     }
 
     public function store(Request $request, \App\Services\PlatformControlService $controls)
