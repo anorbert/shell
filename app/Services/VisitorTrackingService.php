@@ -100,7 +100,7 @@ class VisitorTrackingService
             ], $safeLocation));
 
             if (!$session->country_code && $ipHash) {
-                LookupVisitorLocation::dispatch($sessionId, $ip);
+                $this->queueLocationLookup($sessionId, $ip, $ipHash);
             }
         }
 
