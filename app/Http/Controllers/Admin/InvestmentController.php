@@ -626,9 +626,13 @@ class InvestmentController extends Controller
         try {
             DB::transaction(function () use ($request, $deposit, $data): void {
                 $depositRow = DB::table('investment_deposits')->where('id', $deposit)->lockForUpdate()->first();
-                if (!$depositRow || $depositRow->status !== 'confirmed'
-                    || DB::table('investment_treasury_reconciliations')->where('deposit_id', $deposit)->exists()) {
-                    throw new RuntimeException('This legacy deposit is already reconciled or is not eligible for reconciliation.');
+                if (!$depositRow || $depositRow->status !== 'confirmed') {
+                    throw new RuntimeException('Only a confirmed legacy deposit can be reconciled.');
+                }
+                $existingReconciliation = DB::table('investment_treasury_reconciliations')
+                    ->where('deposit_id', $deposit)->lockForUpdate()->first();
+                if ($existingReconciliation && $existingReconciliation->source_type !== 'investment_principal') {
+                    throw new RuntimeException('This deposit is already linked to a different treasury reconciliation type.');
                 }
 
                 $application = DB::table('investment_applications')->where('id', $depositRow->investment_application_id)->first();
@@ -658,28 +662,52 @@ class InvestmentController extends Controller
                     'reviewed_at' => now(),
                     'updated_at' => now(),
                 ]);
-                DB::table('investment_treasury_reconciliations')->insert([
-                    'source_type' => 'investment_principal',
-                    'deposit_id' => $deposit,
-                    'reference' => 'investment-deposit:'.$deposit,
-                    'amount_usd' => $usd,
-                    'currency' => 'USD',
-                    'status' => 'active',
-                    'admin_note' => $data['admin_note'],
-                    'verified_by' => $request->user()->id,
-                    'verified_at' => now(),
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                $reconciliationReference = $existingReconciliation?->reference ?: 'investment-deposit:'.$deposit;
+                if ($existingReconciliation) {
+                    if ($existingReconciliation->status === 'active'
+                        && Decimal::compare((string) $existingReconciliation->amount_usd, $usd) === 0) {
+                        throw new RuntimeException('This deposit already has an active principal reconciliation matching the verified amount.');
+                    }
+                    DB::table('investment_treasury_reconciliations')->where('id', $existingReconciliation->id)->update([
+                        'source_type' => 'investment_principal',
+                        'investment_id' => null,
+                        'reference' => $reconciliationReference,
+                        'amount_usd' => $usd,
+                        'currency' => 'USD',
+                        'status' => 'active',
+                        'admin_note' => $data['admin_note'],
+                        'verified_by' => $request->user()->id,
+                        'verified_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                } else {
+                    DB::table('investment_treasury_reconciliations')->insert([
+                        'source_type' => 'investment_principal',
+                        'deposit_id' => $deposit,
+                        'investment_id' => null,
+                        'reference' => $reconciliationReference,
+                        'amount_usd' => $usd,
+                        'currency' => 'USD',
+                        'status' => 'active',
+                        'admin_note' => $data['admin_note'],
+                        'verified_by' => $request->user()->id,
+                        'verified_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
                 DB::table('investment_audit_logs')->insert([
                     'application_id' => $application->id,
                     'actor_id' => $request->user()->id,
-                    'event' => 'legacy_principal_reconciled',
+                    'event' => $existingReconciliation ? 'legacy_principal_reconciliation_reverified' : 'legacy_principal_reconciled',
                     'correlation_id' => 'deposit:'.$deposit,
                     'details' => json_encode([
                         'deposit_id' => $deposit, 'transaction_hash' => $hash,
                         'verified_asset_amount' => $asset, 'verified_amount_usd' => $usd,
-                        'reference' => 'investment-deposit:'.$deposit, 'admin_note' => $data['admin_note'],
+                        'reference' => $reconciliationReference,
+                        'previous_reconciliation_status' => $existingReconciliation->status ?? null,
+                        'previous_reconciliation_amount' => $existingReconciliation->amount_usd ?? null,
+                        'admin_note' => $data['admin_note'],
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
                 ]);
