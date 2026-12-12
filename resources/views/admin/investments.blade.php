@@ -35,6 +35,12 @@
                     <small>{{ strtoupper($gate['label']) }}</small>
                     <strong>{{ $gate['enabled'] ? 'ON' : 'OFF' }}</strong>
                     <span>{{ $gate['enabled'] ? 'Deployment flag enabled' : 'Deployment flag disabled' }}</span>
+                    <form method="POST" action="{{ route('admin.investments.settlement-gates.update', $gate['key']) }}" style="margin-top:12px" onsubmit="return confirm('Are you sure you want to {{ $gate['enabled'] ? 'DISABLE' : 'ENABLE' }} {{ $gate['label'] }}? This change will be recorded in the audit log.');">
+                        @csrf
+                        <input type="hidden" name="enabled" value="{{ $gate['enabled'] ? 0 : 1 }}">
+                        <input type="hidden" name="confirm_change" value="1">
+                        <button class="ia-btn {{ $gate['enabled'] ? 'danger' : '' }}" type="submit">{{ $gate['enabled'] ? 'Disable flag' : 'Enable flag' }}</button>
+                    </form>
                 </article>
             @endforeach
         </div></div>
