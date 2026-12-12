@@ -18,6 +18,7 @@ class InvestmentController extends Controller
             ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
             ->leftJoin('investment_deposits', 'investment_deposits.investment_application_id', '=', 'investment_applications.id')
             ->leftJoin('investment_deposit_refunds', 'investment_deposit_refunds.deposit_id', '=', 'investment_deposits.id')
+            ->whereNull('investment_applications.investment_upgrade_id')
             ->where('investment_applications.user_id', $request->user()->id)
             ->select('investment_applications.*', 'investment_packages.name as package_name',
                 'investment_packages.duration_days', 'investment_deposits.status as deposit_status',
@@ -47,6 +48,40 @@ class InvestmentController extends Controller
             $realWalletBalance = \App\Support\Decimal::fromUnits(max(0, $ledger = app(\App\Services\LedgerService::class)->normalBalanceUnits(app(\App\Services\LedgerService::class)->realWallet($request->user(), 'USD'))));
         } catch (\Throwable $exception) { report($exception); }
         return view('client.investments', compact('packages', 'applications', 'depositMethods', 'investments', 'investmentPayouts', 'realWalletBalance'));
+    }
+
+
+    public function upgrade(Request $request, int $investment, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger, \App\Services\PlatformControlService $controls)
+    {
+        if (!$controls->enabled('investment_applications')) {
+            return back()->withErrors(['upgrade' => 'Investment upgrades are temporarily paused by platform operations.']);
+        }
+        $data = $request->validate([
+            'package_id' => ['required', 'integer', 'exists:investment_packages,id'],
+            'target_principal' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,8})?$/'],
+            'method_id' => ['nullable', 'integer', 'exists:crypto_payment_methods,id'],
+            'asset_amount' => ['nullable', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,8})?$/'],
+            'payment_screenshot' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+        $proofPath = null;
+        $externalPayment = null;
+        if ($request->hasFile('payment_screenshot')) {
+            if (!$controls->enabled('deposits')) return back()->withErrors(['upgrade' => 'Crypto deposit submissions are temporarily paused.'])->withInput();
+            if (empty($data['method_id']) || empty($data['asset_amount'])) return back()->withErrors(['upgrade' => 'Select a crypto network and enter the amount transferred.'])->withInput();
+            $proofPath = $request->file('payment_screenshot')->store('investment-proofs', 'local');
+            if (!$proofPath) return back()->withErrors(['upgrade' => 'The payment screenshot could not be saved.'])->withInput();
+            $externalPayment = ['method_id' => (int) $data['method_id'], 'asset_amount' => (string) $data['asset_amount'], 'proof_path' => $proofPath];
+        }
+        try {
+            $upgradeId = $upgrades->create($request->user(), $investment, (int) $data['package_id'], (string) $data['target_principal'], $externalPayment, $ledger);
+        } catch (\RuntimeException $exception) {
+            if ($proofPath) Storage::disk('local')->delete($proofPath);
+            return back()->withErrors(['upgrade' => $exception->getMessage()])->withInput();
+        } catch (\Throwable $exception) {
+            if ($proofPath) Storage::disk('local')->delete($proofPath);
+            throw $exception;
+        }
+        return redirect()->route('investments.index')->with('status', 'Upgrade request #'.$upgradeId.' recorded. REAL Wallet funds have been reserved first; any remaining crypto balance must be verified before activation.');
     }
 
     public function store(Request $request, \App\Services\PlatformControlService $controls)
