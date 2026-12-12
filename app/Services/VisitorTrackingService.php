@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\LookupVisitorLocation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,9 +39,32 @@ class VisitorTrackingService
 
         $sessionFingerprint = hash('sha256', (string) $request->session()->getId());
         $session = DB::table('visitor_sessions')->where('session_fingerprint', $sessionFingerprint)->first();
+        $ip = $request->ip();
+        $ipHash = $this->publicIpHash($ip);
+        $location = [
+            'country_code' => $this->locationValue($request, 'CF-IPCountry', 2),
+            'region' => $this->locationValue($request, 'CF-Region', 120),
+            'city' => $this->locationValue($request, 'CF-IPCity', 120),
+        ];
 
         if (!$session) {
             $agent = (string) $request->userAgent();
+            $knownLocation = $ipHash
+                ? DB::table('visitor_sessions')
+                    ->where('ip_hash', $ipHash)
+                    ->whereNotNull('country_code')
+                    ->orderByDesc('started_at')
+                    ->first(['country_code', 'region', 'city'])
+                : null;
+
+            if (!$location['country_code'] && $knownLocation) {
+                $location = [
+                    'country_code' => $knownLocation->country_code,
+                    'region' => $knownLocation->region,
+                    'city' => $knownLocation->city,
+                ];
+            }
+
             $sessionId = DB::table('visitor_sessions')->insertGetId([
                 'visitor_profile_id' => $profileId,
                 'session_fingerprint' => $sessionFingerprint,
@@ -52,26 +76,32 @@ class VisitorTrackingService
                 'device_type' => $this->deviceType($agent),
                 'browser' => $this->browser($agent),
                 'operating_system' => $this->operatingSystem($agent),
-                'country_code' => $this->locationValue($request, 'CF-IPCountry', 2),
-                'region' => $this->locationValue($request, 'CF-Region', 120),
-                'city' => $this->locationValue($request, 'CF-IPCity', 120),
+                'country_code' => $location['country_code'],
+                'region' => $location['region'],
+                'city' => $location['city'],
+                'ip_hash' => $ipHash,
                 'started_at' => $now,
                 'last_seen_at' => $now,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
+
+            if (!$location['country_code'] && $ipHash && !$knownLocation) {
+                LookupVisitorLocation::dispatch($sessionId, $ip)->onQueue('analytics');
+            }
         } else {
             $sessionId = $session->id;
-            $location = array_filter([
-                'country_code' => $this->locationValue($request, 'CF-IPCountry', 2),
-                'region' => $this->locationValue($request, 'CF-Region', 120),
-                'city' => $this->locationValue($request, 'CF-IPCity', 120),
-            ], fn ($value) => $value !== null);
+            $safeLocation = array_filter($location, fn ($value) => $value !== null);
             DB::table('visitor_sessions')->where('id', $sessionId)->update(array_merge([
                 'exit_path' => substr($request->path(), 0, 500),
                 'last_seen_at' => $now,
                 'updated_at' => $now,
-            ], $location));
+                'ip_hash' => $session->ip_hash ?: $ipHash,
+            ], $safeLocation));
+
+            if (!$session->country_code && $ipHash) {
+                LookupVisitorLocation::dispatch($sessionId, $ip)->onQueue('analytics');
+            }
         }
 
         DB::table('visitor_events')->insert([
@@ -124,10 +154,20 @@ class VisitorTrackingService
         ]);
     }
 
+    private function publicIpHash(?string $ip): ?string
+    {
+        if (!$ip || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return null;
+        }
+
+        return hash('sha256', $ip);
+    }
+
     private function locationValue(Request $request, string $header, int $maxLength): ?string
     {
         $value = trim((string) $request->headers->get($header, ''));
         if ($value === '' || strtoupper($value) === 'XX') return null;
+
         return substr(strip_tags($value), 0, $maxLength);
     }
 
