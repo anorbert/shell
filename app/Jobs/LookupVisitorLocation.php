@@ -25,7 +25,7 @@ class LookupVisitorLocation implements ShouldQueue, ShouldBeEncrypted
 
     public function handle(): void
     {
-        $ipHash = hash('sha256', $this->ip);
+        $ipHash = hash_hmac('sha256', $this->ip, (string) config('app.key'));
 
         try {
             if (!filter_var($this->ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
