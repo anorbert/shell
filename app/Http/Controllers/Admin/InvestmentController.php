@@ -254,20 +254,19 @@ class InvestmentController extends Controller
         \App\Services\InvestmentFundingService $funding
     ) {
         $data = $request->validate([
-            'period_roi_percent' => ['required', 'string', 'regex:/^\d+(?:\.\d{1,4})?$/'],
-            'profit_reconciliation_id' => ['required', 'integer', 'exists:investment_treasury_reconciliations,id'],
+            'period_roi_percent' => ['required', 'string', 'regex:/^\\d+(?:\\.\\d{1,4})?$/'],
         ]);
 
         try {
             $investmentId = $lifecycle->activate(
                 $application, $request->user(), (string) $data['period_roi_percent'],
-                (int) $data['profit_reconciliation_id'], $ledger, $funding
+                0, $ledger, $funding
             );
         } catch (\RuntimeException $exception) {
             return back()->withErrors(['activation' => $exception->getMessage()]);
         }
 
-        return back()->with('status', 'Investment #'.$investmentId.' activated. All profit periods and principal maturity are backed by explicit funding reservations. Wallet credits remain protected by the production safety gates.');
+        return back()->with('status', 'Investment #'.$investmentId.' activated. The investment schedule has been generated. Wallet credits remain subject to the production approval gates.');
     }
 
 
