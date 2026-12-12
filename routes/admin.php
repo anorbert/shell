@@ -24,8 +24,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::get('/clients/{client}', [ClientController::class, 'show'])->whereNumber('client')->name('clients.show');
     Route::get('/investments', [InvestmentController::class, 'index'])->name('investments.index');
     Route::post('/investments/settlement-gates/{gate}', [InvestmentController::class, 'updateSettlementGate'])->whereIn('gate', ['payouts_enabled', 'legal_approval', 'funding_reconciled', 'ledger_signoff'])->middleware('throttle:10,1')->name('investments.settlement-gates.update');
-    Route::post('/investments/treasury-reconciliations', [InvestmentController::class, 'createProfitReserve'])->middleware('throttle:10,1')->name('investments.treasury-reconciliations.store');
-    Route::post('/investments/treasury-reconciliations/{reconciliation}/revoke', [InvestmentController::class, 'revokeProfitReserve'])->whereNumber('reconciliation')->middleware('throttle:10,1')->name('investments.treasury-reconciliations.revoke');
     Route::post('/investments/deposits/{deposit}/reconcile-principal', [InvestmentController::class, 'reconcileLegacyPrincipal'])->whereNumber('deposit')->middleware('throttle:10,1')->name('investments.deposits.reconcile-principal');
     Route::post('/investments/packages', [InvestmentController::class, 'storePackage'])->middleware('throttle:10,1')->name('investments.packages.store');
     Route::put('/investments/packages/{package}', [InvestmentController::class, 'updatePackage'])->whereNumber('package')->middleware('throttle:10,1')->name('investments.packages.update');
