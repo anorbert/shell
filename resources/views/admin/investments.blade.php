@@ -44,7 +44,7 @@
                 </article>
             @endforeach
         </div></div>
-        <div class="ia-body"><div class="ia-note">Do not enable settlement merely to clear this panel. Legal authorization, reconciled segregated funds, and production ledger sign-off must be evidenced outside this dashboard first. Per-payout funding reservations are also required.</div></div>
+        <div class="ia-body"><div class="ia-note">Do not enable settlement merely to clear this panel. Legal authorization and production ledger sign-off must be evidenced outside this dashboard first. Payout schedules are generated from approved investment terms; no separate company profit reserve or per-payout reserve is required to create the schedule.</div></div>
     </section>
 
     <section class="ia-panel" id="ia-packages">
@@ -294,18 +294,11 @@
                     <dialog class="ia-modal" id="ia-activate-application-{{ $application->id }}">
                         <div class="ia-modal-head"><div><h2>Activate investment</h2><p>{{ $application->client_name }} · {{ $application->package_name }}</p></div><button type="button" class="ia-modal-close" data-modal-close aria-label="Close">×</button></div>
                         <div class="ia-modal-body">
-                            <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review" onsubmit="return confirm('Activate this investment and reserve its full payout schedule?')">
+                            <form method="POST" action="{{ route('admin.investments.applications.activate', $application->id) }}" class="ia-review" onsubmit="return confirm('Activate this investment and generate its approved profit and maturity schedule?')">
                                 @csrf
                                 <label class="ia-field">Approved ROI per completed period (%)<input name="period_roi_percent" type="number" min="{{ $applicationTerms['roi_min_percent'] ?? $application->roi_min_percent }}" max="{{ $applicationTerms['roi_max_percent'] ?? $application->roi_max_percent }}" step="0.0001" required></label>
-                                <label class="ia-field">SHELL profit reserve<select name="profit_reconciliation_id" required>
-                                    <option value="">Select reconciled profit funding</option>
-                                    @foreach($profitFundingOptions as $fundingOption)
-                                        <option value="{{ $fundingOption->id }}">{{ $fundingOption->reference }} · USD {{ $fundingOption->available_amount }} available</option>
-                                    @endforeach
-                                </select></label>
-                                <small class="ia-subtle">Activation reserves the full projected profit obligation and the verified principal deposit. No REAL wallet credit occurs at activation.</small>
-                                @if($profitFundingOptions->isEmpty())<small class="ia-subtle" style="color:#fca5a5">No unallocated company profit reserve is available. Record reconciled funds before activation.</small>@endif
-                                <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn" type="submit" {{ $profitFundingOptions->isEmpty() ? 'disabled' : '' }}>Activate & reserve schedule</button></div>
+                                <small class="ia-subtle">The confirmed and reconciled principal is checked before activation. The approved ROI and package terms are saved, and the profit and maturity schedule is generated immediately. No company profit reserve is required to generate the schedule; payout credits remain controlled by the four settlement gates.</small>
+                                <div class="ia-modal-actions"><button class="ia-btn secondary" type="button" data-modal-close>Cancel</button><button class="ia-btn" type="submit">Activate investment</button></div>
                             </form>
                         </div>
                     </dialog>
