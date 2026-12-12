@@ -715,7 +715,11 @@ test('position modal accepts the backup live feed and recovers from a stalled we
         ->and($view)->toContain("'Last known price') + ' · ' + age + 's old'")
         ->and($view)->toContain("'SERVER SNAPSHOT · INDICATIVE'")
         ->and($view)->toContain("source === 'websocket' || source === 'public-http'")
-        ->and($view)->toContain("const source = event.detail?.source;")
+        ->and($view)->toContain("const source = detail.source;")
+        ->and($view)->toContain('const latestMarketPriceBySymbol = new Map();')
+        ->and($view)->toContain('latestMarketPriceBySymbol.set(detail.symbol, quote);')
+        ->and($view)->toContain('|| latestMarketPriceBySymbol.get(activePosition.symbol);')
+        ->and($view)->toContain('if (!hasPositionPrice) pollPublicTicker(activePosition.symbol);')
         ->and($view)->toContain('function scheduleStreamWatchdog(')
         ->and($view)->toContain('schedulePublicTickerFallback(symbol, generation);')
         ->and($view)->toContain("detail: { symbol, price, source: 'public-http', receivedAt: Date.now() }");
