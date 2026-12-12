@@ -23,7 +23,8 @@ class InvestmentController extends Controller
             ->leftJoin('investment_treasury_reconciliations as application_principal_reconciliations', function ($join): void {
                 $join->on('application_principal_reconciliations.deposit_id', '=', 'application_deposits.id')
                     ->where('application_principal_reconciliations.source_type', '=', 'investment_principal')
-                    ->where('application_principal_reconciliations.status', '=', 'active');
+                    ->where('application_principal_reconciliations.status', '=', 'active')
+                    ->whereColumn('application_principal_reconciliations.amount_usd', '=', 'application_deposits.verified_amount_usd');
             })
             ->select('investment_applications.*', 'users.name as client_name', 'users.email as client_email',
                 'investment_packages.name as package_name', 'investment_packages.duration_days', 'investment_packages.profit_period_days',
@@ -63,7 +64,11 @@ class InvestmentController extends Controller
             ->leftJoin('users as reviewers', 'reviewers.id', '=', 'investment_deposits.reviewed_by')
             ->leftJoin('investments as linked_investments', 'linked_investments.application_id', '=', 'investment_applications.id')
             ->leftJoin('investment_deposit_refunds', 'investment_deposit_refunds.deposit_id', '=', 'investment_deposits.id')
-            ->leftJoin('investment_treasury_reconciliations as principal_reconciliations', 'principal_reconciliations.deposit_id', '=', 'investment_deposits.id')
+            ->leftJoin('investment_treasury_reconciliations as principal_reconciliations', function ($join): void {
+                $join->on('principal_reconciliations.deposit_id', '=', 'investment_deposits.id')
+                    ->whereIn('principal_reconciliations.source_type', ['investment_principal', 'investment_upgrade_external'])
+                    ->where('principal_reconciliations.status', '=', 'active');
+            })
             ->select('investment_deposits.*', 'users.name as client_name', 'users.email as client_email',
                 'investment_applications.amount_usd as requested_amount_usd', 'investment_applications.status as application_status',
                 'investment_packages.name as package_name', 'linked_investments.id as linked_investment_id',
@@ -83,9 +88,17 @@ class InvestmentController extends Controller
         $unreconciledDeposits = DB::table('investment_deposits')
             ->join('users', 'users.id', '=', 'investment_deposits.user_id')
             ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
-            ->leftJoin('investment_treasury_reconciliations', 'investment_treasury_reconciliations.deposit_id', '=', 'investment_deposits.id')
+            ->leftJoin('investments as already_activated_investments', 'already_activated_investments.application_id', '=', 'investment_applications.id')
+            ->leftJoin('investment_treasury_reconciliations as active_principal_reconciliations', function ($join): void {
+                $join->on('active_principal_reconciliations.deposit_id', '=', 'investment_deposits.id')
+                    ->where('active_principal_reconciliations.source_type', '=', 'investment_principal')
+                    ->where('active_principal_reconciliations.status', '=', 'active')
+                    ->whereColumn('active_principal_reconciliations.amount_usd', '=', 'investment_deposits.verified_amount_usd');
+            })
             ->where('investment_deposits.status', 'confirmed')
-            ->whereNull('investment_treasury_reconciliations.id')
+            ->whereNull('investment_applications.investment_upgrade_id')
+            ->whereNull('already_activated_investments.id')
+            ->whereNull('active_principal_reconciliations.id')
             ->select('investment_deposits.*', 'users.name as client_name', 'investment_applications.amount_usd')
             ->latest('investment_deposits.reviewed_at')->get();
 
