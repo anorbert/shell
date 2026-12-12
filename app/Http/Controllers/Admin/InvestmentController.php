@@ -461,7 +461,7 @@ class InvestmentController extends Controller
                     $nextSteps = $walletReleased
                         ? 'The external crypto contribution was refunded and the reserved REAL Wallet contribution was returned. Submit a new upgrade request if you still wish to proceed.'
                         : 'The external crypto contribution was refunded. No crypto amount was credited to a trading wallet. Contact support for the next steps.';
-                    $notifications->notify($client, 'investment-upgrade-deposit-review:'.$deposit.':refunded, 'Upgrade deposit rejected',
+                    $notifications->notify($client, 'investment-upgrade-deposit-review:'.$deposit.':refunded', 'Upgrade deposit rejected',
                         'The external deposit for upgrade UPG-'.$upgradeRecord->id.' was refunded before activation. '.$nextSteps,
                         ['upgrade_reference' => 'UPG-'.$upgradeRecord->id, 'verification_result' => 'rejected_refunded', 'refunded_amount_usd' => (string) $data['refund_amount_usd'], 'asset' => (string) $depositRecord->asset, 'network' => (string) $depositRecord->network, 'refund_transaction_hash' => strtolower($data['transaction_hash']), 'wallet_contribution_usd' => (string) $upgradeRecord->wallet_amount, 'wallet_contribution_released' => $walletReleased, 'next_steps' => $nextSteps]
                     );
