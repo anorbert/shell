@@ -262,6 +262,7 @@
 .invest-upgrade-crypto[hidden]{display:none}
 .invest-upgrade-networks{display:flex;flex-wrap:wrap;gap:8px}
 .invest-upgrade-crypto .invest-crypto-details{margin-top:2px}
+.invest-upgrade-crypto .invest-crypto-details[hidden]{display:none}
 .invest-upgrade-crypto .invest-crypto-details label{display:grid;gap:6px;color:var(--muted,#91a0b5);font-size:10px;font-weight:700}
 .invest-upgrade-crypto .invest-crypto-details input{width:100%;padding:11px 12px;border:1px solid #34445a;border-radius:8px;background:#0b1423;color:#e9edf7;font-size:12px}
 .invest-upgrade-crypto .invest-crypto-details input[type=file]{font-size:10px}
@@ -519,7 +520,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 ' · Crypto remainder: ' + money.format(cryptoPart) +
                 ' · New ROI: ' + option.dataset.roi + '% per period (package maximum).';
             cryptoSection.hidden = cryptoPart <= 0;
-            methodInput.required = assetInput.required = proofInput.required = cryptoPart > 0;
+            methodInput.required = false;
+            assetInput.required = proofInput.required = cryptoPart > 0;
             if (cryptoPart <= 0) {
                 methodInput.value = '';
                 assetInput.value = '';
@@ -529,6 +531,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 assetInput.disabled = proofInput.disabled = true;
             }
         }
+        form.addEventListener('submit', function(event) {
+            if (!cryptoSection.hidden && !methodInput.value) {
+                event.preventDefault();
+                alert('Select a crypto deposit network to view its address and continue.');
+            }
+        });
         packageSelect.addEventListener('change', calculateUpgrade);
         targetInput.addEventListener('input', calculateUpgrade);
         calculateUpgrade();
