@@ -269,7 +269,7 @@ test('profit periods credit the real wallet once and maturity combines final pro
         'total_profit_paid' => '150.00000000',
         'principal_returned' => '2000.00000000',
     ]);
-    expect(app(LedgerService::class)->normalBalanceUnits($walletId))->toBe(210000000000);
+    expect(app(LedgerService::class)->normalBalanceUnits($walletId))->toBe(215000000000);
 });
 
 test('activation uses the client application snapshot even if an admin later edits the package', function () {
