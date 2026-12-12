@@ -260,10 +260,7 @@ class InvestmentFundingService
     {
         $this->markMaturedInvestmentsPending();
 
-        if (!config('shell.investments.payouts_enabled')
-            || !config('shell.investments.legal_approval')
-            || !config('shell.investments.funding_reconciled')
-            || !config('shell.investments.ledger_signoff')) {
+        if (!(app(InvestmentSettlementGateService::class))->allEnabled()) {
             return 0;
         }
 
