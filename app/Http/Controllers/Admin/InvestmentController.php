@@ -280,7 +280,7 @@ class InvestmentController extends Controller
         ]);
     }
 
-    public function refundDeposit(Request $request, int $deposit, \\App\\Services\\InvestmentUpgradeService $upgrades, \\App\\Services\\LedgerService $ledger)
+    public function refundDeposit(Request $request, int $deposit, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger)
     {
         $data = $request->validate([
             'refund_amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/'],
