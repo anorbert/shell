@@ -192,8 +192,14 @@ class InvestmentUpgradeService
             if (!$profitReconciliation) throw new RuntimeException('Select an active company profit reserve for the revised schedule.');
 
             $oldPrincipalReconciliation = DB::table('investment_treasury_reconciliations')
-                ->where('deposit_id', $investment->deposit_id)->where('source_type', 'investment_principal')
-                ->where('status', 'active')->lockForUpdate()->first();
+                ->where('source_type', 'investment_principal')->where('status', 'active')
+                ->where(function ($query) use ($investment): void {
+                    $query->where(function ($original) use ($investment): void {
+                        $original->whereNull('investment_id')->where('deposit_id', $investment->deposit_id);
+                    })->orWhere(function ($aggregate) use ($investment): void {
+                        $aggregate->where('investment_id', $investment->id)->whereNull('deposit_id');
+                    });
+                })->lockForUpdate()->first();
             if (!$oldPrincipalReconciliation || Decimal::compare((string) $oldPrincipalReconciliation->amount_usd, (string) $upgrade->previous_principal) !== 0) {
                 throw new RuntimeException('The original investment principal reconciliation is unavailable or does not match the recorded principal.');
             }
@@ -252,7 +258,7 @@ class InvestmentUpgradeService
 
             DB::table('investment_upgrade_funding_allocations')->insert([
                 'upgrade_id' => $upgradeId, 'source_type' => 'existing_principal',
-                'source_reference' => 'investment-deposit:'.$investment->deposit_id,
+                'source_reference' => $oldPrincipalReconciliation->reference,
                 'amount_usd' => $upgrade->previous_principal, 'status' => 'consumed',
                 'created_at' => now(), 'updated_at' => now(),
             ]);
