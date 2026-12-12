@@ -187,32 +187,8 @@ class InvestmentUpgradeService
                     throw new RuntimeException('The external upgrade contribution has no matching active treasury reconciliation.');
                 }
             }
-            // Resolve the principal backing this investment using either supported ledger
-            // representation: the original verified deposit, or the aggregate reconciliation
-            // created by a previous upgrade. Older records may carry BOTH investment_id and
-            // deposit_id, so do not require investment_id to be NULL for the deposit match.
-            $originalDepositId = $investment->deposit_id ?: DB::table('investment_deposits')
-                ->where('investment_application_id', $investment->application_id)
-                ->where('status', 'confirmed')
-                ->value('id');
+            $oldPrincipalReconciliation = $this->resolvePrincipalReconciliation($investment, $upgrade, $admin);
 
-            $oldPrincipalReconciliation = DB::table('investment_treasury_reconciliations')
-                ->where('source_type', 'investment_principal')
-                ->where('status', 'active')
-                ->where('amount_usd', $upgrade->previous_principal)
-                ->where(function ($query) use ($investment, $originalDepositId): void {
-                    $query->where('investment_id', $investment->id);
-                    if ($originalDepositId) {
-                        $query->orWhere('deposit_id', $originalDepositId);
-                    }
-                })
-                ->orderByRaw('CASE WHEN investment_id = ? THEN 0 ELSE 1 END', [$investment->id])
-                ->lockForUpdate()
-                ->first();
-
-            if (!$oldPrincipalReconciliation) {
-                throw new RuntimeException('The verified principal record for this investment could not be matched to its current principal. Check the original confirmed deposit or the latest upgrade principal reconciliation.');
-            }
 
             $lockDays = (int) $upgrade->new_lock_days;
             $periodDays = (int) $upgrade->new_profit_period_days;
@@ -382,6 +358,218 @@ class InvestmentUpgradeService
             ]);
             return (int) $investment->id;
         }, 3);
+    }
+
+    /**
+     * Resolve the current principal from its active treasury reconciliation.
+     *
+     * Older installations can have a missing/revoked aggregate reconciliation even
+     * though the original deposit and every upgrade were already posted to the
+     * double-entry ledger. In that case, rebuild the aggregate reconciliation only
+     * after verifying the complete deposit + upgrade ledger chain against the current
+     * investment principal. This is a repair of the audit pointer, never a credit.
+     */
+    private function resolvePrincipalReconciliation(object $investment, object $upgrade, User $admin): object
+    {
+        $originalDepositId = $investment->deposit_id ?: DB::table('investment_deposits')
+            ->where('investment_application_id', $investment->application_id)
+            ->where('status', 'confirmed')
+            ->value('id');
+
+        $existing = DB::table('investment_treasury_reconciliations')
+            ->where('source_type', 'investment_principal')
+            ->where('status', 'active')
+            ->where('amount_usd', $upgrade->previous_principal)
+            ->where(function ($query) use ($investment, $originalDepositId): void {
+                $query->where('investment_id', $investment->id);
+                if ($originalDepositId) {
+                    $query->orWhere('deposit_id', $originalDepositId);
+                }
+            })
+            ->orderByRaw('CASE WHEN investment_id = ? THEN 0 ELSE 1 END', [$investment->id])
+            ->lockForUpdate()
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $deposit = $originalDepositId
+            ? DB::table('investment_deposits')->where('id', $originalDepositId)->lockForUpdate()->first()
+            : null;
+        if (!$deposit || $deposit->status !== 'confirmed'
+            || Decimal::compare((string) $deposit->verified_amount_usd, '0') <= 0
+            || DB::table('investment_deposit_refunds')->where('deposit_id', $deposit->id)->exists()) {
+            throw new RuntimeException('The original confirmed deposit is missing, refunded, or has no verified USD value. The principal cannot be safely reconstructed.');
+        }
+
+        $postingAmounts = static function (int $transactionId): array {
+            $totals = [];
+            foreach (DB::table('ledger_entries')
+                ->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
+                ->where('ledger_entries.ledger_transaction_id', $transactionId)
+                ->get(['ledger_accounts.code', 'ledger_entries.side', 'ledger_entries.amount']) as $entry) {
+                $key = $entry->code.':'.$entry->side;
+                $totals[$key] = ($totals[$key] ?? 0) + Decimal::units((string) $entry->amount);
+            }
+            return $totals;
+        };
+
+        $initialPosting = DB::table('ledger_transactions')
+            ->where('idempotency_key', 'investment:'.$investment->id.':principal-received')
+            ->lockForUpdate()->first();
+        $initialMetadata = $initialPosting ? (json_decode((string) $initialPosting->metadata, true) ?: []) : [];
+        $initialPrincipalUnits = Decimal::units((string) $deposit->verified_amount_usd);
+        $initialAmounts = $initialPosting ? $postingAmounts((int) $initialPosting->id) : [];
+
+        if (!$initialPosting
+            || (int) ($initialMetadata['investment_id'] ?? 0) !== (int) $investment->id
+            || (int) ($initialMetadata['deposit_id'] ?? 0) !== (int) $deposit->id
+            || Decimal::compare((string) ($initialMetadata['verified_usd_amount'] ?? '0'), (string) $deposit->verified_amount_usd) !== 0
+            || $initialAmounts !== [
+                'INVESTMENT_CASH_HELD:debit' => $initialPrincipalUnits,
+                'INVESTMENT_PRINCIPAL_LIABILITY:credit' => $initialPrincipalUnits,
+            ]) {
+            throw new RuntimeException('The original principal ledger posting does not match the confirmed deposit. The principal cannot be safely reconstructed.');
+        }
+
+        $runningPrincipalUnits = $initialPrincipalUnits;
+        $chainReferences = [(string) $initialPosting->id];
+
+        $activatedUpgrades = DB::table('investment_upgrades')
+            ->where('investment_id', $investment->id)
+            ->where('status', 'activated')
+            ->orderBy('id')
+            ->lockForUpdate()->get();
+
+        foreach ($activatedUpgrades as $activatedUpgrade) {
+            $previousUnits = Decimal::units((string) $activatedUpgrade->previous_principal);
+            $upgradeUnits = Decimal::units((string) $activatedUpgrade->upgrade_amount);
+            $targetUnits = Decimal::units((string) $activatedUpgrade->target_principal);
+            $walletUnits = Decimal::units((string) $activatedUpgrade->wallet_amount);
+            $externalUnits = Decimal::units((string) $activatedUpgrade->external_amount);
+            $transaction = DB::table('ledger_transactions')
+                ->where('idempotency_key', 'investment-upgrade:'.$activatedUpgrade->id.':activate')
+                ->where('id', $activatedUpgrade->activation_transaction_id)
+                ->lockForUpdate()->first();
+            $metadata = $transaction ? (json_decode((string) $transaction->metadata, true) ?: []) : [];
+            $amounts = $transaction ? $postingAmounts((int) $transaction->id) : [];
+            $expectedAmounts = [
+                'INVESTMENT_PRINCIPAL_LIABILITY:credit' => $upgradeUnits,
+            ];
+            if ($externalUnits > 0) {
+                $expectedAmounts['INVESTMENT_CASH_HELD:debit'] = $externalUnits;
+            }
+            if ($walletUnits > 0) {
+                $expectedAmounts['INVESTMENT_UPGRADE_WALLET_HOLD:debit'] = $walletUnits;
+            }
+            ksort($expectedAmounts);
+            ksort($amounts);
+
+            if (!$transaction || $previousUnits !== $runningPrincipalUnits
+                || $upgradeUnits <= 0 || $targetUnits !== $previousUnits + $upgradeUnits
+                || (int) ($metadata['investment_id'] ?? 0) !== (int) $investment->id
+                || (int) ($metadata['upgrade_id'] ?? 0) !== (int) $activatedUpgrade->id
+                || Decimal::compare((string) ($metadata['wallet_contribution'] ?? '0'), (string) $activatedUpgrade->wallet_amount) !== 0
+                || Decimal::compare((string) ($metadata['external_contribution'] ?? '0'), (string) $activatedUpgrade->external_amount) !== 0
+                || $amounts !== $expectedAmounts) {
+                throw new RuntimeException('An earlier upgrade does not have a matching, balanced principal ledger posting. The principal cannot be safely reconstructed.');
+            }
+
+            if ($walletUnits > 0) {
+                $walletPosting = DB::table('ledger_transactions')
+                    ->where('idempotency_key', 'investment-upgrade:'.$activatedUpgrade->id.':wallet-reserve')
+                    ->where('id', $activatedUpgrade->wallet_reservation_transaction_id)
+                    ->first();
+                $walletMetadata = $walletPosting ? (json_decode((string) $walletPosting->metadata, true) ?: []) : [];
+                $walletAmounts = $walletPosting ? $postingAmounts((int) $walletPosting->id) : [];
+                $expectedWalletAmounts = [
+                    'REAL_WALLET:debit' => $walletUnits,
+                    'INVESTMENT_UPGRADE_WALLET_HOLD:credit' => $walletUnits,
+                ];
+                ksort($walletAmounts);
+                ksort($expectedWalletAmounts);
+                if (!$walletPosting || (int) ($walletMetadata['investment_id'] ?? 0) !== (int) $investment->id
+                    || (int) ($walletMetadata['upgrade_id'] ?? 0) !== (int) $activatedUpgrade->id
+                    || $walletAmounts !== $expectedWalletAmounts) {
+                    throw new RuntimeException('An earlier REAL Wallet contribution cannot be verified against its original ledger hold.');
+                }
+            }
+
+            if ($externalUnits > 0) {
+                $externalApplication = $activatedUpgrade->application_id
+                    ? DB::table('investment_applications')->where('id', $activatedUpgrade->application_id)->first()
+                    : null;
+                $externalDeposit = $externalApplication
+                    ? DB::table('investment_deposits')->where('investment_application_id', $externalApplication->id)->first()
+                    : null;
+                $externalReconciliation = $externalDeposit
+                    ? DB::table('investment_treasury_reconciliations')
+                        ->where('deposit_id', $externalDeposit->id)
+                        ->where('source_type', 'investment_upgrade_external')
+                        ->whereIn('status', ['active', 'revoked'])->first()
+                    : null;
+                if (!$externalDeposit || $externalDeposit->status !== 'confirmed'
+                    || Decimal::compare((string) $externalDeposit->verified_amount_usd, (string) $activatedUpgrade->external_amount) !== 0
+                    || !$externalReconciliation
+                    || Decimal::compare((string) $externalReconciliation->amount_usd, (string) $activatedUpgrade->external_amount) !== 0) {
+                    throw new RuntimeException('An earlier crypto upgrade contribution cannot be verified against its confirmed deposit and treasury record.');
+                }
+            }
+
+            $runningPrincipalUnits = $targetUnits;
+            $chainReferences[] = (string) $transaction->id;
+        }
+
+        if ($runningPrincipalUnits !== Decimal::units((string) $investment->principal_amount)
+            || Decimal::compare((string) $upgrade->previous_principal, (string) $investment->principal_amount) !== 0) {
+            throw new RuntimeException('The verified deposit and completed upgrade ledger chain do not equal the investment current principal.');
+        }
+
+        // Supersede stale active pointers only after the full ledger chain has passed.
+        DB::table('investment_treasury_reconciliations')
+            ->where('source_type', 'investment_principal')
+            ->where('status', 'active')
+            ->where(function ($query) use ($investment, $originalDepositId): void {
+                $query->where('investment_id', $investment->id);
+                if ($originalDepositId) {
+                    $query->orWhere('deposit_id', $originalDepositId);
+                }
+            })->update(['status' => 'revoked', 'updated_at' => now()]);
+
+        $chainHash = substr(hash('sha256', implode(':', $chainReferences).':'.$runningPrincipalUnits), 0, 24);
+        $reference = 'investment-principal-ledger-recovery:'.$investment->id.':'.$chainHash;
+        $reconciliationId = DB::table('investment_treasury_reconciliations')->insertGetId([
+            'source_type' => 'investment_principal',
+            'deposit_id' => null,
+            'investment_id' => $investment->id,
+            'reference' => $reference,
+            'amount_usd' => Decimal::fromUnits($runningPrincipalUnits),
+            'currency' => 'USD',
+            'status' => 'active',
+            'admin_note' => 'Aggregate principal reconciliation reconstructed from the confirmed original deposit and verified double-entry ledger chain during upgrade activation.',
+            'verified_by' => $admin->id,
+            'verified_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('investment_audit_logs')->insert([
+            'investment_id' => $investment->id,
+            'application_id' => $investment->application_id,
+            'actor_id' => $admin->id,
+            'event' => 'principal_reconciliation_recovered_from_ledger',
+            'correlation_id' => 'investment:'.$investment->id.':principal-recovery',
+            'details' => json_encode([
+                'reconciliation_id' => $reconciliationId,
+                'reference' => $reference,
+                'verified_principal' => Decimal::fromUnits($runningPrincipalUnits),
+                'ledger_transaction_ids' => $chainReferences,
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+
+        return DB::table('investment_treasury_reconciliations')->where('id', $reconciliationId)->lockForUpdate()->first();
     }
 
     public function releaseWalletContribution(int $upgradeId, User $admin, LedgerService $ledger, string $reason): void
