@@ -33,6 +33,7 @@ class InvestmentController extends Controller
                 'application_deposits.verified_amount_usd as deposit_verified_amount',
                 'application_deposits.asset as deposit_asset', 'application_deposits.network as deposit_network',
                 'application_principal_reconciliations.id as principal_reconciliation_id')
+            ->whereNull('investment_applications.investment_upgrade_id')
             ->orderByRaw("CASE WHEN investment_applications.status = 'pending' THEN 0 ELSE 1 END")
             ->latest('investment_applications.created_at')->paginate(25, ['*'], 'applications_page');
 
