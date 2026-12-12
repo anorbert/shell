@@ -80,25 +80,6 @@ class InvestmentController extends Controller
             ->selectRaw("COALESCE(SUM(CASE WHEN status = 'accepted' THEN amount_usd ELSE 0 END), 0) as accepted_requested_usd")
             ->first();
 
-        $fundingReconciliations = DB::table('investment_treasury_reconciliations')
-            ->leftJoin('users as verifiers', 'verifiers.id', '=', 'investment_treasury_reconciliations.verified_by')
-            ->select('investment_treasury_reconciliations.*', 'verifiers.name as verifier_name')
-            ->latest('investment_treasury_reconciliations.verified_at')->get();
-        foreach ($fundingReconciliations as $reconciliation) {
-            $allocatedUnits = 0;
-            foreach (DB::table('investment_funding_reservations')
-                ->where('reconciliation_reference', $reconciliation->reference)
-                ->whereIn('status', ['reserved', 'consumed'])->get(['reserved_amount']) as $allocation) {
-                $allocatedUnits += Decimal::units((string) $allocation->reserved_amount);
-            }
-            $totalUnits = Decimal::units((string) $reconciliation->amount_usd);
-            $reconciliation->allocated_amount = Decimal::fromUnits($allocatedUnits);
-            $reconciliation->available_amount = $reconciliation->status === 'active'
-                ? Decimal::fromUnits(max(0, $totalUnits - $allocatedUnits))
-                : '0.00000000';
-        }
-        $profitFundingOptions = $fundingReconciliations->where('source_type', 'company_profit_reserve')
-            ->where('status', 'active')->filter(fn ($row) => Decimal::units($row->available_amount) > 0)->values();
         $unreconciledDeposits = DB::table('investment_deposits')
             ->join('users', 'users.id', '=', 'investment_deposits.user_id')
             ->join('investment_applications', 'investment_applications.id', '=', 'investment_deposits.investment_application_id')
@@ -124,7 +105,7 @@ class InvestmentController extends Controller
 
         return view('admin.investments', compact(
             'applications', 'packages', 'stats', 'deposits', 'investments', 'payouts', 'investmentStats',
-            'fundingReconciliations', 'profitFundingOptions', 'unreconciledDeposits', 'settlementGates', 'upgrades'
+            'unreconciledDeposits', 'settlementGates', 'upgrades'
         ));
     }
 
