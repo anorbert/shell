@@ -187,7 +187,7 @@ class VisitorTrackingService
             return null;
         }
 
-        return hash('sha256', $ip);
+        return hash_hmac('sha256', $ip, (string) config('app.key'));
     }
 
     private function locationValue(Request $request, string $header, int $maxLength): ?string
