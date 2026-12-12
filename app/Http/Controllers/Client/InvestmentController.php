@@ -39,6 +39,16 @@ class InvestmentController extends Controller
             ->where('investments.user_id', $request->user()->id)
             ->select('investments.*', 'investment_packages.name as package_name')
             ->latest('investments.activated_at')->get();
+        $upgradeRequests = DB::table('investment_upgrades')
+            ->join('investment_packages as old_packages', 'old_packages.id', '=', 'investment_upgrades.from_package_id')
+            ->join('investment_packages as new_packages', 'new_packages.id', '=', 'investment_upgrades.to_package_id')
+            ->leftJoin('investment_applications', 'investment_applications.id', '=', 'investment_upgrades.application_id')
+            ->leftJoin('investment_deposits', 'investment_deposits.investment_application_id', '=', 'investment_applications.id')
+            ->where('investment_upgrades.user_id', $request->user()->id)
+            ->select('investment_upgrades.*', 'old_packages.name as old_package_name', 'new_packages.name as new_package_name',
+                'investment_deposits.status as deposit_status', 'investment_deposits.verified_amount_usd')
+            ->latest('investment_upgrades.created_at')->limit(20)->get();
+
         $investmentPayouts = DB::table('investment_payouts')->join('investments', 'investments.id', '=', 'investment_payouts.investment_id')
             ->where('investments.user_id', $request->user()->id)
             ->select('investment_payouts.*')->orderBy('investment_payouts.due_at')->get();
@@ -47,7 +57,7 @@ class InvestmentController extends Controller
         try {
             $realWalletBalance = \App\Support\Decimal::fromUnits(max(0, $ledger = app(\App\Services\LedgerService::class)->normalBalanceUnits(app(\App\Services\LedgerService::class)->realWallet($request->user(), 'USD'))));
         } catch (\Throwable $exception) { report($exception); }
-        return view('client.investments', compact('packages', 'applications', 'depositMethods', 'investments', 'investmentPayouts', 'realWalletBalance'));
+        return view('client.investments', compact('packages', 'applications', 'depositMethods', 'investments', 'investmentPayouts', 'realWalletBalance', 'upgradeRequests'));
     }
 
 
