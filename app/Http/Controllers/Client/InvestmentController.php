@@ -42,7 +42,11 @@ class InvestmentController extends Controller
             ->where('investments.user_id', $request->user()->id)
             ->select('investment_payouts.*')->orderBy('investment_payouts.due_at')->get();
 
-        return view('client.investments', compact('packages', 'applications', 'depositMethods', 'investments', 'investmentPayouts'));
+        $realWalletBalance = '0.00000000';
+        try {
+            $realWalletBalance = \App\Support\Decimal::fromUnits(max(0, $ledger = app(\App\Services\LedgerService::class)->normalBalanceUnits(app(\App\Services\LedgerService::class)->realWallet($request->user(), 'USD'))));
+        } catch (\Throwable $exception) { report($exception); }
+        return view('client.investments', compact('packages', 'applications', 'depositMethods', 'investments', 'investmentPayouts', 'realWalletBalance'));
     }
 
     public function store(Request $request, \App\Services\PlatformControlService $controls)
