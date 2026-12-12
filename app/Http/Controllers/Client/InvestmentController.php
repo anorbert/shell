@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Services\InvestmentClientNotificationService;
 use App\Support\Decimal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -61,7 +62,7 @@ class InvestmentController extends Controller
     }
 
 
-    public function upgrade(Request $request, int $investment, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger, \App\Services\PlatformControlService $controls)
+    public function upgrade(Request $request, int $investment, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger, \App\Services\PlatformControlService $controls, InvestmentClientNotificationService $notifications)
     {
         if (!$controls->enabled('investment_applications')) {
             return back()->withErrors(['upgrade' => 'Investment upgrades are temporarily paused by platform operations.']);
@@ -84,7 +85,7 @@ class InvestmentController extends Controller
             $externalPayment = ['method_id' => (int) $data['method_id'], 'asset_amount' => (string) $data['asset_amount'], 'proof_path' => $proofPath];
         }
         try {
-            $upgradeId = $upgrades->create($request->user(), $investment, (int) $data['package_id'], (string) $data['target_principal'], $externalPayment, $ledger);
+            $upgradeId = $upgrades->create($request->user(), $investment, (int) $data['package_id'], (string) $data['target_principal'], $externalPayment, $ledger, $notifications);
         } catch (\RuntimeException $exception) {
             if ($proofPath) Storage::disk('local')->delete($proofPath);
             return back()->withErrors(['upgrade' => $exception->getMessage()])->withInput();
@@ -99,7 +100,7 @@ class InvestmentController extends Controller
         return redirect()->route('investments.index')->with('status', $message);
     }
 
-    public function store(Request $request, \App\Services\PlatformControlService $controls)
+    public function store(Request $request, \App\Services\PlatformControlService $controls, InvestmentClientNotificationService $notifications)
     {
         if (!$controls->enabled('investment_applications')) {
             return back()->withErrors(['investment' => 'New investment applications are temporarily paused by platform operations.']);
@@ -151,7 +152,7 @@ class InvestmentController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($request, $amountUsd, $assetAmount, $package, $method, $proofPath): void {
+            $applicationId = DB::transaction(function () use ($request, $amountUsd, $assetAmount, $package, $method, $proofPath): int {
                 $applicationId = DB::table('investment_applications')->insertGetId([
                     'user_id' => $request->user()->id,
                     'investment_package_id' => $package->id,
@@ -188,11 +189,17 @@ class InvestmentController extends Controller
                     'status' => 'pending',
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
+                return $applicationId;
             }, 3);
         } catch (\Throwable $exception) {
             Storage::disk('local')->delete($proofPath);
             throw $exception;
         }
+
+        $notifications->notify($request->user(), 'investment-application-submitted:'.$applicationId, 'Investment application submitted',
+            'Your investment application INV-APP-'.$applicationId.' for '.$package->name.' ($'.$amountUsd.' USD) has been submitted and is pending review.',
+            ['application_reference' => 'INV-APP-'.$applicationId, 'package' => (string) $package->name, 'amount_usd' => $amountUsd, 'status' => 'pending']
+        );
 
         return redirect()->route('investments.index')
             ->with('status', 'Investment deposit submitted. It will remain pending until the blockchain transfer is verified by the operations team.');
