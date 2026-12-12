@@ -55,7 +55,7 @@ class MarketController extends Controller
      * external provider request here. Settlement independently obtains and
      * validates its own expiry quote.
      */
-    public function price(Request $request)
+    public function price(Request $request, MarketQuoteService $markets)
     {
         $values = $request->validate([
             'symbol' => ['required', 'string', 'max:24'],
@@ -67,22 +67,37 @@ class MarketController extends Controller
         }
 
         $quote = DB::table('market_quotes')->where('symbol', $symbol)->first();
+        $now = now('UTC');
+        $isFresh = $quote && Carbon::parse((string) $quote->captured_at, 'UTC')
+            ->betweenIncluded($now->copy()->subSeconds(2), $now);
 
-        if (!$quote) {
-            return response()->json(['message' => 'No server market quote is available yet.'], 503);
+        if (!$isFresh) {
+            try {
+                Cache::lock('market-price-refresh:' . $symbol, 10)->get(function () use ($markets, $symbol) {
+                    // The short-lived rate key prevents rapid sequential refreshes;
+                    // the longer lock prevents overlapping slow provider requests.
+                    if (Cache::add('market-price-refresh-rate:' . $symbol, true, 1)) {
+                        $markets->refreshSymbolQuote($symbol);
+                    }
+                });
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+
+            // A concurrent request may have refreshed the quote while this
+            // request failed to acquire the one-second lock.
+            $quote = DB::table('market_quotes')->where('symbol', $symbol)->first();
         }
 
-        $capturedAt = Carbon::parse((string) $quote->captured_at, 'UTC');
-        $ageSeconds = max(0, $capturedAt->diffInSeconds(now('UTC')));
-        $maxAge = max(1, (int) config('shell.market.max_age_seconds', 10));
+        if (!$quote || Carbon::parse((string) $quote->captured_at, 'UTC')->lessThan(now('UTC')->subSeconds(2))
+            || Carbon::parse((string) $quote->captured_at, 'UTC')->greaterThan(now('UTC'))) {
+            return response()->json(['message' => 'A fresh server market price is temporarily unavailable.'], 503);
+        }
 
         return response()->json([
             'symbol' => $quote->symbol,
             'price' => (string) $quote->price,
-            'captured_at' => $capturedAt->toIso8601String(),
-            'age_seconds' => $ageSeconds,
-            'is_fresh' => $ageSeconds <= $maxAge,
-            'source' => 'server_snapshot',
+            'captured_at' => Carbon::parse((string) $quote->captured_at, 'UTC')->toIso8601String(),
         ]);
     }
 
