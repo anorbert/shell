@@ -2751,7 +2751,7 @@
                 if (el) el.textContent = value;
             }
 
-            function updatePositionPrice(marketPrice, source = 'websocket', receivedAt = Date.now()) {
+            function updatePositionPrice(marketPrice, source = 'websocket', receivedAt = Date.now(), quoteMeta = {}) {
                 if (!activePosition || activePosition.status !== 'open' || positionSettlementInFlight
                     || new Date(activePosition.expires_at).getTime() <= Date.now()
                     || !Number.isFinite(Number(marketPrice))) return;
@@ -2759,9 +2759,16 @@
                 hasPositionPrice = true;
                 const feedBadge = document.getElementById('position-feed-badge');
                 if (feedBadge) {
-                    feedBadge.textContent = source === 'websocket' ? 'Live feed' : 'Server price (1s)';
-                    setPositionText('position-price-label', source === 'websocket' ? 'LIVE MARKET PRICE' : 'SERVER MARKET PRICE · INDICATIVE');
-                    feedBadge.className = 'position-feed-badge ' + (source === 'websocket' ? 'is-live' : 'is-server');
+                    if (source === 'websocket') {
+                        feedBadge.textContent = 'Live feed';
+                        setPositionText('position-price-label', 'LIVE MARKET PRICE · INDICATIVE');
+                        feedBadge.className = 'position-feed-badge is-live';
+                    } else {
+                        const age = Math.max(0, Number(quoteMeta.ageSeconds) || 0);
+                        feedBadge.textContent = (quoteMeta.isFresh ? 'Server snapshot' : 'Last known price') + ' · ' + age + 's old';
+                        setPositionText('position-price-label', 'SERVER SNAPSHOT · INDICATIVE');
+                        feedBadge.className = 'position-feed-badge is-server';
+                    }
                 }
                 if (source === 'websocket') lastPositionWebSocketTickAt = receivedAt;
                 if (activePosition?.id !== undefined) positionPriceCache.set(String(activePosition.id), {
@@ -2834,7 +2841,10 @@
                         }), { method: 'GET', retries: 0, timeoutMs: 5000 });
                         if (response.symbol === activePosition.symbol && response.price !== undefined
                             && Date.now() - lastPositionWebSocketTickAt > 3000) {
-                            updatePositionPrice(response.price, 'server');
+                            updatePositionPrice(response.price, 'server', Date.parse(response.captured_at) || Date.now(), {
+                                ageSeconds: response.age_seconds,
+                                isFresh: response.is_fresh === true
+                            });
                             positionPricePollFailures = 0;
                         } else {
                             throw new Error('Server returned a mismatched market symbol.');
@@ -3053,7 +3063,7 @@
                     hasPositionPrice = false;
                     positionPricePollFailures = 0;
                     const feedBadge = document.getElementById('position-feed-badge');
-                    if (feedBadge) { feedBadge.textContent = 'Reconnecting…'; feedBadge.className = 'position-feed-badge is-reconnecting'; }
+                    if (feedBadge) { feedBadge.textContent = 'Loading latest price…'; feedBadge.className = 'position-feed-badge is-reconnecting'; }
                     if (cachedPositionPrice) {
                         updatePositionPrice(cachedPositionPrice.price, cachedPositionPrice.source, cachedPositionPrice.receivedAt);
                     }
