@@ -232,7 +232,6 @@ class InvestmentFundingService
                 'details' => json_encode([
                     'payout_id' => $payoutId,
                     'reservation_id' => $reservation->id,
-                    'reconciliation_reference' => $reservation->reconciliation_reference,
                     'released_amount_usd' => (string) $reservation->reserved_amount,
                     'admin_note' => $note,
                 ], JSON_THROW_ON_ERROR),
@@ -266,7 +265,7 @@ class InvestmentFundingService
 
         $duePayouts = DB::table('investment_payouts')
             ->where('payout_type', 'profit')
-            ->where('status', 'reserved')
+            ->whereIn('status', ['scheduled', 'blocked', 'reserved'])
             ->where('due_at', '<=', now())
             ->orderBy('due_at')
             ->orderBy('investment_id')
@@ -333,13 +332,8 @@ class InvestmentFundingService
             $investment = DB::table('investments')->where('id', $payoutSnapshot->investment_id)->lockForUpdate()->first();
             $payout = DB::table('investment_payouts')->where('id', $payoutId)->lockForUpdate()->first();
             if (!$investment || !$payout || $payout->payout_type !== 'profit' || $payout->is_final
-                || $payout->status !== 'reserved' || Carbon::parse((string) $payout->due_at)->isFuture()
+                || !in_array($payout->status, ['scheduled', 'blocked', 'reserved'], true) || Carbon::parse((string) $payout->due_at)->isFuture()
                 || !in_array($investment->status, ['active', 'settlement_pending'], true)) {
-                return false;
-            }
-
-            $reservation = $this->validReservation($payout, 'company_profit_reserve');
-            if (!$reservation) {
                 return false;
             }
 
@@ -358,7 +352,6 @@ class InvestmentFundingService
                     'investment_id' => $investment->id,
                     'payout_id' => $payout->id,
                     'user_id' => $user->id,
-                    'reconciliation_reference' => $reservation->reconciliation_reference,
                     'type' => 'investment_profit_payout',
                 ]
             );
@@ -367,10 +360,6 @@ class InvestmentFundingService
                 'status' => 'paid', 'amount_paid' => $amount, 'ledger_transaction_id' => $transactionId,
                 'paid_at' => now(), 'failure_reason' => null, 'updated_at' => now(),
             ]);
-            DB::table('investment_funding_reservations')->where('id', $reservation->id)->update([
-                'status' => 'consumed', 'consumed_at' => now(), 'updated_at' => now(),
-            ]);
-
             $profitPaidUnits = Decimal::units((string) $investment->total_profit_paid) + Decimal::units($amount);
             DB::table('investments')->where('id', $investment->id)->update([
                 'total_profit_paid' => Decimal::fromUnits($profitPaidUnits),
@@ -412,7 +401,7 @@ class InvestmentFundingService
             $principal = DB::table('investment_payouts')
                 ->where('investment_id', $investmentId)->where('payout_type', 'principal')
                 ->where('is_final', true)->lockForUpdate()->first();
-            if (!$principal || $principal->status !== 'reserved' || Carbon::parse((string) $principal->due_at)->isFuture()) {
+            if (!$principal || !in_array($principal->status, ['scheduled', 'blocked', 'reserved'], true) || Carbon::parse((string) $principal->due_at)->isFuture()) {
                 return 0;
             }
 
@@ -425,22 +414,12 @@ class InvestmentFundingService
             }
 
             $profitUnits = 0;
-            $profitReservations = [];
             foreach ($profits as $profit) {
-                if ($profit->status !== 'reserved' || Carbon::parse((string) $profit->due_at)->isFuture()) {
-                    return 0;
-                }
-                $reservation = $this->validReservation($profit, 'company_profit_reserve');
-                if (!$reservation) {
+                if (!in_array($profit->status, ['scheduled', 'blocked', 'reserved'], true)
+                    || Carbon::parse((string) $profit->due_at)->isFuture()) {
                     return 0;
                 }
                 $profitUnits += Decimal::units((string) $profit->amount_due);
-                $profitReservations[$profit->id] = $reservation;
-            }
-
-            $principalReservation = $this->validReservation($principal, 'investment_principal');
-            if (!$principalReservation) {
-                return 0;
             }
 
             $principalUnits = Decimal::units((string) $principal->amount_due);
@@ -460,10 +439,6 @@ class InvestmentFundingService
             $entries[] = ['account_id' => $principalLiability, 'side' => 'debit', 'amount' => Decimal::fromUnits($principalUnits)];
             $entries[] = ['account_id' => $wallet, 'side' => 'credit', 'amount' => Decimal::fromUnits($totalUnits)];
 
-            $reconciliationReferences = [$principalReservation->reconciliation_reference];
-            foreach ($profitReservations as $reservation) {
-                $reconciliationReferences[] = $reservation->reconciliation_reference;
-            }
             $transactionId = $ledger->post(
                 'investment:'.$investmentId.':maturity:combined',
                 'Combined investment principal and profit maturity settlement #'.$investmentId,
@@ -472,7 +447,6 @@ class InvestmentFundingService
                     'investment_id' => $investmentId,
                     'user_id' => $user->id,
                     'payout_ids' => array_merge($profits->pluck('id')->map(fn ($id) => (int) $id)->all(), [(int) $principal->id]),
-                    'reconciliation_references' => array_values(array_unique($reconciliationReferences)),
                     'type' => 'investment_maturity_settlement',
                 ]
             );
@@ -483,18 +457,12 @@ class InvestmentFundingService
                     'ledger_transaction_id' => $transactionId, 'paid_at' => now(),
                     'failure_reason' => null, 'updated_at' => now(),
                 ]);
-                DB::table('investment_funding_reservations')->where('id', $profitReservations[$profit->id]->id)->update([
-                    'status' => 'consumed', 'consumed_at' => now(), 'updated_at' => now(),
-                ]);
             }
 
             DB::table('investment_payouts')->where('id', $principal->id)->update([
                 'status' => 'paid', 'amount_paid' => $principal->amount_due,
                 'ledger_transaction_id' => $transactionId, 'paid_at' => now(),
                 'failure_reason' => null, 'updated_at' => now(),
-            ]);
-            DB::table('investment_funding_reservations')->where('id', $principalReservation->id)->update([
-                'status' => 'consumed', 'consumed_at' => now(), 'updated_at' => now(),
             ]);
 
             $profitPaidUnits = Decimal::units((string) $investment->total_profit_paid) + $profitUnits;
