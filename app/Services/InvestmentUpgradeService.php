@@ -159,15 +159,17 @@ class InvestmentUpgradeService
             // company profit reserve can cover the entire revised schedule. Otherwise the
             // wallet contribution remains safely held for administrator review.
             if ($externalUnits === 0) {
-                $approvedReserve = DB::table('investment_treasury_reconciliations')
+                $approvedReserves = DB::table('investment_treasury_reconciliations')
                     ->where('source_type', 'company_profit_reserve')->where('status', 'active')
-                    ->whereNotNull('verified_by')->latest('verified_at')->first();
-                $reserveVerifier = $approvedReserve ? User::query()->find($approvedReserve->verified_by) : null;
-                if ($approvedReserve && $reserveVerifier) {
+                    ->whereNotNull('verified_by')->orderByDesc('verified_at')->get();
+                foreach ($approvedReserves as $approvedReserve) {
+                    $reserveVerifier = User::query()->find($approvedReserve->verified_by);
+                    if (!$reserveVerifier) continue;
                     try {
                         $this->activate($upgradeId, $reserveVerifier, (int) $approvedReserve->id, $ledger, app(InvestmentFundingService::class), true);
+                        break;
                     } catch (RuntimeException $exception) {
-                        // Leave the request pending; the admin queue can select an adequate reserve.
+                        // Try the next already-reconciled reserve; leave the request pending if none is adequate.
                     }
                 }
             }
