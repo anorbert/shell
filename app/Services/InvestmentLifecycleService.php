@@ -28,8 +28,9 @@ class InvestmentLifecycleService
                 ->where('source_type', 'investment_principal')
                 ->where('status', 'active')
                 ->lockForUpdate()->first();
-            if (!$principalReconciliation) {
-                throw new RuntimeException('The verified principal deposit has not been reconciled for this investment.');
+            if (!$principalReconciliation
+                || Decimal::compare((string) $principalReconciliation->amount_usd, (string) $deposit->verified_amount_usd) !== 0) {
+                throw new RuntimeException('The verified principal deposit has no active treasury reconciliation matching its confirmed USD value.');
             }
 
             if (DB::table('investments')->where('application_id', $applicationId)->exists()) {
