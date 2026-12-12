@@ -204,7 +204,7 @@ class InvestmentController extends Controller
         \App\Services\InvestmentFundingService $funding
     ) {
         $data = $request->validate([
-            'period_roi_percent' => ['required', 'string', 'regex:/^\\d+(?:\\.\\d{1,4})?$/'],
+            'period_roi_percent' => ['required', 'string', 'regex:/^\d+(?:\.\d{1,4})?$/'],
             'profit_reconciliation_id' => ['required', 'integer', 'exists:investment_treasury_reconciliations,id'],
         ]);
 
@@ -238,8 +238,8 @@ class InvestmentController extends Controller
     public function refundDeposit(Request $request, int $deposit)
     {
         $data = $request->validate([
-            'refund_amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,2})?$/'],
-            'refund_asset_amount' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,8})?$/'],
+            'refund_amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/'],
+            'refund_asset_amount' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,8})?$/'],
             'transaction_hash' => ['required', 'string', 'regex:/^(?:0x)?[A-Fa-f0-9]{64}$/'],
             'reference' => ['nullable', 'string', 'max:120'],
             'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
@@ -345,7 +345,7 @@ class InvestmentController extends Controller
         return back()->with('status', 'External crypto refund recorded and the unactivated application rejected. No trading wallet was credited.');
     }
 
-    public function reviewDeposit(Request $request, int $deposit, \\App\\Services\\InvestmentUpgradeService $upgrades, \\App\\Services\\LedgerService $ledger)
+    public function reviewDeposit(Request $request, int $deposit, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger)
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'rejected'])],
@@ -353,7 +353,7 @@ class InvestmentController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($request, $deposit, $data): void {
+            DB::transaction(function () use ($request, $deposit, $data, $upgrades, $ledger): void {
                 $depositRow = DB::table('investment_deposits')->where('id', $deposit)->lockForUpdate()->first();
                 if (!$depositRow || $depositRow->status !== 'pending') {
                     throw new RuntimeException('This investment deposit has already been reviewed. Refresh the queue.');
@@ -448,7 +448,7 @@ class InvestmentController extends Controller
                         'verified_amount_usd' => $verifiedAmount,
                         'verified_asset_amount' => $verifiedAssetAmount,
                         'transaction_hash' => $transactionHash,
-                        'principal_reconciliation_reference' => $data['status'] === 'confirmed' ? 'investment-deposit:'.$deposit : null,
+                        'principal_reconciliation_reference' => $data['status'] === 'confirmed' ? ($upgrade ? 'investment-upgrade-deposit:'.$deposit : 'investment-deposit:'.$deposit) : null,
                         'admin_note' => $adminNote,
                     ], JSON_THROW_ON_ERROR),
                     'created_at' => now(),
@@ -459,14 +459,14 @@ class InvestmentController extends Controller
         }
 
         return back()->with('status', $data['status'] === 'confirmed'
-            ? 'Investment deposit approved and principal funding recorded. The principal will be reserved when the investment is activated. No trading wallet was credited.'
+            ? 'Investment deposit approved and funding reconciled. Upgrade requests are now awaiting activation; initial investments remain subject to their existing approval flow.'
             : 'Investment deposit rejected. No trading wallet was changed.');
     }
 
     public function createProfitReserve(Request $request, \App\Services\InvestmentFundingService $funding)
     {
         $data = $request->validate([
-            'amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,8})?$/'],
+            'amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,8})?$/'],
             'reference' => ['required', 'string', 'min:8', 'max:120'],
             'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
             'attestation' => ['required', 'accepted'],
@@ -531,8 +531,8 @@ class InvestmentController extends Controller
     public function reconcileLegacyPrincipal(Request $request, int $deposit)
     {
         $data = $request->validate([
-            'verified_amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,2})?$/'],
-            'verified_asset_amount' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\\.[0-9]{1,8})?$/'],
+            'verified_amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/'],
+            'verified_asset_amount' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,8})?$/'],
             'transaction_hash' => ['required', 'string', 'regex:/^(?:0x)?[A-Fa-f0-9]{64}$/'],
             'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
         ]);
