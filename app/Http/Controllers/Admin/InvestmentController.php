@@ -272,12 +272,8 @@ class InvestmentController extends Controller
 
     public function activateUpgrade(Request $request, int $upgrade, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger)
     {
-        $data = $request->validate([
-            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
-        ]);
         try {
             $investmentId = $upgrades->activate($upgrade, $request->user(), $ledger);
-            DB::table('investment_upgrades')->where('id', $upgrade)->update(['admin_note' => $data['admin_note'], 'updated_at' => now()]);
         } catch (RuntimeException $exception) {
             return back()->withErrors(['upgrade' => $exception->getMessage()]);
         }
