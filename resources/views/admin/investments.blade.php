@@ -44,7 +44,7 @@
                 </article>
             @endforeach
         </div></div>
-        <div class="ia-body"><div class="ia-note">Do not enable settlement merely to clear this panel. Legal authorization and production ledger sign-off must be evidenced outside this dashboard first. Payout schedules are generated from approved investment terms; no separate company profit reserve or per-payout reserve is required to create the schedule.</div></div>
+        <div class="ia-body"><div class="ia-note">Do not enable settlement merely to clear this panel. Legal authorization, funding reconciliation and production ledger sign-off must be evidenced outside this dashboard first. Payout schedules are generated from approved investment terms; no separate company profit reserve or per-payout reserve is required to create the schedule.</div></div>
     </section>
 
     <section class="ia-panel" id="ia-packages">
