@@ -247,7 +247,7 @@ class InvestmentController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($request, $deposit, $data): void {
+            DB::transaction(function () use ($request, $deposit, $data, $upgrades, $ledger): void {
                 $depositRow = DB::table('investment_deposits')->where('id', $deposit)->lockForUpdate()->first();
                 if (!$depositRow || $depositRow->status !== 'confirmed'
                     || DB::table('investment_deposit_refunds')->where('deposit_id', $deposit)->exists()) {
@@ -345,7 +345,7 @@ class InvestmentController extends Controller
         return back()->with('status', 'External crypto refund recorded and the unactivated application rejected. No trading wallet was credited.');
     }
 
-    public function reviewDeposit(Request $request, int $deposit)
+    public function reviewDeposit(Request $request, int $deposit, \\App\\Services\\InvestmentUpgradeService $upgrades, \\App\\Services\\LedgerService $ledger)
     {
         $data = $request->validate([
             'status' => ['required', Rule::in(['confirmed', 'rejected'])],
@@ -363,6 +363,14 @@ class InvestmentController extends Controller
                     ->where('id', $depositRow->investment_application_id)->lockForUpdate()->first();
                 if (!$application || $application->status === 'rejected') {
                     throw new RuntimeException('The linked application is rejected or unavailable. Do not confirm this transfer as an investment.');
+                }
+                $upgrade = null;
+                if (!empty($application->investment_upgrade_id)) {
+                    $upgrade = DB::table('investment_upgrades')->where('id', $application->investment_upgrade_id)->lockForUpdate()->first();
+                    if (!$upgrade || $upgrade->status !== 'pending_funding'
+                        || Decimal::compare((string) $application->amount_usd, (string) $upgrade->external_amount) !== 0) {
+                        throw new RuntimeException('The linked upgrade is unavailable or its crypto remainder does not match the requested upgrade.');
+                    }
                 }
 
                 $verifiedAmount = null;
@@ -399,9 +407,10 @@ class InvestmentController extends Controller
 
                 if ($data['status'] === 'confirmed') {
                     DB::table('investment_treasury_reconciliations')->insert([
-                        'source_type' => 'investment_principal',
+                        'source_type' => $upgrade ? 'investment_upgrade_external' : 'investment_principal',
                         'deposit_id' => $deposit,
-                        'reference' => 'investment-deposit:'.$deposit,
+                        'investment_id' => $upgrade ? $upgrade->investment_id : null,
+                        'reference' => $upgrade ? 'investment-upgrade-deposit:'.$deposit : 'investment-deposit:'.$deposit,
                         'amount_usd' => $verifiedAmount,
                         'currency' => 'USD',
                         'status' => 'active',
@@ -411,6 +420,21 @@ class InvestmentController extends Controller
                         'created_at' => now(),
                         'updated_at' => now(),
                     ]);
+                    if ($upgrade) {
+                        DB::table('investment_upgrades')->where('id', $upgrade->id)->update([
+                            'status' => 'pending_admin_activation', 'updated_at' => now(),
+                        ]);
+                    }
+                } else if ($upgrade) {
+                    if (Decimal::units((string) $upgrade->wallet_amount) > 0) {
+                        $upgrades->releaseWalletContribution((int) $upgrade->id, $request->user(), $ledger, 'The external crypto remainder was rejected by investment operations.');
+                    } else {
+                        DB::table('investment_upgrades')->where('id', $upgrade->id)->update([
+                            'status' => 'rejected', 'reviewed_by' => $request->user()->id,
+                            'reviewed_at' => now(), 'admin_note' => 'External crypto remainder rejected.',
+                            'updated_at' => now(),
+                        ]);
+                    }
                 }
 
                 DB::table('investment_audit_logs')->insert([
