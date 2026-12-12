@@ -257,9 +257,6 @@
         </tbody></table></div>
         @endif
     </section>
-        </tbody></table></div>
-        @endif
-    </section>
     <section class="invest-panel">
         <div class="invest-panel-head"><h2>Profit and maturity history</h2></div>
         <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>TYPE</th><th>PAYOUT #</th><th>DUE DATE</th><th>AMOUNT</th><th>STATUS</th><th>DETAIL</th></tr></thead><tbody>
