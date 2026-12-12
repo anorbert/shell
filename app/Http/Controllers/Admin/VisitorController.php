@@ -16,7 +16,10 @@ class VisitorController extends Controller
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->selectRaw('count(*)'), 'session_count')
             ->selectSub(fn ($q) => $q->from('visitor_events')->whereColumn('visitor_profile_id', 'vp.id')->where('event_name', 'page_view')->selectRaw('count(*)'), 'page_views')
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('device_type'), 'last_device')
-            ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->selectRaw('COALESCE(utm_source, referrer_domain)'), 'last_source');
+            ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->selectRaw('COALESCE(utm_source, referrer_domain)'), 'last_source')
+            ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('city'), 'last_city')
+            ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('region'), 'last_region')
+            ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('country_code'), 'last_country_code');
 
         if ($request->filled('q')) {
             $term = '%'.str_replace(['%', '_'], ['\%', '\_'], trim($request->string('q')->toString())).'%';
