@@ -206,11 +206,12 @@ class InvestmentController extends Controller
                 if ($data['status'] === 'accepted') {
                     $principalReconciliation = $deposit
                         ? DB::table('investment_treasury_reconciliations')->where('deposit_id', $deposit->id)
-                            ->where('source_type', 'investment_principal')->where('status', 'active')->exists()
-                        : false;
+                            ->where('source_type', 'investment_principal')->where('status', 'active')->first()
+                        : null;
                     if (!$deposit || $deposit->status !== 'confirmed' || !$principalReconciliation
                         || !$deposit->transaction_hash || !$deposit->verified_asset_amount
-                        || Decimal::compare((string) $deposit->verified_amount_usd, (string) $applicationRow->amount_usd) !== 0) {
+                        || Decimal::compare((string) $deposit->verified_amount_usd, (string) $applicationRow->amount_usd) !== 0
+                        || Decimal::compare((string) $principalReconciliation->amount_usd, (string) $deposit->verified_amount_usd) !== 0) {
                         throw new RuntimeException('A blockchain-verified deposit with an active principal reconciliation matching the full application amount is required before acceptance.');
                     }
                 }
