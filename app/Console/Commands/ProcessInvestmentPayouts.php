@@ -7,6 +7,7 @@ use App\Services\InvestmentLifecycleService;
 use App\Services\LedgerService;
 use App\Services\ManualWalletService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class ProcessInvestmentPayouts extends Command
 {
@@ -24,21 +25,21 @@ class ProcessInvestmentPayouts extends Command
         $this->info("Investment payout rows settled: {$processed}");
         // Daily reconciliation: every payout whose scheduled date has arrived must
         // either be paid or remain explicitly visible as overdue with its blocker.
-        $overdue = \\Illuminate\\Support\\Facades\\DB::table('investment_payouts')
+        $overdue = DB::table('investment_payouts')
             ->where('due_at', '<=', now())
             ->whereNotIn('status', ['paid', 'cancelled'])
             ->orderBy('due_at')
             ->get(['id', 'investment_id', 'payout_type', 'due_at', 'status', 'failure_reason']);
 
         foreach ($overdue as $payout) {
-            $exists = \\Illuminate\\Support\\Facades\\DB::table('investment_audit_logs')
+            $exists = DB::table('investment_audit_logs')
                 ->where('correlation_id', 'payout:'.$payout->id)
                 ->where('event', 'payout_overdue_daily_check')
                 ->whereDate('created_at', today())
                 ->exists();
 
             if (!$exists) {
-                \\Illuminate\\Support\\Facades\\DB::table('investment_audit_logs')->insert([
+                DB::table('investment_audit_logs')->insert([
                     'investment_id' => $payout->investment_id,
                     'actor_id' => null,
                     'event' => 'payout_overdue_daily_check',
