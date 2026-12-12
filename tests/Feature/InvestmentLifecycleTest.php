@@ -400,8 +400,8 @@ test('hybrid upgrade reserves real wallet first, verifies crypto remainder and u
 
     $upgrade = DB::table('investment_upgrades')->where('id', $upgradeId)->first();
     expect($upgrade->status)->toBe('pending_funding')
-        ->and($upgrade->wallet_amount)->toBe('300.00000000')
-        ->and($upgrade->external_amount)->toBe('700.00000000')
+        ->and(\\App\\Support\\Decimal::units((string) $upgrade->wallet_amount))->toBe(30000000000)
+        ->and(\\App\\Support\\Decimal::units((string) $upgrade->external_amount))->toBe(70000000000)
         ->and($ledger->normalBalanceUnits($wallet))->toBe(0);
 
     $deposit = DB::table('investment_deposits')->where('investment_application_id', $upgrade->application_id)->first();
