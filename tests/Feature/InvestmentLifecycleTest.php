@@ -444,3 +444,50 @@ test('hybrid upgrade reserves real wallet first, verifies crypto remainder and u
         ->and(DB::table('investment_funding_reservations')->where('reconciliation_reference', 'investment-upgrade-principal:'.$investmentId.':'.$upgradeId)->where('status', 'reserved')->count())->toBe(1)
         ->and($ledger->normalBalanceUnits($wallet))->toBe(0);
 });
+
+
+
+test('wallet-only upgrade activates automatically from an existing approved profit reserve', function () {
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $initialPackageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $admin, $initialPackageId, '2000.00');
+    $profitReserveId = lifecycleTestProfitReserve($admin, '1000.00000000');
+    $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
+
+    $ledger = app(LedgerService::class);
+    $wallet = $ledger->realWallet($client, 'USD');
+    $capital = $ledger->system('TEST_WALLET_ONLY_UPGRADE_CAPITAL', 'USD', 'debit');
+    $ledger->post('test:wallet-only-upgrade-fund:'.$client->id, 'Fund REAL Wallet for wallet-only upgrade test', [
+        ['account_id' => $capital, 'side' => 'debit', 'amount' => '1000.00000000'],
+        ['account_id' => $wallet, 'side' => 'credit', 'amount' => '1000.00000000'],
+    ], ['user_id' => $client->id]);
+
+    $newPackageId = lifecycleTestPackage([
+        'name' => 'Wallet Upgrade Tier',
+        'slug' => 'wallet-upgrade-tier-'.bin2hex(random_bytes(4)),
+        'min_amount_usd' => '3000.00',
+        'max_amount_usd' => '8000.00',
+        'roi_min_percent' => '3.0000',
+        'roi_max_percent' => '4.0000',
+        'duration_days' => 20,
+        'profit_period_days' => 10,
+        'sort_order' => 20,
+    ]);
+
+    $upgradeId = app(\App\Services\InvestmentUpgradeService::class)->create(
+        $client, $investmentId, $newPackageId, '3000.00000000', null, $ledger
+    );
+
+    $this->assertDatabaseHas('investment_upgrades', [
+        'id' => $upgradeId, 'status' => 'activated',
+        'wallet_amount' => '1000.00000000', 'external_amount' => '0.00000000',
+        'reviewed_by' => null,
+    ]);
+    $this->assertDatabaseHas('investments', [
+        'id' => $investmentId, 'principal_amount' => '3000.00000000',
+        'period_roi_percent' => '4.0000', 'total_profit_due' => '240.00000000',
+    ]);
+    expect($ledger->normalBalanceUnits($wallet))->toBe(0)
+        ->and(DB::table('investment_upgrades')->where('id', $upgradeId)->value('activation_transaction_id'))->not->toBeNull();
+});
