@@ -202,7 +202,8 @@
                         </select></label>
                         <label>Crypto amount sent<input name="asset_amount" type="number" min="0.00000001" step="0.00000001"></label>
                         <label>Crypto payment screenshot<input name="payment_screenshot" type="file" accept="image/jpeg,image/png,image/webp"></label>
-                        <small>Crypto proof is required only when the REAL Wallet cannot cover the full upgrade difference. Activation remains pending until all required funding is verified and approved.</small>
+                        <small>Crypto proof is required only when the REAL Wallet cannot cover the full upgrade difference. Activation remains pending until all required funding is verified and approved. Returns are not guaranteed.</small>
+                        <label class="invest-check"><input type="checkbox" name="terms_accepted" value="1" required><span>I accept the selected package terms and understand the upgrade changes future payout terms and maturity.</span></label>
                         <button type="submit" class="invest-btn">Submit upgrade request</button>
                     </form>
                 </details>
