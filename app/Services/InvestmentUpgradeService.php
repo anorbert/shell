@@ -15,9 +15,10 @@ class InvestmentUpgradeService
         int $packageId,
         string $targetPrincipal,
         ?array $externalPayment,
-        LedgerService $ledger
+        LedgerService $ledger,
+        InvestmentClientNotificationService $notifications
     ): int {
-        return DB::transaction(function () use ($user, $investmentId, $packageId, $targetPrincipal, $externalPayment, $ledger): int {
+        return DB::transaction(function () use ($user, $investmentId, $packageId, $targetPrincipal, $externalPayment, $ledger, $notifications): int {
             $investment = DB::table('investments')->where('id', $investmentId)->lockForUpdate()->first();
             if (!$investment || (int) $investment->user_id !== (int) $user->id || $investment->status !== 'active') {
                 throw new RuntimeException('Only your active investment can be upgraded.');
@@ -155,14 +156,18 @@ class InvestmentUpgradeService
                 ], JSON_THROW_ON_ERROR), 'created_at' => now(),
             ]);
 
-                        return $upgradeId;
+            $notifications->notify($user, 'investment-upgrade-submitted:'.$upgradeId, 'Investment upgrade submitted',
+                'Upgrade UPG-'.$upgradeId.' has been submitted. Additional principal: $'.Decimal::fromUnits($deltaUnits).' USD; REAL Wallet contribution: $'.Decimal::fromUnits($walletUnits).' USD; crypto remainder: $'.Decimal::fromUnits($externalUnits).' USD.',
+                ['upgrade_reference' => 'UPG-'.$upgradeId, 'target_package' => (string) $package->name, 'upgrade_amount_usd' => Decimal::fromUnits($deltaUnits), 'wallet_contribution_usd' => Decimal::fromUnits($walletUnits), 'crypto_remainder_usd' => Decimal::fromUnits($externalUnits), 'status' => $externalUnits > 0 ? 'pending_funding' : 'pending_admin_activation']
+            );
+            return $upgradeId;
         }, 3);
     }
 
 
-    public function activate(int $upgradeId, User $admin, LedgerService $ledger): int
+    public function activate(int $upgradeId, User $admin, LedgerService $ledger, InvestmentClientNotificationService $notifications): int
     {
-        return DB::transaction(function () use ($upgradeId, $admin, $ledger): int {
+        return DB::transaction(function () use ($upgradeId, $admin, $ledger, $notifications): int {
             $upgrade = DB::table('investment_upgrades')->where('id', $upgradeId)->lockForUpdate()->first();
             if (!$upgrade || $upgrade->status !== 'pending_admin_activation') {
                 throw new RuntimeException('This upgrade is not fully funded and awaiting activation.');
@@ -356,6 +361,10 @@ class InvestmentUpgradeService
                     'principal_reconciliation' => $principalReference, 'activation_mode' => 'administrator_approved',
                 ], JSON_THROW_ON_ERROR), 'created_at' => now(),
             ]);
+            $notifications->notify($user, 'investment-upgrade-activated:'.$upgradeId, 'Investment upgrade activated',
+                'Upgrade UPG-'.$upgradeId.' is active. New package: '.($terms['package_name'] ?? 'Upgraded package').'; principal: $'.$upgrade->target_principal.' USD; ROI: '.$roi.'% every '.$periodDays.' days; revised maturity: '.$maturesAt->toDateTimeString().'.',
+                ['upgrade_reference' => 'UPG-'.$upgradeId, 'investment_reference' => 'INV-'.$investment->id, 'new_package' => (string) ($terms['package_name'] ?? 'Upgraded package'), 'new_principal_usd' => (string) $upgrade->target_principal, 'new_roi_percent' => $roi, 'payout_frequency' => 'Every '.$periodDays.' days', 'revised_maturity_date' => $maturesAt->toDateTimeString()]
+            );
             return (int) $investment->id;
         }, 3);
     }
