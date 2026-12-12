@@ -375,7 +375,6 @@ class InvestmentFundingService
                     'payout_id' => $payout->id,
                     'ledger_transaction_id' => $transactionId,
                     'amount_usd' => $amount,
-                    'reconciliation_reference' => $reservation->reconciliation_reference,
                 ], JSON_THROW_ON_ERROR),
                 'created_at' => now(),
             ]);
