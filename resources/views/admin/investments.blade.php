@@ -220,7 +220,6 @@
                     @if($upgrade->status === 'pending_admin_activation')
                     <form method="POST" action="{{ route('admin.investments.upgrades.activate', $upgrade->id) }}" class="ia-review" onsubmit="return confirm('Activate this upgrade on the existing investment and replace future payout terms?')">
                         @csrf
-                        <textarea name="admin_note" minlength="10" maxlength="2000" placeholder="Record activation verification" required></textarea>
                         <button class="ia-btn" type="submit">Activate upgrade</button>
                     </form>
                     @elseif($upgrade->status === 'pending_funding')
