@@ -37,7 +37,7 @@ class InvestmentController extends Controller
         $investments = DB::table('investments')->join('investment_applications', 'investment_applications.id', '=', 'investments.application_id')
             ->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
             ->where('investments.user_id', $request->user()->id)
-            ->select('investments.*', 'investment_packages.name as package_name')
+            ->select('investments.*', 'investment_applications.investment_package_id as package_id', 'investment_packages.name as package_name', 'investment_packages.sort_order as package_sort_order')
             ->latest('investments.activated_at')->get();
         $upgradeRequests = DB::table('investment_upgrades')
             ->join('investment_packages as old_packages', 'old_packages.id', '=', 'investment_upgrades.from_package_id')
