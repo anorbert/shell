@@ -226,6 +226,24 @@
 
     @endif
 
+
+    @if($upgradeRequests->isNotEmpty())
+    <section class="invest-panel">
+        <div class="invest-panel-head"><h2>My upgrade requests</h2></div>
+        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>REQUESTED</th><th>PACKAGE CHANGE</th><th>PRINCIPAL DIFFERENCE</th><th>FUNDING</th><th>STATUS</th><th>ADMIN NOTE</th></tr></thead><tbody>
+            @foreach($upgradeRequests as $upgradeRequest)
+            <tr><td>#{{ $upgradeRequest->id }}<small>{{ \Illuminate\Support\Carbon::parse($upgradeRequest->created_at)->format('d M Y, H:i') }}</small></td>
+                <td>{{ $upgradeRequest->old_package_name }} → {{ $upgradeRequest->new_package_name }}<small>New ROI {{ $upgradeRequest->new_period_roi_percent }}% per period</small></td>
+                <td>USD {{ ($formatInvestmentNumber)($upgradeRequest->upgrade_amount) }}<small>Target principal USD {{ ($formatInvestmentNumber)($upgradeRequest->target_principal) }}</small></td>
+                <td>REAL Wallet USD {{ ($formatInvestmentNumber)($upgradeRequest->wallet_amount) }}<small>Crypto USD {{ ($formatInvestmentNumber)($upgradeRequest->external_amount) }} · {{ $upgradeRequest->deposit_status ?: 'Not required' }}</small></td>
+                <td><span class="invest-status {{ $upgradeRequest->status }}">{{ str_replace('_',' ',$upgradeRequest->status) }}</span></td>
+                <td>{{ $upgradeRequest->admin_note ?: 'Awaiting review' }}</td>
+            </tr>
+            @endforeach
+        </tbody></table></div>
+    </section>
+    @endif
+
     <section class="invest-panel">
         <div class="invest-panel-head"><h2>My investment applications</h2></div>
         <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>REQUESTED AMOUNT</th><th>LOCK / PROFIT SCHEDULE</th><th>SUBMITTED</th><th>APPLICATION</th><th>DEPOSIT</th><th>ASSET / NETWORK</th><th>PAYMENT PROOF</th><th>ADMIN NOTE</th></tr></thead><tbody>
