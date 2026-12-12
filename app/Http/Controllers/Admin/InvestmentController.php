@@ -404,7 +404,7 @@ class InvestmentController extends Controller
             return back()->withErrors(['deposit' => $exception->getMessage()]);
         }
 
-        return back()->with('status', 'External crypto refund recorded and the unactivated application rejected. No trading wallet was credited.');
+        return back()->with('status', 'External crypto refund recorded and the unactivated request rejected. Any reserved REAL Wallet contribution for the upgrade has also been returned.');
     }
 
     public function reviewDeposit(Request $request, int $deposit, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger)
@@ -522,7 +522,7 @@ class InvestmentController extends Controller
 
         return back()->with('status', $data['status'] === 'confirmed'
             ? 'Investment deposit approved and funding reconciled. Upgrade requests are now awaiting activation; initial investments remain subject to their existing approval flow.'
-            : 'Investment deposit rejected. No trading wallet was changed.');
+            : 'Deposit rejected. Any reserved REAL Wallet contribution for the linked upgrade has been returned; the external crypto amount was not credited to a trading wallet.');
     }
 
     public function createProfitReserve(Request $request, \App\Services\InvestmentFundingService $funding)
