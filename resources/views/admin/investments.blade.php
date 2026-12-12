@@ -195,18 +195,11 @@
         </tbody></table></div><div style="padding:12px 16px">{{ $investments->links() }}</div>
     </section>
     <section class="ia-panel" id="ia-payouts">
-        <div class="ia-head"><h2>Profit and maturity schedule</h2><p>Every payout requires a funding reservation. Final profit, principal and any earlier unpaid periods settle together at maturity. Wallet credits remain disabled until all production gates are approved.</p></div>
-        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>TYPE</th><th>PERIOD</th><th>DUE</th><th>AMOUNT</th><th>STATUS</th><th>FUNDING</th><th>CONTROL NOTE</th></tr></thead><tbody>
+        <div class="ia-head"><h2>Profit and maturity schedule</h2><p>Profit is processed on its scheduled due date. At maturity, final profit and principal plus any earlier unpaid periods settle together. Wallet credits remain subject to the production approval gates.</p></div>
+        <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>TYPE</th><th>PERIOD</th><th>DUE</th><th>AMOUNT</th><th>STATUS</th><th>CONTROL NOTE</th></tr></thead><tbody>
         @forelse($payouts as $payout)
-            <tr><td>{{ $payout->client_name }}</td><td>{{ strtoupper($payout->payout_type) }}{{ $payout->is_final ? ' · FINAL' : '' }}</td><td>{{ $payout->sequence_number }}</td><td>{{ $payout->due_at }}</td><td>$ {{ number_format((float)$payout->amount_due,2) }}</td><td><span class="ia-status {{ $payout->status === 'paid' ? 'paid' : ($payout->status === 'reserved' ? 'active' : ($payout->status === 'blocked' ? 'rejected' : 'pending')) }}">{{ $payout->status }}</span></td><td>{{ $payout->funding_status ?: 'Not reserved' }}<small class="ia-subtle">{{ $payout->funding_reference }}</small></td><td>{{ $payout->failure_reason ?: 'Scheduled; awaiting due date' }} @if(in_array($payout->status, ['scheduled','blocked'], true))<form method="POST" action="{{ route('admin.investments.payouts.reserve', $payout->id) }}" class="ia-review">@csrf<select name="reconciliation_id" required><option value="">Select funding</option>@foreach($fundingReconciliations as $reconciliation)@if($reconciliation->status === 'active' && (float)$reconciliation->available_amount > 0 && (($payout->payout_type === 'principal' && $reconciliation->source_type === 'investment_principal' && (int)$reconciliation->deposit_id === (int)$payout->investment_deposit_id) || ($payout->payout_type === 'profit' && $reconciliation->source_type === 'company_profit_reserve')))<option value="{{ $reconciliation->id }}">{{ $reconciliation->reference }} · ${{ number_format((float)$reconciliation->available_amount,2) }}</option>@endif @endforeach</select><button class="ia-btn secondary" type="submit">Reserve funding</button></form>@endif
-                @if($payout->status === 'reserved')
-                    <form method="POST" action="{{ route('admin.investments.payouts.release', $payout->id) }}" class="ia-review">@csrf
-                        <input name="admin_note" minlength="10" maxlength="2000" placeholder="Reason to release reservation" required>
-                        <button class="ia-btn danger" type="submit">Release reservation</button>
-                    </form>
-                @endif
-                </td></tr>
-        @empty<tr><td colspan="8" class="invest-empty">No payout schedule generated.</td></tr>@endforelse
+            <tr><td>{{ $payout->client_name }}</td><td>{{ strtoupper($payout->payout_type) }}{{ $payout->is_final ? ' · FINAL' : '' }}</td><td>{{ $payout->sequence_number }}</td><td>{{ $payout->due_at }}</td><td>$ {{ number_format((float)$payout->amount_due,2) }}</td><td><span class="ia-status {{ $payout->status === 'paid' ? 'paid' : ($payout->status === 'blocked' ? 'rejected' : 'pending') }}">{{ $payout->status }}</span></td><td>{{ $payout->failure_reason ?: 'Scheduled; awaiting due date' }}</td></tr>
+        @empty<tr><td colspan="7" class="invest-empty">No payout schedule generated.</td></tr>@endforelse
         </tbody></table></div><div style="padding:12px 16px">{{ $payouts->links() }}</div>
     </section>
 
