@@ -116,9 +116,15 @@ class InvestmentFundingService
                     : 'Profit must be reserved against a reconciled SHELL profit reserve.');
             }
 
-            if ($payout->payout_type === 'principal'
-                && (int) $reconciliation->deposit_id !== (int) $investment->deposit_id) {
-                throw new RuntimeException('This principal reconciliation does not belong to the investment deposit.');
+            if ($payout->payout_type === 'principal') {
+                $matchesOriginalDeposit = $reconciliation->investment_id === null
+                    && (int) $reconciliation->deposit_id === (int) $investment->deposit_id;
+                $matchesUpgradeAggregate = $reconciliation->investment_id !== null
+                    && (int) $reconciliation->investment_id === (int) $investment->id
+                    && $reconciliation->deposit_id === null;
+                if (!$matchesOriginalDeposit && !$matchesUpgradeAggregate) {
+                    throw new RuntimeException('This principal reconciliation does not belong to the investment or its verified upgrade funding aggregate.');
+                }
             }
 
             $existing = DB::table('investment_funding_reservations')
@@ -537,6 +543,12 @@ class InvestmentFundingService
             ->where('investment_funding_reservations.payout_id', $payout->id)
             ->where('investment_funding_reservations.status', 'reserved')
             ->where('investment_treasury_reconciliations.source_type', $expectedSource)
+            ->when($expectedSource === 'investment_principal', function ($query) use ($payout): void {
+                $query->where(function ($match) use ($payout): void {
+                    $match->whereNull('investment_treasury_reconciliations.investment_id')
+                        ->orWhere('investment_treasury_reconciliations.investment_id', $payout->investment_id);
+                });
+            })
             ->where('investment_treasury_reconciliations.status', 'active')
             ->where('investment_treasury_reconciliations.currency', 'USD')
             ->select('investment_funding_reservations.*')
