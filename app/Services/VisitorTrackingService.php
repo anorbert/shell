@@ -171,7 +171,7 @@ class VisitorTrackingService
         if (!$claimed) return;
 
         try {
-            LookupVisitorLocation::dispatch($sessionId, $ip);
+            LookupVisitorLocation::dispatch($sessionId, $ip)->onConnection('database');
         } catch (\Throwable $exception) {
             DB::table('visitor_sessions')->where('id', $sessionId)->update([
                 'location_lookup_queued_at' => null,
