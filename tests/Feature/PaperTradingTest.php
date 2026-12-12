@@ -707,12 +707,16 @@ test('server modal price returns the latest stored quote immediately without wai
     expect($response->json('captured_at'))->toBeString()
         ->and($response->json('age_seconds'))->toBeGreaterThanOrEqual(10);
 });
-test('position modal labels stored quotes as indicative and displays their age', function () {
+test('position modal accepts the backup live feed and recovers from a stalled websocket', function () {
     $view = file_get_contents(resource_path('views/client/trading.blade.php'));
 
     expect($view)->toContain('hasPositionPrice = true;')
         ->and($view)->toContain("if (!hasPositionPrice) setPositionText('position-current-price', 'Waiting for live price…');")
         ->and($view)->toContain("'Last known price') + ' · ' + age + 's old'")
         ->and($view)->toContain("'SERVER SNAPSHOT · INDICATIVE'")
-        ->and($view)->toContain("detail: { symbol: marketSelect.value, price: value, source: 'websocket' }");
+        ->and($view)->toContain("source === 'websocket' || source === 'public-http'")
+        ->and($view)->toContain("event.detail?.source === 'public-http'")
+        ->and($view)->toContain('function scheduleStreamWatchdog(')
+        ->and($view)->toContain('schedulePublicTickerFallback(symbol, generation);')
+        ->and($view)->toContain("detail: { symbol, price, source: 'public-http', receivedAt: Date.now() }");
 });
