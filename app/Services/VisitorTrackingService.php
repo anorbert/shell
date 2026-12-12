@@ -96,7 +96,7 @@ class VisitorTrackingService
                 'exit_path' => substr($request->path(), 0, 500),
                 'last_seen_at' => $now,
                 'updated_at' => $now,
-                'ip_hash' => $session->ip_hash ?: $ipHash,
+                'ip_hash' => $ipHash ?: $session->ip_hash,
             ], $safeLocation));
 
             if (!$session->country_code && $ipHash) {
