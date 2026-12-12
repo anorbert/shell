@@ -421,7 +421,7 @@ class InvestmentFundingService
 
             $profits = DB::table('investment_payouts')
                 ->where('investment_id', $investmentId)->where('payout_type', 'profit')
-                ->where('status', '<>', 'paid')->where('due_at', '<=', now())
+                ->whereNotIn('status', ['paid', 'cancelled'])->where('due_at', '<=', now())
                 ->orderBy('sequence_number')->lockForUpdate()->get();
             if ($profits->isEmpty()) {
                 return 0;
