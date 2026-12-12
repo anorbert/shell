@@ -155,7 +155,7 @@
 
     @if($unreconciledDeposits->isNotEmpty())
     <section class="ia-panel" id="ia-legacy-principal">
-        <div class="ia-head"><h2>Legacy principal verification</h2><p>These previously confirmed deposits predate transaction-hash and treasury-reconciliation records. Recheck each on-chain transfer before making it eligible for maturity settlement.</p></div>
+        <div class="ia-head"><h2>Legacy principal verification</h2><p>These confirmed deposits do not currently have an active principal reconciliation matching the verified USD amount. Recheck each transfer and reconcile it before accepting or activating the application.</p></div>
         <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT</th><th>NETWORK / ASSET</th><th>REPORTED AMOUNT</th><th>USD CONFIRMED</th><th>ACTION</th></tr></thead><tbody>
         @foreach($unreconciledDeposits as $legacyDeposit)
             <tr><td>{{ $legacyDeposit->client_name }}<small class="ia-subtle">Deposit #{{ $legacyDeposit->id }}</small></td>
