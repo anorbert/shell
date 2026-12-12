@@ -149,6 +149,209 @@ class InvestmentUpgradeService
         }, 3);
     }
 
+
+    public function activate(int $upgradeId, User $admin, int $profitReconciliationId, LedgerService $ledger, InvestmentFundingService $funding): int
+    {
+        return DB::transaction(function () use ($upgradeId, $admin, $profitReconciliationId, $ledger, $funding): int {
+            $upgrade = DB::table('investment_upgrades')->where('id', $upgradeId)->lockForUpdate()->first();
+            if (!$upgrade || $upgrade->status !== 'pending_admin_activation') {
+                throw new RuntimeException('This upgrade is not fully funded and awaiting activation.');
+            }
+            $investment = DB::table('investments')->where('id', $upgrade->investment_id)->lockForUpdate()->first();
+            if (!$investment || $investment->status !== 'active' || (int) $investment->user_id !== (int) $upgrade->user_id) {
+                throw new RuntimeException('The linked investment is no longer eligible for an upgrade.');
+            }
+            $externalReconciliation = null;
+            $deposit = null;
+            if (Decimal::units((string) $upgrade->external_amount) > 0) {
+                $application = DB::table('investment_applications')->where('id', $upgrade->application_id)->lockForUpdate()->first();
+                $deposit = $application ? DB::table('investment_deposits')->where('investment_application_id', $application->id)->lockForUpdate()->first() : null;
+                if (!$application || !$deposit || $deposit->status !== 'confirmed'
+                    || Decimal::compare((string) $deposit->verified_amount_usd, (string) $upgrade->external_amount) !== 0) {
+                    throw new RuntimeException('The external crypto balance has not been independently verified for the exact remaining upgrade amount.');
+                }
+                $externalReconciliation = DB::table('investment_treasury_reconciliations')
+                    ->where('deposit_id', $deposit->id)->where('source_type', 'investment_upgrade_external')
+                    ->where('status', 'active')->lockForUpdate()->first();
+                if (!$externalReconciliation || Decimal::compare((string) $externalReconciliation->amount_usd, (string) $upgrade->external_amount) !== 0) {
+                    throw new RuntimeException('The external upgrade contribution has no matching active treasury reconciliation.');
+                }
+            }
+            $profitReconciliation = DB::table('investment_treasury_reconciliations')->where('id', $profitReconciliationId)
+                ->where('source_type', 'company_profit_reserve')->where('status', 'active')->lockForUpdate()->first();
+            if (!$profitReconciliation) throw new RuntimeException('Select an active company profit reserve for the revised schedule.');
+
+            $oldPrincipalReconciliation = DB::table('investment_treasury_reconciliations')
+                ->where('deposit_id', $investment->deposit_id)->where('source_type', 'investment_principal')
+                ->where('status', 'active')->lockForUpdate()->first();
+            if (!$oldPrincipalReconciliation || Decimal::compare((string) $oldPrincipalReconciliation->amount_usd, (string) $upgrade->previous_principal) !== 0) {
+                throw new RuntimeException('The original investment principal reconciliation is unavailable or does not match the recorded principal.');
+            }
+
+            $lockDays = (int) $upgrade->new_lock_days;
+            $periodDays = (int) $upgrade->new_profit_period_days;
+            if ($lockDays < 1 || $periodDays < 1 || $periodDays > $lockDays || $lockDays % $periodDays !== 0) {
+                throw new RuntimeException('The selected package profit period must divide its lock period exactly.');
+            }
+            $periodCount = intdiv($lockDays, $periodDays);
+            if ($periodCount > 365) throw new RuntimeException('The revised schedule exceeds the supported payout period limit.');
+            $roi = (string) $upgrade->new_period_roi_percent;
+            if (!preg_match('/^\\d+(?:\\.\\d{1,4})?$/', $roi)) throw new RuntimeException('The package maximum ROI is invalid.');
+            [$whole, $fraction] = array_pad(explode('.', $roi, 2), 2, '');
+            $roiNumerator = ((int) $whole * 10000) + (int) str_pad($fraction, 4, '0');
+            $principalUnits = Decimal::units((string) $upgrade->target_principal);
+            $periodProfitUnits = intdiv($principalUnits * $roiNumerator, 1000000);
+            if ($periodProfitUnits <= 0 || $periodProfitUnits > intdiv(999999999999999999, $periodCount)) {
+                throw new RuntimeException('The revised profit obligation exceeds supported ledger precision.');
+            }
+            $newProfitUnits = $periodProfitUnits * $periodCount;
+            $paidProfitUnits = Decimal::units((string) $investment->total_profit_paid);
+            if ($paidProfitUnits + $newProfitUnits > 999999999999999999) throw new RuntimeException('The combined profit obligation exceeds supported precision.');
+
+            // Release all old, unpaid reservations before replacing only the future schedule.
+            $oldPayouts = DB::table('investment_payouts')->where('investment_id', $investment->id)
+                ->whereIn('status', ['scheduled', 'blocked', 'reserved'])->lockForUpdate()->get();
+            foreach ($oldPayouts as $oldPayout) {
+                if ($oldPayout->status === 'reserved') {
+                    DB::table('investment_funding_reservations')->where('payout_id', $oldPayout->id)
+                        ->where('status', 'reserved')->update(['status' => 'released', 'updated_at' => now()]);
+                }
+                DB::table('investment_payouts')->where('id', $oldPayout->id)->update([
+                    'status' => 'cancelled', 'failure_reason' => 'Replaced by approved investment upgrade #'.$upgradeId,
+                    'updated_at' => now(),
+                ]);
+            }
+
+            $user = User::query()->findOrFail($investment->user_id);
+            $entries = [];
+            $cashHeld = $ledger->system('INVESTMENT_CASH_HELD', 'USD', 'debit');
+            $principalLiability = $ledger->system('INVESTMENT_PRINCIPAL_LIABILITY', 'USD', 'credit');
+            $walletHold = $ledger->system('INVESTMENT_UPGRADE_WALLET_HOLD', 'USD', 'credit');
+            $externalUnits = Decimal::units((string) $upgrade->external_amount);
+            $walletUnits = Decimal::units((string) $upgrade->wallet_amount);
+            if ($externalUnits > 0) $entries[] = ['account_id' => $cashHeld, 'side' => 'debit', 'amount' => Decimal::fromUnits($externalUnits)];
+            if ($walletUnits > 0) $entries[] = ['account_id' => $walletHold, 'side' => 'debit', 'amount' => Decimal::fromUnits($walletUnits)];
+            $entries[] = ['account_id' => $principalLiability, 'side' => 'credit', 'amount' => (string) $upgrade->upgrade_amount];
+            $activationTx = $ledger->post('investment-upgrade:'.$upgradeId.':activate',
+                'Recognize funded investment upgrade #'.$upgradeId, $entries, [
+                    'upgrade_id' => $upgradeId, 'investment_id' => $investment->id,
+                    'user_id' => $user->id, 'wallet_contribution' => $upgrade->wallet_amount,
+                    'external_contribution' => $upgrade->external_amount,
+                ]);
+
+            DB::table('investment_upgrade_funding_allocations')->insert([
+                'upgrade_id' => $upgradeId, 'source_type' => 'existing_principal',
+                'source_reference' => 'investment-deposit:'.$investment->deposit_id,
+                'amount_usd' => $upgrade->previous_principal, 'status' => 'consumed',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            if ($externalReconciliation) {
+                DB::table('investment_upgrade_funding_allocations')->insert([
+                    'upgrade_id' => $upgradeId, 'source_type' => 'verified_crypto',
+                    'source_reference' => $externalReconciliation->reference,
+                    'amount_usd' => $upgrade->external_amount, 'status' => 'consumed',
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                DB::table('investment_treasury_reconciliations')->where('id', $externalReconciliation->id)->update(['status' => 'revoked', 'updated_at' => now()]);
+            }
+            if ($walletUnits > 0) {
+                DB::table('investment_upgrade_funding_allocations')->where('upgrade_id', $upgradeId)
+                    ->where('source_type', 'real_wallet_hold')->update(['status' => 'consumed', 'updated_at' => now()]);
+            }
+
+            $principalReference = 'investment-upgrade-principal:'.$investment->id.':'.$upgradeId;
+            DB::table('investment_treasury_reconciliations')->insert([
+                'source_type' => 'investment_principal', 'deposit_id' => null, 'investment_id' => $investment->id,
+                'reference' => $principalReference, 'amount_usd' => $upgrade->target_principal, 'currency' => 'USD',
+                'status' => 'active', 'admin_note' => 'Aggregate principal reconciliation backed by original principal plus verified upgrade contributions. Upgrade #'.$upgradeId,
+                'verified_by' => $admin->id, 'verified_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('investment_treasury_reconciliations')->where('id', $oldPrincipalReconciliation->id)->update(['status' => 'revoked', 'updated_at' => now()]);
+
+            $application = DB::table('investment_applications')->where('id', $investment->application_id)->lockForUpdate()->first();
+            $terms = json_decode((string) $upgrade->terms_snapshot, true) ?: [];
+            DB::table('investment_applications')->where('id', $investment->application_id)->update([
+                'investment_package_id' => $upgrade->to_package_id,
+                'terms_snapshot' => json_encode($terms, JSON_THROW_ON_ERROR), 'updated_at' => now(),
+            ]);
+            $activatedAt = now();
+            $maturesAt = $activatedAt->copy()->addDays($lockDays);
+            $periodProfit = Decimal::fromUnits($periodProfitUnits);
+            $totalProfitDue = Decimal::fromUnits($paidProfitUnits + $newProfitUnits);
+            $investmentTerms = json_decode((string) $investment->terms_snapshot, true) ?: [];
+            $investmentTerms['upgrade_history'] = array_merge($investmentTerms['upgrade_history'] ?? [], [[
+                'upgrade_id' => $upgradeId, 'package_id' => (int) $upgrade->to_package_id,
+                'package_name' => $terms['package_name'] ?? 'Updated package',
+                'principal_before' => (string) $upgrade->previous_principal,
+                'principal_after' => (string) $upgrade->target_principal,
+                'upgrade_amount' => (string) $upgrade->upgrade_amount,
+                'roi_per_period' => $roi, 'effective_at' => $activatedAt->toDateTimeString(),
+            ]]);
+            $investmentTerms['package_name'] = $terms['package_name'] ?? 'Updated package';
+            DB::table('investments')->where('id', $investment->id)->update([
+                'principal_amount' => $upgrade->target_principal, 'principal_lock_days' => $lockDays,
+                'profit_period_days' => $periodDays, 'period_roi_percent' => $roi,
+                'activated_at' => $activatedAt, 'matures_at' => $maturesAt,
+                'total_profit_due' => $totalProfitDue, 'terms_snapshot' => json_encode($investmentTerms, JSON_THROW_ON_ERROR),
+                'status' => 'active', 'updated_at' => now(),
+            ]);
+
+            $principalPayout = DB::table('investment_payouts')->where('investment_id', $investment->id)
+                ->where('payout_type', 'principal')->lockForUpdate()->first();
+            if (!$principalPayout) throw new RuntimeException('The existing principal maturity payout is missing.');
+            DB::table('investment_payouts')->where('id', $principalPayout->id)->update([
+                'amount_due' => $upgrade->target_principal, 'amount_paid' => '0.00000000',
+                'due_at' => $maturesAt, 'status' => 'scheduled', 'failure_reason' => null,
+                'ledger_transaction_id' => null, 'paid_at' => null, 'updated_at' => now(),
+            ]);
+            $maxSequence = (int) DB::table('investment_payouts')->where('investment_id', $investment->id)->max('sequence_number');
+            // Reserve the full principal against the aggregate reconciliation, which is backed by the allocation ledger above.
+            $funding->reservePayout((int) $principalPayout->id, $admin, (int) DB::table('investment_treasury_reconciliations')->where('reference', $principalReference)->value('id'));
+
+            $profitExpense = $ledger->system('INVESTMENT_PROFIT_EXPENSE', 'USD', 'debit');
+            $profitPayable = $ledger->system('INVESTMENT_PROFIT_PAYABLE', 'USD', 'credit');
+            $ledger->post('investment-upgrade:'.$upgradeId.':profit-obligation',
+                'Recognize revised future profit obligation for upgrade #'.$upgradeId, [
+                    ['account_id' => $profitExpense, 'side' => 'debit', 'amount' => $periodProfit],
+                    ['account_id' => $profitPayable, 'side' => 'credit', 'amount' => $periodProfit],
+                ], ['upgrade_id' => $upgradeId, 'investment_id' => $investment->id, 'period_count' => $periodCount, 'roi' => $roi]);
+            for ($sequence = 1; $sequence <= $periodCount; $sequence++) {
+                $payoutId = DB::table('investment_payouts')->insertGetId([
+                    'investment_id' => $investment->id, 'sequence_number' => $maxSequence + $sequence,
+                    'payout_type' => 'profit', 'is_final' => $sequence === $periodCount,
+                    'due_at' => $activatedAt->copy()->addDays($periodDays * $sequence),
+                    'amount_due' => $periodProfit, 'amount_paid' => '0.00000000',
+                    'status' => 'scheduled',
+                    'idempotency_key' => 'investment-upgrade:'.$upgradeId.':profit:'.$sequence,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                if ($sequence < $periodCount) $funding->reservePayout($payoutId, $admin, $profitReconciliationId);
+            }
+            // Final profit is reserved too; maturity settlement will combine it with principal.
+            $finalProfitId = DB::table('investment_payouts')->where('investment_id', $investment->id)
+                ->where('sequence_number', $maxSequence + $periodCount)->where('payout_type', 'profit')->value('id');
+            $funding->reservePayout((int) $finalProfitId, $admin, $profitReconciliationId);
+
+            DB::table('investment_upgrades')->where('id', $upgradeId)->update([
+                'status' => 'activated', 'activation_transaction_id' => $activationTx,
+                'reviewed_by' => $admin->id, 'reviewed_at' => now(), 'activated_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('investment_audit_logs')->insert([
+                'investment_id' => $investment->id, 'application_id' => $upgrade->application_id,
+                'actor_id' => $admin->id, 'event' => 'investment_upgrade_activated',
+                'correlation_id' => 'investment-upgrade:'.$upgradeId,
+                'details' => json_encode([
+                    'upgrade_id' => $upgradeId, 'new_principal' => $upgrade->target_principal,
+                    'wallet_contribution' => $upgrade->wallet_amount, 'external_contribution' => $upgrade->external_amount,
+                    'new_roi' => $roi, 'new_maturity' => $maturesAt->toDateTimeString(),
+                    'principal_reconciliation' => $principalReference,
+                ], JSON_THROW_ON_ERROR), 'created_at' => now(),
+            ]);
+            return (int) $investment->id;
+        }, 3);
+    }
+
     public function releaseWalletContribution(int $upgradeId, User $admin, LedgerService $ledger, string $reason): void
     {
         DB::transaction(function () use ($upgradeId, $admin, $ledger, $reason): void {
