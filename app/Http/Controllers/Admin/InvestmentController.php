@@ -280,7 +280,7 @@ class InvestmentController extends Controller
         ]);
     }
 
-    public function refundDeposit(Request $request, int $deposit)
+    public function refundDeposit(Request $request, int $deposit, \\App\\Services\\InvestmentUpgradeService $upgrades, \\App\\Services\\LedgerService $ledger)
     {
         $data = $request->validate([
             'refund_amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/'],
@@ -307,9 +307,9 @@ class InvestmentController extends Controller
                 }
 
                 $principalReconciliation = DB::table('investment_treasury_reconciliations')
-                    ->where('deposit_id', $deposit)->where('source_type', 'investment_principal')
+                    ->where('deposit_id', $deposit)->whereIn('source_type', ['investment_principal', 'investment_upgrade_external'])
                     ->where('status', 'active')->lockForUpdate()->first();
-                if (!$principalReconciliation || !$depositRow->transaction_hash || !$depositRow->verified_asset_amount
+                $upgrade = !empty($application->investment_upgrade_id) ? DB::table('investment_upgrades')->where('id', $application->investment_upgrade_id)->lockForUpdate()->first() : null;\n                if ($upgrade && $upgrade->status !== 'pending_admin_activation') throw new RuntimeException('This upgrade is not eligible for the external refund workflow.');\n                if (!$principalReconciliation || !$depositRow->transaction_hash || !$depositRow->verified_asset_amount
                     || Decimal::compare((string) $principalReconciliation->amount_usd, (string) $depositRow->verified_amount_usd) !== 0) {
                     throw new RuntimeException('Verify and reconcile the original blockchain deposit before recording its refund.');
                 }
@@ -366,10 +366,22 @@ class InvestmentController extends Controller
                     'updated_at' => now(),
                 ]);
 
+                if ($upgrade) {
+                    if (Decimal::units((string) $upgrade->wallet_amount) > 0) {
+                        $upgrades->releaseWalletContribution((int) $upgrade->id, $request->user(), $ledger, 'The confirmed external upgrade deposit was refunded before activation.');
+                    } else {
+                        DB::table('investment_upgrades')->where('id', $upgrade->id)->update([
+                            'status' => 'rejected', 'reviewed_by' => $request->user()->id,
+                            'reviewed_at' => now(), 'admin_note' => 'External crypto deposit refunded before activation.',
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+
                 DB::table('investment_audit_logs')->insert([
                     'application_id' => $application->id,
                     'actor_id' => $request->user()->id,
-                    'event' => 'deposit_refunded_and_application_rejected',
+                    'event' => $upgrade ? 'upgrade_deposit_refunded_and_upgrade_rejected' : 'deposit_refunded_and_application_rejected',
                     'correlation_id' => 'deposit:'.$deposit,
                     'details' => json_encode([
                         'deposit_id' => $deposit,
