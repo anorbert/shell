@@ -32,15 +32,6 @@ class InvestmentLifecycleService
                 throw new RuntimeException('The verified principal deposit has not been reconciled for this investment.');
             }
 
-            $profitReconciliation = DB::table('investment_treasury_reconciliations')
-                ->where('id', $profitReconciliationId)
-                ->where('source_type', 'company_profit_reserve')
-                ->where('status', 'active')
-                ->lockForUpdate()->first();
-            if (!$profitReconciliation) {
-                throw new RuntimeException('Select an active, independently reconciled SHELL profit reserve before activation.');
-            }
-
             if (DB::table('investments')->where('application_id', $applicationId)->exists()) {
                 throw new RuntimeException('This application has already been activated.');
             }
@@ -174,15 +165,6 @@ class InvestmentLifecycleService
                 'idempotency_key' => 'investment:'.$investmentId.':principal:1',
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-
-            // Reserve every scheduled profit period against the selected SHELL reserve,
-            // and reserve principal against the exact verified deposit reconciliation.
-            $funding->reserveForActivation(
-                $investmentId,
-                (int) $principalReconciliation->id,
-                (int) $profitReconciliation->id,
-                $admin
-            );
 
             DB::table('investment_audit_logs')->insert([
                 'investment_id' => $investmentId,
