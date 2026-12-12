@@ -1560,6 +1560,8 @@
                 streamGeneration = 0,
                 tickerFallbackBusy = false,
                 chartRenderTimer = null,
+                streamWatchdogTimer = null,
+                lastStreamMessageAt = 0,
                 pendingLivePriceEvent = null;
             intervalButtons.forEach(button => {
                 const active = button.dataset.interval === interval;
@@ -1942,6 +1944,11 @@
                     window.clearTimeout(chartRenderTimer);
                     chartRenderTimer = null;
                 }
+                if (streamWatchdogTimer) {
+                    window.clearTimeout(streamWatchdogTimer);
+                    streamWatchdogTimer = null;
+                }
+                lastStreamMessageAt = 0;
                 pendingLivePriceEvent = null;
                 reconnectAttempts = 0;
                 if (reconnectTimer) {
@@ -1985,13 +1992,15 @@
                     if (candles.length > 1000) candles.shift();
                 }
                 failed = false;
+                lastStreamMessageAt = Date.now();
                 updateSummary();
                 draw();
                 window.dispatchEvent(new CustomEvent('shell:market-price', {
                     detail: {
                         symbol: marketSelect.value,
                         price: candle.close,
-                        source: 'websocket'
+                        source: 'websocket',
+                        receivedAt: lastStreamMessageAt
                     }
                 }));
                 setText('chart-health', 'LIVE');
@@ -2054,6 +2063,24 @@
                 scheduleLiveChartRender(marketSelect.value, value, timestamp);
             }
 
+            function scheduleStreamWatchdog(symbol, selectedInterval, generation, socket) {
+                if (streamWatchdogTimer) window.clearTimeout(streamWatchdogTimer);
+                streamWatchdogTimer = window.setTimeout(() => {
+                    streamWatchdogTimer = null;
+                    if (generation !== streamGeneration || liveSocket !== socket || document.hidden) return;
+                    const silenceMs = Date.now() - lastStreamMessageAt;
+                    if (silenceMs < 8000) {
+                        scheduleStreamWatchdog(symbol, selectedInterval, generation, socket);
+                        return;
+                    }
+                    setText('chart-health', 'RECONNECTING');
+                    if (activePosition && activePosition.status === 'open' && activePosition.symbol === symbol) {
+                        setText('position-price-move', 'Live feed delayed · switching to backup price feed.');
+                    }
+                    try { socket.close(); } catch (_) {}
+                }, 8000);
+            }
+
             function connectLiveStream(symbol, selectedInterval, generation, hostIndex = 0) {
                 if (generation !== streamGeneration) return;
                 // Use the selected interval's kline stream instead of every executed
@@ -2094,6 +2121,9 @@
                     }
                     if (connectTimeout) { window.clearTimeout(connectTimeout); connectTimeout = null; }
                     reconnectAttempts = 0;
+                    lastStreamMessageAt = Date.now();
+                    if (streamWatchdogTimer) { window.clearTimeout(streamWatchdogTimer); streamWatchdogTimer = null; }
+                    scheduleStreamWatchdog(symbol, selectedInterval, generation, socket);
                     if (tickerFallbackTimer) { window.clearTimeout(tickerFallbackTimer); tickerFallbackTimer = null; }
                     setText('chart-health', 'LIVE');
                     setText('chart-updated', 'Live stream connected');
@@ -2102,7 +2132,11 @@
                     if (generation !== streamGeneration) return;
                     try {
                         const message = JSON.parse(event.data);
-                        if (message.e === 'kline' && message.k) applyLiveCandle(message.k);
+                        if (message.e === 'kline' && message.k) {
+                            lastStreamMessageAt = Date.now();
+                            applyLiveCandle(message.k);
+                            scheduleStreamWatchdog(symbol, selectedInterval, generation, socket);
+                        }
                     } catch (_) {
                         // Ignore malformed stream messages; the next valid candle update will recover.
                     }
@@ -2112,6 +2146,7 @@
                 };
                 socket.onclose = () => {
                     if (connectTimeout) { window.clearTimeout(connectTimeout); connectTimeout = null; }
+                    if (streamWatchdogTimer) { window.clearTimeout(streamWatchdogTimer); streamWatchdogTimer = null; }
                     if (generation !== streamGeneration) return;
                     if (hostIndex + 1 < hosts.length) {
                         connectLiveStream(symbol, selectedInterval, generation, hostIndex + 1);
@@ -2252,7 +2287,7 @@
                         setText('chart-current-price', formatPrice(price));
                     }
                     window.dispatchEvent(new CustomEvent('shell:market-price', {
-                        detail: { symbol, price, source: 'public-http' }
+                        detail: { symbol, price, source: 'public-http', receivedAt: Date.now() }
                     }));
                     setText('chart-health', 'HTTP LIVE');
                     setText('chart-updated', 'Public ticker · ' + new Date().toLocaleTimeString());
@@ -2759,9 +2794,11 @@
                 hasPositionPrice = true;
                 const feedBadge = document.getElementById('position-feed-badge');
                 if (feedBadge) {
-                    if (source === 'websocket') {
-                        feedBadge.textContent = 'Live feed';
-                        setPositionText('position-price-label', 'LIVE MARKET PRICE · INDICATIVE');
+                    if (source === 'websocket' || source === 'public-http') {
+                        feedBadge.textContent = source === 'websocket' ? 'Live stream' : 'Backup live feed';
+                        setPositionText('position-price-label', source === 'websocket'
+                            ? 'LIVE MARKET PRICE · INDICATIVE'
+                            : 'BACKUP LIVE PRICE · INDICATIVE');
                         feedBadge.className = 'position-feed-badge is-live';
                     } else {
                         const age = Math.max(0, Number(quoteMeta.ageSeconds) || 0);
@@ -2770,7 +2807,7 @@
                         feedBadge.className = 'position-feed-badge is-server';
                     }
                 }
-                if (source === 'websocket') lastPositionWebSocketTickAt = receivedAt;
+                if (source === 'websocket' || source === 'public-http') lastPositionWebSocketTickAt = receivedAt;
                 if (activePosition?.id !== undefined) positionPriceCache.set(String(activePosition.id), {
                     price: String(marketPrice), source, receivedAt
                 });
@@ -2801,7 +2838,11 @@
 
             }
             window.addEventListener('shell:market-price', event => {
-                if (activePosition && event.detail?.symbol === activePosition.symbol && event.detail?.source === 'websocket') updatePositionPrice(event.detail.price, 'websocket');
+                if (!activePosition || event.detail?.symbol !== activePosition.symbol) return;
+                const source = event.detail?.source;
+                if (source === 'websocket' || source === 'public-http') {
+                    updatePositionPrice(event.detail.price, source, Number(event.detail.receivedAt) || Date.now());
+                }
             });
 
             function stopPositionPricePolling() {
@@ -3095,6 +3136,9 @@
                     }
 
                     updatePositionClock();
+                    // Prime the modal from the same lightweight public ticker backup
+                    // used when WebSocket is unavailable; this is indicative only.
+                    pollPublicTicker(activePosition.symbol);
                     schedulePositionPricePoll(0);
                     if (positionPollTimer) window.clearInterval(positionPollTimer);
                     if (positionClockTimer) window.clearInterval(positionClockTimer);
