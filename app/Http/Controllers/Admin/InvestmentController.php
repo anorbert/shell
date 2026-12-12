@@ -309,7 +309,9 @@ class InvestmentController extends Controller
                 $principalReconciliation = DB::table('investment_treasury_reconciliations')
                     ->where('deposit_id', $deposit)->whereIn('source_type', ['investment_principal', 'investment_upgrade_external'])
                     ->where('status', 'active')->lockForUpdate()->first();
-                $upgrade = !empty($application->investment_upgrade_id) ? DB::table('investment_upgrades')->where('id', $application->investment_upgrade_id)->lockForUpdate()->first() : null;\n                if ($upgrade && $upgrade->status !== 'pending_admin_activation') throw new RuntimeException('This upgrade is not eligible for the external refund workflow.');\n                if (!$principalReconciliation || !$depositRow->transaction_hash || !$depositRow->verified_asset_amount
+                $upgrade = !empty($application->investment_upgrade_id) ? DB::table('investment_upgrades')->where('id', $application->investment_upgrade_id)->lockForUpdate()->first() : null;
+                if ($upgrade && $upgrade->status !== 'pending_admin_activation') throw new RuntimeException('This upgrade is not eligible for the external refund workflow.');
+                if (!$principalReconciliation || !$depositRow->transaction_hash || !$depositRow->verified_asset_amount
                     || Decimal::compare((string) $principalReconciliation->amount_usd, (string) $depositRow->verified_amount_usd) !== 0) {
                     throw new RuntimeException('Verify and reconcile the original blockchain deposit before recording its refund.');
                 }
