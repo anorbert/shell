@@ -349,11 +349,6 @@ class InvestmentUpgradeService
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
-            // Final profit is reserved too; maturity settlement will combine it with principal.
-            $finalProfitId = DB::table('investment_payouts')->where('investment_id', $investment->id)
-                ->where('sequence_number', $maxSequence + $periodCount)->where('payout_type', 'profit')->value('id');
-            $funding->reservePayout((int) $finalProfitId, $admin, $profitReconciliationId);
-
             DB::table('investment_upgrades')->where('id', $upgradeId)->update([
                 'status' => 'activated', 'activation_transaction_id' => $activationTx,
                 'reviewed_by' => $admin->id, 'reviewed_at' => now(), 'activated_at' => now(),
