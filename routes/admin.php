@@ -23,6 +23,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::post('/clients/{client}/verify-email', [ClientController::class, 'verifyEmail'])->whereNumber('client')->name('clients.verify-email');
     Route::get('/clients/{client}', [ClientController::class, 'show'])->whereNumber('client')->name('clients.show');
     Route::get('/investments', [InvestmentController::class, 'index'])->name('investments.index');
+    Route::post('/investments/settlement-gates/{gate}', [InvestmentController::class, 'updateSettlementGate'])->whereIn('gate', ['payouts_enabled', 'legal_approval', 'funding_reconciled', 'ledger_signoff'])->middleware('throttle:10,1')->name('investments.settlement-gates.update');
     Route::post('/investments/treasury-reconciliations', [InvestmentController::class, 'createProfitReserve'])->middleware('throttle:10,1')->name('investments.treasury-reconciliations.store');
     Route::post('/investments/treasury-reconciliations/{reconciliation}/revoke', [InvestmentController::class, 'revokeProfitReserve'])->whereNumber('reconciliation')->middleware('throttle:10,1')->name('investments.treasury-reconciliations.revoke');
     Route::post('/investments/payouts/{payout}/reserve', [InvestmentController::class, 'reservePayout'])->whereNumber('payout')->middleware('throttle:10,1')->name('investments.payouts.reserve');
