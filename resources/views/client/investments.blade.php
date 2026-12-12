@@ -169,7 +169,8 @@
     @endif
 
 
-    @if($investments->isNotEmpty())
+    <style>.invest-upgrade-details{min-width:220px}.invest-upgrade-details summary{cursor:pointer;color:#d8b45f;font-weight:800;font-size:11px}.invest-upgrade-form{display:grid;gap:8px;min-width:240px;max-width:330px;padding:12px;margin-top:8px;border:1px solid var(--line,#34445a);border-radius:10px;background:#0b1423}.invest-upgrade-form label{display:grid;gap:5px;color:var(--muted,#91a0b5);font-size:10px}.invest-upgrade-form input,.invest-upgrade-form select{width:100%;padding:8px;border:1px solid var(--line,#34445a);border-radius:7px;background:#101a2b;color:#e9edf7}.invest-upgrade-form p,.invest-upgrade-form small,.invest-upgrade-calculation{font-size:10px;line-height:1.5;color:var(--muted,#91a0b5)}.invest-upgrade-calculation{padding:8px;border-radius:7px;background:rgba(201,145,10,.08)}</style>
+@if($investments->isNotEmpty())
     <section class="invest-panel">
         <div class="invest-panel-head"><h2>My active investments</h2></div>
         @if($investments->isEmpty())
@@ -182,7 +183,31 @@
             <td>$ {{ ($formatInvestmentNumber)($investment->principal_amount) }} · {{ $investment->principal_lock_days }} days</td>
             <td>{{ ($formatInvestmentNumber)($investment->period_roi_percent) }}%</td><td>Every {{ $investment->profit_period_days }} days</td>
             <td>$ {{ ($formatInvestmentNumber)($investment->total_profit_due) }}</td><td>$ {{ ($formatInvestmentNumber)($investment->total_profit_paid) }}</td>
-            <td>{{ \Illuminate\Support\Carbon::parse($investment->matures_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $investment->status }}">{{ str_replace("_", " ", $investment->status) }}</span></td></tr>
+            <td>{{ \Illuminate\Support\Carbon::parse($investment->matures_at)->format('d M Y, H:i') }}</td><td><span class="invest-status {{ $investment->status }}">{{ str_replace("_", " ", $investment->status) }}</span></td>
+            <td>
+                @if($investment->status === 'active')
+                <details class="invest-upgrade-details"><summary>Upgrade plan</summary>
+                    <form method="POST" enctype="multipart/form-data" action="{{ route('investments.upgrade', $investment->id) }}" class="invest-upgrade-form">
+                        @csrf
+                        <p>REAL Wallet available: <strong>USD {{ ($formatInvestmentNumber)($realWalletBalance) }}</strong>. Wallet funds are applied first; crypto is required only for any remaining balance.</p>
+                        <label>New package<select name="package_id" required><option value="">Choose a higher package</option>
+                            @foreach($packages as $upgradePackage)
+                            <option value="{{ $upgradePackage->id }}" data-min="{{ $upgradePackage->min_amount_usd }}" data-max="{{ $upgradePackage->max_amount_usd }}" data-roi="{{ $upgradePackage->roi_max_percent }}">{{ $upgradePackage->name }} · USD {{ number_format((float)$upgradePackage->min_amount_usd,2) }}–{{ number_format((float)$upgradePackage->max_amount_usd,2) }} · up to {{ $upgradePackage->roi_max_percent }}%</option>
+                            @endforeach
+                        </select></label>
+                        <label>New total principal (USD)<input name="target_principal" type="number" min="{{ (float)$investment->principal_amount + 0.01 }}" step="0.01" required></label>
+                        <div class="invest-upgrade-calculation">Select a package and enter the new total principal.</div>
+                        <label>Crypto network, if needed<select name="method_id"><option value="">Select network</option>
+                            @foreach($depositMethods as $upgradeMethod)<option value="{{ $upgradeMethod->id }}">{{ strtoupper($upgradeMethod->asset) }} · {{ $upgradeMethod->network }}</option>@endforeach
+                        </select></label>
+                        <label>Crypto amount sent<input name="asset_amount" type="number" min="0.00000001" step="0.00000001"></label>
+                        <label>Crypto payment screenshot<input name="payment_screenshot" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                        <small>Crypto proof is required only when the REAL Wallet cannot cover the full upgrade difference. Activation remains pending until all required funding is verified and approved.</small>
+                        <button type="submit" class="invest-btn">Submit upgrade request</button>
+                    </form>
+                </details>
+                @else — @endif
+            </td></tr>
         @endforeach
         </tbody></table></div>
         @endif
