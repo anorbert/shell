@@ -1560,8 +1560,6 @@
                 streamGeneration = 0,
                 tickerFallbackBusy = false,
                 chartRenderTimer = null,
-                streamWatchdogTimer = null,
-                lastStreamMessageAt = 0,
                 pendingLivePriceEvent = null;
             intervalButtons.forEach(button => {
                 const active = button.dataset.interval === interval;
@@ -1944,11 +1942,6 @@
                     window.clearTimeout(chartRenderTimer);
                     chartRenderTimer = null;
                 }
-                if (streamWatchdogTimer) {
-                    window.clearTimeout(streamWatchdogTimer);
-                    streamWatchdogTimer = null;
-                }
-                lastStreamMessageAt = 0;
                 pendingLivePriceEvent = null;
                 reconnectAttempts = 0;
                 if (reconnectTimer) {
@@ -1992,15 +1985,12 @@
                     if (candles.length > 1000) candles.shift();
                 }
                 failed = false;
-                lastStreamMessageAt = Date.now();
                 updateSummary();
                 draw();
                 window.dispatchEvent(new CustomEvent('shell:market-price', {
                     detail: {
                         symbol: marketSelect.value,
-                        price: candle.close,
-                        source: 'websocket',
-                        receivedAt: lastStreamMessageAt
+                        price: candle.close
                     }
                 }));
                 setText('chart-health', 'LIVE');
@@ -2063,33 +2053,11 @@
                 scheduleLiveChartRender(marketSelect.value, value, timestamp);
             }
 
-            function scheduleStreamWatchdog(symbol, selectedInterval, generation, socket) {
-                if (streamWatchdogTimer) window.clearTimeout(streamWatchdogTimer);
-                streamWatchdogTimer = window.setTimeout(() => {
-                    streamWatchdogTimer = null;
-                    if (generation !== streamGeneration || liveSocket !== socket || document.hidden) return;
-                    const silenceMs = Date.now() - lastStreamMessageAt;
-                    if (silenceMs < 8000) {
-                        scheduleStreamWatchdog(symbol, selectedInterval, generation, socket);
-                        return;
-                    }
-                    setText('chart-health', 'RECONNECTING');
-                    if (activePosition && activePosition.status === 'open' && activePosition.symbol === symbol) {
-                        setText('position-price-move', 'Live feed delayed · switching to backup price feed.');
-                    }
-                    try { socket.close(); } catch (_) {}
-                    // Start the lightweight HTTP backup immediately; do not wait
-                    // for the alternate WebSocket host to fail as well.
-                    schedulePublicTickerFallback(symbol, generation);
-                }, 8000);
-            }
-
             function connectLiveStream(symbol, selectedInterval, generation, hostIndex = 0) {
                 if (generation !== streamGeneration) return;
-                // Use the selected interval's kline stream instead of every executed
-                // trade tick. This cuts incoming mobile data dramatically while keeping
-                // the active candle and indicative position price refreshed regularly.
-                const streamKey = symbol.toLowerCase() + '@kline_' + selectedInterval;
+                // Trade stream delivers every executed market trade. Kline streams
+                // can update only once every 1–2 seconds for larger intervals.
+                const streamKey = symbol.toLowerCase() + '@trade';
                 const hosts = [
                     'wss://stream.binance.com:443/ws/',
                     'wss://data-stream.binance.vision:443/ws/'
@@ -2124,9 +2092,6 @@
                     }
                     if (connectTimeout) { window.clearTimeout(connectTimeout); connectTimeout = null; }
                     reconnectAttempts = 0;
-                    lastStreamMessageAt = Date.now();
-                    if (streamWatchdogTimer) { window.clearTimeout(streamWatchdogTimer); streamWatchdogTimer = null; }
-                    scheduleStreamWatchdog(symbol, selectedInterval, generation, socket);
                     if (tickerFallbackTimer) { window.clearTimeout(tickerFallbackTimer); tickerFallbackTimer = null; }
                     setText('chart-health', 'LIVE');
                     setText('chart-updated', 'Live stream connected');
@@ -2135,11 +2100,7 @@
                     if (generation !== streamGeneration) return;
                     try {
                         const message = JSON.parse(event.data);
-                        if (message.e === 'kline' && message.k) {
-                            lastStreamMessageAt = Date.now();
-                            applyLiveCandle(message.k);
-                            scheduleStreamWatchdog(symbol, selectedInterval, generation, socket);
-                        }
+                        if (message.e === 'trade' && message.p !== undefined) applyLiveTrade(message);
                     } catch (_) {
                         // Ignore malformed stream messages; the next valid candle update will recover.
                     }
@@ -2149,7 +2110,6 @@
                 };
                 socket.onclose = () => {
                     if (connectTimeout) { window.clearTimeout(connectTimeout); connectTimeout = null; }
-                    if (streamWatchdogTimer) { window.clearTimeout(streamWatchdogTimer); streamWatchdogTimer = null; }
                     if (generation !== streamGeneration) return;
                     if (hostIndex + 1 < hosts.length) {
                         connectLiveStream(symbol, selectedInterval, generation, hostIndex + 1);
@@ -2163,12 +2123,12 @@
                 if (generation !== streamGeneration || tickerFallbackTimer) return;
                 tickerFallbackTimer = window.setTimeout(async () => {
                     tickerFallbackTimer = null;
-                    if (generation !== streamGeneration || document.hidden || !marketSelect.value || marketSelect.value !== symbol) return;
+                    if (generation !== streamGeneration || !marketSelect.value || marketSelect.value !== symbol) return;
                     if (!liveSocket || liveSocket.readyState !== WebSocket.OPEN) {
                         await pollPublicTicker(symbol);
                         schedulePublicTickerFallback(symbol, generation);
                     }
-                }, 5000);
+                }, 2000);
             }
 
             function scheduleStreamReconnect(symbol, selectedInterval, generation) {
@@ -2232,11 +2192,11 @@
                 throw lastError || new Error('No public market feed is available.');
             }
 
-            // The kline WebSocket is the low-bandwidth chart/indicative-price source.
-            // HTTP ticker reads are a bounded recovery path only; they never authorize
-            // a trade or settlement.
+            // The public trade WebSocket is the live tick source. The HTTP ticker
+            // helper is retained only as an unused compatibility fallback; it is not
+            // polled on a timer and never authorizes a trade or settlement.
             async function pollPublicTicker(requestedSymbol = marketSelect.value) {
-                if (document.hidden || tickerFallbackBusy || !requestedSymbol || marketSelect.value !== requestedSymbol) return;
+                if (tickerFallbackBusy || !requestedSymbol || marketSelect.value !== requestedSymbol) return;
                 const symbol = requestedSymbol;
                 tickerFallbackBusy = true;
                 const query = new URLSearchParams({ symbol });
@@ -2290,7 +2250,7 @@
                         setText('chart-current-price', formatPrice(price));
                     }
                     window.dispatchEvent(new CustomEvent('shell:market-price', {
-                        detail: { symbol, price, source: 'public-http', receivedAt: Date.now() }
+                        detail: { symbol, price, source: 'public-http' }
                     }));
                     setText('chart-health', 'HTTP LIVE');
                     setText('chart-updated', 'Public ticker · ' + new Date().toLocaleTimeString());
@@ -2526,13 +2486,9 @@
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) {
                     closeLiveStream();
-                    stopPositionPricePolling();
                     return;
                 }
                 loadCandles();
-                if (activePosition && activePosition.status === 'open' && positionModal.classList.contains('is-visible')) {
-                    schedulePositionPricePoll(0);
-                }
             });
 
             // The market WebSocket is the primary live price source. Do not
@@ -2720,9 +2676,6 @@
                 hasPositionPrice = false,
                 positionPricePollBusy = false;
             const positionPriceCache = new Map();
-            // Keep the latest chart quote even when it arrives before the trade
-            // details request completes and activePosition has been assigned.
-            const latestMarketPriceBySymbol = new Map();
             const money = (value) => new Intl.NumberFormat(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
@@ -2792,7 +2745,7 @@
                 if (el) el.textContent = value;
             }
 
-            function updatePositionPrice(marketPrice, source = 'websocket', receivedAt = Date.now(), quoteMeta = {}) {
+            function updatePositionPrice(marketPrice, source = 'websocket', receivedAt = Date.now()) {
                 if (!activePosition || activePosition.status !== 'open' || positionSettlementInFlight
                     || new Date(activePosition.expires_at).getTime() <= Date.now()
                     || !Number.isFinite(Number(marketPrice))) return;
@@ -2800,20 +2753,11 @@
                 hasPositionPrice = true;
                 const feedBadge = document.getElementById('position-feed-badge');
                 if (feedBadge) {
-                    if (source === 'websocket' || source === 'public-http') {
-                        feedBadge.textContent = source === 'websocket' ? 'Live stream' : 'Backup live feed';
-                        setPositionText('position-price-label', source === 'websocket'
-                            ? 'LIVE MARKET PRICE · INDICATIVE'
-                            : 'BACKUP LIVE PRICE · INDICATIVE');
-                        feedBadge.className = 'position-feed-badge is-live';
-                    } else {
-                        const age = Math.max(0, Number(quoteMeta.ageSeconds) || 0);
-                        feedBadge.textContent = (quoteMeta.isFresh ? 'Server snapshot' : 'Last known price') + ' · ' + age + 's old';
-                        setPositionText('position-price-label', 'SERVER SNAPSHOT · INDICATIVE');
-                        feedBadge.className = 'position-feed-badge is-server';
-                    }
+                    feedBadge.textContent = source === 'websocket' ? 'Live feed' : 'Server price (1s)';
+                    setPositionText('position-price-label', source === 'websocket' ? 'LIVE MARKET PRICE' : 'SERVER MARKET PRICE · INDICATIVE');
+                    feedBadge.className = 'position-feed-badge ' + (source === 'websocket' ? 'is-live' : 'is-server');
                 }
-                if (source === 'websocket' || source === 'public-http') lastPositionWebSocketTickAt = receivedAt;
+                if (source === 'websocket') lastPositionWebSocketTickAt = receivedAt;
                 if (activePosition?.id !== undefined) positionPriceCache.set(String(activePosition.id), {
                     price: String(marketPrice), source, receivedAt
                 });
@@ -2844,22 +2788,7 @@
 
             }
             window.addEventListener('shell:market-price', event => {
-                const detail = event.detail || {};
-                const source = detail.source;
-                const price = Number(detail.price);
-                if (!detail.symbol || !Number.isFinite(price) || price <= 0
-                    || (source !== 'websocket' && source !== 'public-http')) return;
-
-                const quote = {
-                    price: String(detail.price),
-                    source,
-                    receivedAt: Number(detail.receivedAt) || Date.now()
-                };
-                latestMarketPriceBySymbol.set(detail.symbol, quote);
-
-                if (activePosition && detail.symbol === activePosition.symbol) {
-                    updatePositionPrice(quote.price, quote.source, quote.receivedAt);
-                }
+                if (activePosition && event.detail?.symbol === activePosition.symbol && event.detail?.source === 'websocket') updatePositionPrice(event.detail.price, 'websocket');
             });
 
             function stopPositionPricePolling() {
@@ -2870,21 +2799,21 @@
                 positionPricePollBusy = false;
             }
 
-            function schedulePositionPricePoll(delay = 5000) {
-                if (document.hidden || positionPricePollTimer || !positionModal.classList.contains('is-visible')
+            function schedulePositionPricePoll(delay = 1000) {
+                if (positionPricePollTimer || !positionModal.classList.contains('is-visible')
                     || !activePosition || activePosition.status !== 'open') return;
                 positionPricePollTimer = window.setTimeout(async () => {
                     positionPricePollTimer = null;
-                    if (document.hidden || !positionModal.classList.contains('is-visible') || !activePosition
+                    if (!positionModal.classList.contains('is-visible') || !activePosition
                         || activePosition.status !== 'open') return;
 
                     // Prefer a recent browser tick. Once it is older than three
                     // seconds, use the authenticated server-captured quote.
-                    if (Date.now() - lastPositionWebSocketTickAt <= 7000) {
+                    if (Date.now() - lastPositionWebSocketTickAt <= 3000) {
                         setPositionText('position-feed-badge', 'Live feed');
                         const badge = document.getElementById('position-feed-badge');
                         if (badge) badge.className = 'position-feed-badge is-live';
-                        schedulePositionPricePoll(5000);
+                        schedulePositionPricePoll(1000);
                         return;
                     }
 
@@ -2899,10 +2828,7 @@
                         }), { method: 'GET', retries: 0, timeoutMs: 5000 });
                         if (response.symbol === activePosition.symbol && response.price !== undefined
                             && Date.now() - lastPositionWebSocketTickAt > 3000) {
-                            updatePositionPrice(response.price, 'server', Date.parse(response.captured_at) || Date.now(), {
-                                ageSeconds: response.age_seconds,
-                                isFresh: response.is_fresh === true
-                            });
+                            updatePositionPrice(response.price, 'server');
                             positionPricePollFailures = 0;
                         } else {
                             throw new Error('Server returned a mismatched market symbol.');
@@ -2916,7 +2842,7 @@
                         }
                     } finally {
                         positionPricePollBusy = false;
-                        const backoff = Math.min(20000, 5000 * Math.pow(2, positionPricePollFailures));
+                        const backoff = Math.min(8000, 1000 * Math.pow(2, positionPricePollFailures));
                         schedulePositionPricePoll(backoff);
                     }
                 }, delay);
@@ -3107,8 +3033,7 @@
                     if (activePosition.status === 'open') chartEntryPositions.set(String(activePosition.id), activePosition);
                     else chartEntryPositions.delete(String(activePosition.id));
                     if (candles.length) draw();
-                    const cachedPositionPrice = positionPriceCache.get(String(activePosition.id))
-                        || latestMarketPriceBySymbol.get(activePosition.symbol);
+                    const cachedPositionPrice = positionPriceCache.get(String(activePosition.id));
                     positionSettlementInFlight = false;
                     if (positionSettlementRetryTimer) { window.clearTimeout(positionSettlementRetryTimer); positionSettlementRetryTimer = null; }
                     const resultHero = document.getElementById('position-result-hero');
@@ -3122,7 +3047,7 @@
                     hasPositionPrice = false;
                     positionPricePollFailures = 0;
                     const feedBadge = document.getElementById('position-feed-badge');
-                    if (feedBadge) { feedBadge.textContent = 'Loading latest price…'; feedBadge.className = 'position-feed-badge is-reconnecting'; }
+                    if (feedBadge) { feedBadge.textContent = 'Reconnecting…'; feedBadge.className = 'position-feed-badge is-reconnecting'; }
                     if (cachedPositionPrice) {
                         updatePositionPrice(cachedPositionPrice.price, cachedPositionPrice.source, cachedPositionPrice.receivedAt);
                     }
@@ -3154,11 +3079,6 @@
                     }
 
                     updatePositionClock();
-                    // Chart updates received before the trade-details request
-                    // completed are cached above. If none is available for this
-                    // position, request a fresh indicative quote immediately; a
-                    // recent chart tick alone must never suppress the modal's first price.
-                    if (!hasPositionPrice) pollPublicTicker(activePosition.symbol);
                     schedulePositionPricePoll(0);
                     if (positionPollTimer) window.clearInterval(positionPollTimer);
                     if (positionClockTimer) window.clearInterval(positionClockTimer);
