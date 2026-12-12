@@ -176,7 +176,7 @@
         @if($investments->isEmpty())
             <div class="invest-empty">No investment has been activated yet. An application becomes active only after payment verification, application approval and admin activation.</div>
         @else
-        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>PRINCIPAL LOCKED</th><th>APPROVED ROI RATE</th><th>PROFIT EVERY</th><th>PROJECTED PROFIT</th><th>PROFIT PAID</th><th>MATURITY</th><th>STATUS</th></tr></thead><tbody>
+        <div class="invest-table-wrap"><table class="invest-table"><thead><tr><th>PACKAGE</th><th>PRINCIPAL LOCKED</th><th>APPROVED ROI RATE</th><th>PROFIT EVERY</th><th>PROJECTED PROFIT</th><th>PROFIT PAID</th><th>MATURITY</th><th>STATUS</th><th>UPGRADE</th></tr></thead><tbody>
         @foreach($investments as $investment)
             @php($investmentTerms = json_decode($investment->terms_snapshot, true) ?: [])
             <tr><td><strong>{{ $investmentTerms['package_name'] ?? $investment->package_name }}</strong><small style="display:block;color:var(--muted,#91a0b5)">#{{ $investment->id }}</small></td>
@@ -195,7 +195,7 @@
                             <option value="{{ $upgradePackage->id }}" data-min="{{ $upgradePackage->min_amount_usd }}" data-max="{{ $upgradePackage->max_amount_usd }}" data-roi="{{ $upgradePackage->roi_max_percent }}">{{ $upgradePackage->name }} · USD {{ number_format((float)$upgradePackage->min_amount_usd,2) }}–{{ number_format((float)$upgradePackage->max_amount_usd,2) }} · up to {{ $upgradePackage->roi_max_percent }}%</option>
                             @endforeach
                         </select></label>
-                        <label>New total principal (USD)<input name="target_principal" type="number" min="{{ (float)$investment->principal_amount + 0.01 }}" step="0.01" required></label>
+                        <label>New total principal (USD)<input name="target_principal" type="number" min="{{ (float)$investment->principal_amount + 0.01 }}" data-current="{{ $investment->principal_amount }}" step="0.01" required></label>
                         <div class="invest-upgrade-calculation">Select a package and enter the new total principal.</div>
                         <label>Crypto network, if needed<select name="method_id"><option value="">Select network</option>
                             @foreach($depositMethods as $upgradeMethod)<option value="{{ $upgradeMethod->id }}">{{ strtoupper($upgradeMethod->asset) }} · {{ $upgradeMethod->network }}</option>@endforeach
@@ -393,6 +393,45 @@ document.addEventListener('DOMContentLoaded', function () {
             catch (error) { button.textContent='Copy failed'; }
         });
     });
+
+    document.querySelectorAll('.invest-upgrade-form').forEach(function(form) {
+        const packageSelect = form.querySelector('[name="package_id"]');
+        const targetInput = form.querySelector('[name="target_principal"]');
+        const methodInput = form.querySelector('[name="method_id"]');
+        const assetInput = form.querySelector('[name="asset_amount"]');
+        const proofInput = form.querySelector('[name="payment_screenshot"]');
+        const output = form.querySelector('.invest-upgrade-calculation');
+        const current = Number(targetInput.dataset.current || 0);
+        const walletAvailable = Number(@json($realWalletBalance) || 0);
+        function calculateUpgrade() {
+            const option = packageSelect.selectedOptions[0];
+            const target = Number(targetInput.value || 0);
+            if (!option || !option.value || !target) {
+                output.textContent = 'Select a package and enter the new total principal.';
+                methodInput.required = assetInput.required = proofInput.required = false;
+                return;
+            }
+            const minimum = Number(option.dataset.min || 0);
+            const maximum = Number(option.dataset.max || 0);
+            if (target <= current || target < minimum || target > maximum) {
+                output.textContent = 'Target must be higher than current principal and within this package range.';
+                methodInput.required = assetInput.required = proofInput.required = false;
+                return;
+            }
+            const difference = target - current;
+            const walletPart = Math.min(walletAvailable, difference);
+            const cryptoPart = Math.max(0, difference - walletPart);
+            output.textContent = 'Upgrade difference: ' + money.format(difference) +
+                ' · REAL Wallet: ' + money.format(walletPart) +
+                ' · Crypto remainder: ' + money.format(cryptoPart) +
+                ' · New ROI: ' + option.dataset.roi + '% per period (package maximum).';
+            methodInput.required = assetInput.required = proofInput.required = cryptoPart > 0;
+        }
+        packageSelect.addEventListener('change', calculateUpgrade);
+        targetInput.addEventListener('input', calculateUpgrade);
+        calculateUpgrade();
+    });
+
     const failedPackage = @json(old('package_id'));
     if (failedPackage) {
         const failedModal = document.getElementById('invest-modal-' + failedPackage);
