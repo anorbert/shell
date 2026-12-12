@@ -184,7 +184,7 @@ class InvestmentLifecycleService
     public function processDuePayouts(
         LedgerService $ledger,
         InvestmentFundingService $funding,
-        ManualWalletService $notifications
+        InvestmentClientNotificationService $notifications
     ): int {
         return $funding->processDuePayouts($ledger, $notifications);
     }
