@@ -421,15 +421,18 @@ class InvestmentUpgradeService
         $initialMetadata = $initialPosting ? (json_decode((string) $initialPosting->metadata, true) ?: []) : [];
         $initialPrincipalUnits = Decimal::units((string) $deposit->verified_amount_usd);
         $initialAmounts = $initialPosting ? $postingAmounts((int) $initialPosting->id) : [];
+        $expectedInitialAmounts = [
+            'INVESTMENT_CASH_HELD:debit' => $initialPrincipalUnits,
+            'INVESTMENT_PRINCIPAL_LIABILITY:credit' => $initialPrincipalUnits,
+        ];
+        ksort($initialAmounts);
+        ksort($expectedInitialAmounts);
 
         if (!$initialPosting
             || (int) ($initialMetadata['investment_id'] ?? 0) !== (int) $investment->id
             || (int) ($initialMetadata['deposit_id'] ?? 0) !== (int) $deposit->id
             || Decimal::compare((string) ($initialMetadata['verified_usd_amount'] ?? '0'), (string) $deposit->verified_amount_usd) !== 0
-            || $initialAmounts !== [
-                'INVESTMENT_CASH_HELD:debit' => $initialPrincipalUnits,
-                'INVESTMENT_PRINCIPAL_LIABILITY:credit' => $initialPrincipalUnits,
-            ]) {
+            || $initialAmounts !== $expectedInitialAmounts) {
             throw new RuntimeException('The original principal ledger posting does not match the confirmed deposit. The principal cannot be safely reconstructed.');
         }
 
