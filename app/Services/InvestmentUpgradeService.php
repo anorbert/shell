@@ -169,6 +169,9 @@ class InvestmentUpgradeService
                         $this->activate($upgradeId, $reserveVerifier, (int) $approvedReserve->id, $ledger, app(InvestmentFundingService::class), true);
                         break;
                     } catch (RuntimeException $exception) {
+                        if (!str_contains($exception->getMessage(), 'not have enough unallocated funding')) {
+                            throw $exception;
+                        }
                         // Try the next already-reconciled reserve; leave the request pending if none is adequate.
                     }
                 }
