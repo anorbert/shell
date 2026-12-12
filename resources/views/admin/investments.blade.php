@@ -205,7 +205,7 @@
 
 
     <section class="ia-panel" id="ia-upgrades">
-        <div class="ia-head"><h2>Investment upgrade requests</h2><p>Wallet-only upgrades activate automatically when an existing reconciled profit reserve can cover the revised schedule. If reserve capacity is unavailable, they remain queued. External crypto must be confirmed against the exact remaining amount. Upgrade ROI is fixed automatically at the new package maximum; administrators cannot override it.</p></div>
+        <div class="ia-head"><h2>Investment upgrade requests</h2><p>Eligible upgrade requests can be activated directly from this panel. External crypto contributions must first be confirmed against the exact remaining amount. Upgrade ROI is fixed automatically at the new package maximum; administrators cannot override it.</p></div>
         <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT / INVESTMENT</th><th>PACKAGE CHANGE</th><th>PRINCIPAL CHANGE</th><th>FUNDING SPLIT</th><th>STATUS</th><th>ADMIN ACTION</th></tr></thead><tbody>
         @forelse($upgrades as $upgrade)
             <tr>
@@ -220,13 +220,8 @@
                     @if($upgrade->status === 'pending_admin_activation')
                     <form method="POST" action="{{ route('admin.investments.upgrades.activate', $upgrade->id) }}" class="ia-review" onsubmit="return confirm('Activate this upgrade on the existing investment and replace future payout terms?')">
                         @csrf
-                        <label class="ia-field">Company profit reserve
-                            <select name="profit_reconciliation_id" required><option value="">Select profit reserve</option>
-                                @foreach($profitFundingOptions as $profitOption)<option value="{{ $profitOption->id }}">{{ $profitOption->reference }} · USD {{ number_format((float)$profitOption->available_amount,2) }} available</option>@endforeach
-                            </select>
-                        </label>
                         <textarea name="admin_note" minlength="10" maxlength="2000" placeholder="Record activation verification" required></textarea>
-                        <button class="ia-btn" type="submit" {{ $profitFundingOptions->isEmpty() ? 'disabled' : '' }}>Activate upgrade</button>
+                        <button class="ia-btn" type="submit">Activate upgrade</button>
                     </form>
                     @elseif($upgrade->status === 'pending_funding')
                         <span class="ia-subtle">Waiting for the exact crypto remainder to be verified. Reject the linked deposit in the deposit queue to release the wallet hold.</span>
