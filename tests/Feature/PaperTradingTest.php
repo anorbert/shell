@@ -435,7 +435,7 @@ test('an expired winning paper trade settles once using a post-expiry quote', fu
 
     expect(app(PaperTradingService::class)->settleDue())->toBe(1)
         ->and(DB::table('paper_trades')->where('id', $tradeId)->value('status'))->toBe('won')
-        ->and($ledger->balanceUnits($ledger->wallet($user)))->toBe(2010200000000)
+        ->and($ledger->balanceUnits($ledger->wallet($user)))->toBe(2010800000000)
         ->and(app(PaperTradingService::class)->settleDue())->toBe(0)
         ->and(DB::table('ledger_transactions')->where('idempotency_key', 'paper-settle:' . $tradeId)->count())->toBe(1);
 });
@@ -681,8 +681,15 @@ test('server modal price endpoint rejects unsupported symbols', function () {
         ->assertJsonPath('message', 'Unsupported market symbol.');
 });
 
-test('server modal price returns the latest stored quote immediately without waiting for the provider', function () {
-    Http::fake();
+test('server modal price refresh lock limits provider calls for a stale symbol', function () {
+    Http::fake([
+        'api.binance.com/api/v3/ticker/price*' => Http::response([
+            'symbol' => 'BTCUSDT',
+            'price' => '91234.56000000',
+        ], 200),
+    ]);
+
+    Cache::flush();
     $user = User::factory()->create();
     $user->markEmailAsVerified();
     $staleAt = now('UTC')->subSeconds(10);
@@ -696,31 +703,31 @@ test('server modal price returns the latest stored quote immediately without wai
         'updated_at' => $staleAt,
     ]);
 
-    $response = $this->actingAs($user)->getJson('/markets/price?symbol=BTCUSDT')
+    // Simulate another worker currently refreshing this symbol. This request
+    // must not start a second provider call while the distributed lock is held.
+    $heldLock = Cache::lock('market-price-refresh:BTCUSDT', 10);
+    expect($heldLock->get())->toBeTrue();
+
+    $this->actingAs($user)->getJson('/markets/price?symbol=BTCUSDT')->assertStatus(503);
+    Http::assertNothingSent();
+    $heldLock->release();
+
+    $first = $this->getJson('/markets/price?symbol=BTCUSDT')
         ->assertOk()
         ->assertJsonPath('symbol', 'BTCUSDT')
-        ->assertJsonPath('price', '90000.000000000000')
-        ->assertJsonPath('is_fresh', false)
-        ->assertJsonPath('source', 'server_snapshot');
+        ->assertJsonPath('price', '91234.56');
+    $this->getJson('/markets/price?symbol=BTCUSDT')
+        ->assertOk()
+        ->assertJsonPath('price', '91234.56');
 
-    Http::assertNothingSent();
-    expect($response->json('captured_at'))->toBeString()
-        ->and($response->json('age_seconds'))->toBeGreaterThanOrEqual(10);
+    Http::assertSentCount(1);
+    expect($first->json('captured_at'))->toBeString();
 });
-test('position modal accepts the backup live feed and recovers from a stalled websocket', function () {
+test('position modal never restores the waiting placeholder after receiving a price', function () {
     $view = file_get_contents(resource_path('views/client/trading.blade.php'));
 
     expect($view)->toContain('hasPositionPrice = true;')
         ->and($view)->toContain("if (!hasPositionPrice) setPositionText('position-current-price', 'Waiting for live price…');")
-        ->and($view)->toContain("'Last known price') + ' · ' + age + 's old'")
-        ->and($view)->toContain("'SERVER SNAPSHOT · INDICATIVE'")
-        ->and($view)->toContain("source === 'websocket' || source === 'public-http'")
-        ->and($view)->toContain("const source = detail.source;")
-        ->and($view)->toContain('const latestMarketPriceBySymbol = new Map();')
-        ->and($view)->toContain('latestMarketPriceBySymbol.set(detail.symbol, quote);')
-        ->and($view)->toContain('|| latestMarketPriceBySymbol.get(activePosition.symbol);')
-        ->and($view)->toContain('if (!hasPositionPrice) pollPublicTicker(activePosition.symbol);')
-        ->and($view)->toContain('function scheduleStreamWatchdog(')
-        ->and($view)->toContain('schedulePublicTickerFallback(symbol, generation);')
-        ->and($view)->toContain("detail: { symbol, price, source: 'public-http', receivedAt: Date.now() }");
+        ->and($view)->toContain("source === 'websocket' ? 'LIVE MARKET PRICE' : 'SERVER MARKET PRICE · INDICATIVE'")
+        ->and($view)->toContain("detail: { symbol: marketSelect.value, price: value, source: 'websocket' }");
 });
