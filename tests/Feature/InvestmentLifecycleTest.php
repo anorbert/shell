@@ -95,7 +95,6 @@ function lifecycleActivate(int $applicationId, User $admin, int $profitReserveId
         $applicationId,
         $admin,
         '2.5000',
-        $profitReserveId,
         app(LedgerService::class),
         app(InvestmentFundingService::class)
     );
@@ -110,7 +109,7 @@ function lifecycleProcessDue(): int
     );
 }
 
-test('activation snapshots approved terms and reserves every profit period and principal maturity', function () {
+test('activation snapshots approved terms and generates profit and principal maturity without reserve funding', function () {
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $packageId = lifecycleTestPackage();
@@ -132,7 +131,7 @@ test('activation snapshots approved terms and reserves every profit period and p
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'profit')->count())->toBe(3);
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'principal')->count())->toBe(1);
     expect(DB::table('investment_funding_reservations')->whereIn('payout_id',
-        DB::table('investment_payouts')->where('investment_id', $investmentId)->select('id'))->where('status', 'reserved')->count())->toBe(4);
+        DB::table('investment_payouts')->where('investment_id', $investmentId)->select('id'))->count())->toBe(0);
     expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)->where('event', 'investment_activated')->exists())->toBeTrue();
     expect(DB::table('ledger_entries')->count())->toBe(4);
     expect(DB::table('ledger_entries')->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
@@ -153,22 +152,22 @@ test('activation rejects profit periods that do not divide the principal lock ex
     expect(DB::table('ledger_entries')->count())->toBe(0);
 });
 
-test('activation is rolled back when the reconciled company reserve cannot cover all scheduled profit', function () {
+test('activation does not require a company profit reserve to generate the payout schedule', function () {
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $packageId = lifecycleTestPackage();
     $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
     $profitReserveId = lifecycleTestProfitReserve($admin, '149.99000000');
 
-    expect(fn () => lifecycleActivate($applicationId, $admin, $profitReserveId))
-        ->toThrow(RuntimeException::class, 'not have enough unallocated funding');
+    $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
 
-    $this->assertDatabaseCount('investments', 0);
-    $this->assertDatabaseCount('investment_payouts', 0);
-    expect(DB::table('ledger_entries')->count())->toBe(0);
+    $this->assertDatabaseHas('investments', ['id' => $investmentId, 'status' => 'active']);
+    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->count())->toBe(4);
+    expect(DB::table('investment_funding_reservations')->whereIn('payout_id',
+        DB::table('investment_payouts')->where('investment_id', $investmentId)->select('id'))->count())->toBe(0);
 });
 
-test('due funded payouts remain reserved while production settlement gates are off', function () {
+test('scheduled payouts remain unpaid while production settlement gates are off', function () {
     config([
         'shell.investments.payouts_enabled' => false,
         'shell.investments.legal_approval' => false,
@@ -193,7 +192,7 @@ test('due funded payouts remain reserved while production settlement gates are o
         'investment_id' => $investmentId,
         'payout_type' => 'profit',
         'sequence_number' => 1,
-        'status' => 'reserved',
+        'status' => 'scheduled',
     ]);
     expect(DB::table('ledger_entries')->count())->toBe($ledgerBefore);
     $this->assertDatabaseHas('investments', ['id' => $investmentId, 'status' => 'active']);
@@ -220,7 +219,7 @@ test('matured investments enter settlement pending while payout gates are disabl
     Carbon::setTestNow();
 
     $this->assertDatabaseHas('investments', ['id' => $investmentId, 'status' => 'settlement_pending']);
-    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('status', 'reserved')->count())->toBe(4);
+    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('status', 'scheduled')->count())->toBe(4);
     expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)
         ->where('event', 'maturity_reached_waiting_for_settlement')->count())->toBe(1);
     expect(DB::table('ledger_entries')->count())->toBe($ledgerBefore);
@@ -420,9 +419,7 @@ test('hybrid upgrade reserves real wallet first, verifies crypto remainder and u
     DB::table('investment_upgrades')->where('id', $upgradeId)->update(['status' => 'pending_admin_activation']);
     $newProfitReserveId = lifecycleTestProfitReserve($admin, '1000.00000000');
 
-    $activatedInvestmentId = $upgrades->activate(
-        $upgradeId, $admin, $newProfitReserveId, $ledger, app(InvestmentFundingService::class)
-    );
+    $activatedInvestmentId = $upgrades->activate($upgradeId, $admin, $ledger);
 
     expect($activatedInvestmentId)->toBe($investmentId);
     $this->assertDatabaseHas('investments', [
