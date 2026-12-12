@@ -1,8 +1,8 @@
 <?php
 
-use Illuminate\\Database\\Migrations\\Migration;
-use Illuminate\\Database\\Schema\\Blueprint;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -10,9 +10,6 @@ return new class extends Migration
     {
         Schema::table('investment_treasury_reconciliations', function (Blueprint $table): void {
             $table->foreignId('investment_id')->nullable()->after('deposit_id')->constrained('investments')->restrictOnDelete();
-        });
-        Schema::table('investment_treasury_reconciliations', function (Blueprint $table): void {
-            $table->dropConstrainedForeignId('investment_id');
         });
         Schema::table('investment_applications', function (Blueprint $table): void {
             $table->unsignedBigInteger('investment_upgrade_id')->nullable()->unique()->after('user_id');
@@ -68,6 +65,9 @@ return new class extends Migration
     {
         Schema::dropIfExists('investment_upgrade_funding_allocations');
         Schema::dropIfExists('investment_upgrades');
+        Schema::table('investment_treasury_reconciliations', function (Blueprint $table): void {
+            $table->dropConstrainedForeignId('investment_id');
+        });
         Schema::table('investment_applications', function (Blueprint $table): void {
             $table->dropIndex('investment_applications_upgrade_status_idx');
             $table->dropUnique(['investment_upgrade_id']);
