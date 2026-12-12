@@ -72,6 +72,7 @@ class InvestmentController extends Controller
             'method_id' => ['nullable', 'integer', 'exists:crypto_payment_methods,id'],
             'asset_amount' => ['nullable', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,8})?$/'],
             'payment_screenshot' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'terms_accepted' => ['required', 'accepted'],
         ]);
         $proofPath = null;
         $externalPayment = null;
