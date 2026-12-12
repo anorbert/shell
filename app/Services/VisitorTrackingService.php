@@ -62,14 +62,16 @@ class VisitorTrackingService
             ]);
         } else {
             $sessionId = $session->id;
-            DB::table('visitor_sessions')->where('id', $sessionId)->update([
-                'exit_path' => substr($request->path(), 0, 500),
-                'last_seen_at' => $now,
+            $location = array_filter([
                 'country_code' => $this->locationValue($request, 'CF-IPCountry', 2),
                 'region' => $this->locationValue($request, 'CF-Region', 120),
                 'city' => $this->locationValue($request, 'CF-IPCity', 120),
+            ], fn ($value) => $value !== null);
+            DB::table('visitor_sessions')->where('id', $sessionId)->update(array_merge([
+                'exit_path' => substr($request->path(), 0, 500),
+                'last_seen_at' => $now,
                 'updated_at' => $now,
-            ]);
+            ], $location));
         }
 
         DB::table('visitor_events')->insert([
