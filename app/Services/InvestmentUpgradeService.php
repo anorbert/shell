@@ -29,6 +29,13 @@ class InvestmentUpgradeService
 
             $package = DB::table('investment_packages')->where('id', $packageId)->where('is_active', true)->lockForUpdate()->first();
             if (!$package) throw new RuntimeException('The selected package is unavailable.');
+            $currentPackage = DB::table('investment_applications')->join('investment_packages', 'investment_packages.id', '=', 'investment_applications.investment_package_id')
+                ->where('investment_applications.id', $investment->application_id)
+                ->select('investment_packages.id', 'investment_packages.sort_order')->first();
+            if (!$currentPackage || (int) $package->id === (int) $currentPackage->id
+                || (int) $package->sort_order <= (int) $currentPackage->sort_order) {
+                throw new RuntimeException('Choose a higher-tier package than the one currently attached to this investment.');
+            }
             $targetUnits = Decimal::units($targetPrincipal);
             $currentUnits = Decimal::units((string) $investment->principal_amount);
             if ($targetUnits <= $currentUnits
@@ -311,6 +318,14 @@ class InvestmentUpgradeService
 
             $profitExpense = $ledger->system('INVESTMENT_PROFIT_EXPENSE', 'USD', 'debit');
             $profitPayable = $ledger->system('INVESTMENT_PROFIT_PAYABLE', 'USD', 'credit');
+            $oldProfitOutstandingUnits = max(0, Decimal::units((string) $investment->total_profit_due) - $paidProfitUnits);
+            if ($oldProfitOutstandingUnits > 0) {
+                $ledger->post('investment-upgrade:'.$upgradeId.':reverse-old-profit-obligation',
+                    'Reverse unpaid future profit obligation replaced by upgrade #'.$upgradeId, [
+                        ['account_id' => $profitPayable, 'side' => 'debit', 'amount' => Decimal::fromUnits($oldProfitOutstandingUnits)],
+                        ['account_id' => $profitExpense, 'side' => 'credit', 'amount' => Decimal::fromUnits($oldProfitOutstandingUnits)],
+                    ], ['upgrade_id' => $upgradeId, 'investment_id' => $investment->id, 'replaced_unpaid_profit' => Decimal::fromUnits($oldProfitOutstandingUnits)]);
+            }
             $ledger->post('investment-upgrade:'.$upgradeId.':profit-obligation',
                 'Recognize revised future profit obligation for upgrade #'.$upgradeId, [
                     ['account_id' => $profitExpense, 'side' => 'debit', 'amount' => Decimal::fromUnits($newProfitUnits)],
