@@ -329,7 +329,7 @@ class InvestmentController extends Controller
         ]);
     }
 
-    public function refundDeposit(Request $request, int $deposit, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger)
+    public function refundDeposit(Request $request, int $deposit, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger, InvestmentClientNotificationService $notifications)
     {
         $data = $request->validate([
             'refund_amount_usd' => ['required', 'string', 'regex:/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/'],
@@ -448,6 +448,31 @@ class InvestmentController extends Controller
             }, 3);
         } catch (RuntimeException $exception) {
             return back()->withErrors(['deposit' => $exception->getMessage()]);
+        }
+
+        $depositRecord = DB::table('investment_deposits')->where('id', $deposit)->first();
+        $applicationRecord = $depositRecord ? DB::table('investment_applications')->where('id', $depositRecord->investment_application_id)->first() : null;
+        if ($applicationRecord) {
+            $client = \App\Models\User::find($applicationRecord->user_id);
+            if ($client && !empty($applicationRecord->investment_upgrade_id)) {
+                $upgradeRecord = DB::table('investment_upgrades')->where('id', $applicationRecord->investment_upgrade_id)->first();
+                if ($upgradeRecord) {
+                    $walletReleased = !empty($upgradeRecord->wallet_release_transaction_id);
+                    $nextSteps = $walletReleased
+                        ? 'The external crypto contribution was refunded and the reserved REAL Wallet contribution was returned. Submit a new upgrade request if you still wish to proceed.'
+                        : 'The external crypto contribution was refunded. No crypto amount was credited to a trading wallet. Contact support for the next steps.';
+                    $notifications->notify($client, 'investment-upgrade-deposit-review:'.$deposit, 'Upgrade deposit rejected',
+                        'The external deposit for upgrade UPG-'.$upgradeRecord->id.' was refunded before activation. '.$nextSteps,
+                        ['upgrade_reference' => 'UPG-'.$upgradeRecord->id, 'verification_result' => 'rejected_refunded', 'refunded_amount_usd' => (string) $data['refund_amount_usd'], 'asset' => (string) $depositRecord->asset, 'network' => (string) $depositRecord->network, 'refund_transaction_hash' => strtolower($data['transaction_hash']), 'wallet_contribution_usd' => (string) $upgradeRecord->wallet_amount, 'wallet_contribution_released' => $walletReleased, 'next_steps' => $nextSteps]
+                    );
+                }
+            } elseif ($client) {
+                $reason = 'Refund completed before activation: '.$data['admin_note'];
+                $notifications->notify($client, 'investment-application-decision:'.$applicationRecord->id, 'Investment application rejected',
+                    'Your investment application INV-APP-'.$applicationRecord->id.' was rejected because its deposit was refunded before activation. '.$reason,
+                    ['application_reference' => 'INV-APP-'.$applicationRecord->id, 'decision' => 'rejected', 'reason' => $reason, 'refunded_amount_usd' => (string) $data['refund_amount_usd'], 'refund_transaction_hash' => strtolower($data['transaction_hash'])]
+                );
+            }
         }
 
         return back()->with('status', 'External crypto refund recorded and the unactivated request rejected. Any reserved REAL Wallet contribution for the upgrade has also been returned.');
