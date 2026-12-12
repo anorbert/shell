@@ -118,8 +118,7 @@ class InvestmentController extends Controller
                 'old_packages.name as old_package_name', 'new_packages.name as new_package_name',
                 'investment_deposits.id as upgrade_deposit_id', 'investment_deposits.status as upgrade_deposit_status',
                 'investment_deposits.verified_amount_usd as upgrade_verified_amount')
-            ->whereIn('investment_upgrades.status', ['pending_funding', 'pending_admin_activation'])
-            ->latest('investment_upgrades.created_at')->get();
+            ->latest('investment_upgrades.created_at')->limit(50)->get();
 
         $settlementGates = [
             ['label' => 'Automatic payout processor', 'enabled' => (bool) config('shell.investments.payouts_enabled')],
