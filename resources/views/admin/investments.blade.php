@@ -232,6 +232,13 @@
                     @elseif($upgrade->status === 'pending_funding')
                         <span class="ia-subtle">Waiting for the exact crypto remainder to be verified. Reject the linked deposit in the deposit queue to release the wallet hold.</span>
                     @endif
+                    @if($upgrade->external_amount <= 0)
+                        <form method="POST" action="{{ route('admin.investments.upgrades.reject', $upgrade->id) }}" class="ia-review" onsubmit="return confirm('Reject this wallet-funded upgrade and return the reserved REAL Wallet amount?')">
+                            @csrf
+                            <input name="admin_note" minlength="10" maxlength="2000" placeholder="Reason for rejection" required>
+                            <button class="ia-btn danger" type="submit">Reject & release wallet</button>
+                        </form>
+                    @endif
                 </td>
             </tr>
         @empty<tr><td colspan="6" class="ia-empty">No pending upgrade requests.</td></tr>@endforelse
