@@ -308,52 +308,37 @@ test('activation uses the client application snapshot even if an admin later edi
 });
 
 
-test('an unpaid payout reservation can be released and safely reallocated', function () {
+test('scheduled profit payouts do not require or create treasury funding reservations', function () {
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $packageId = lifecycleTestPackage();
     $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
-    $profitReserveId = lifecycleTestProfitReserve($admin);
+    $profitReserveId = lifecycleTestProfitReserve($admin, '0.01000000');
     $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
-    $payout = DB::table('investment_payouts')->where('investment_id', $investmentId)
-        ->where('payout_type', 'profit')->where('sequence_number', 1)->first();
 
-    app(InvestmentFundingService::class)->releasePayoutReservation(
-        (int) $payout->id, $admin, 'Correcting the treasury allocation before settlement.'
-    );
-    $this->assertDatabaseHas('investment_payouts', ['id' => $payout->id, 'status' => 'scheduled']);
-    $this->assertDatabaseHas('investment_funding_reservations', ['payout_id' => $payout->id, 'status' => 'released']);
-
-    app(InvestmentFundingService::class)->reservePayout((int) $payout->id, $admin, $profitReserveId);
-    $this->assertDatabaseHas('investment_payouts', ['id' => $payout->id, 'status' => 'reserved']);
-    $this->assertDatabaseHas('investment_funding_reservations', ['payout_id' => $payout->id, 'status' => 'reserved']);
-    expect(DB::table('investment_audit_logs')->where('investment_id', $investmentId)
-        ->where('event', 'payout_funding_released')->exists())->toBeTrue();
+    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)
+        ->where('payout_type', 'profit')->where('status', 'scheduled')->count())->toBe(3);
+    expect(DB::table('investment_funding_reservations')->whereIn('payout_id',
+        DB::table('investment_payouts')->where('investment_id', $investmentId)->select('id'))->count())->toBe(0);
 });
 
 
-test('unused company profit reserve can be revoked but allocated reserve cannot', function () {
+test('company profit reserves are not allocated to investment payout schedules', function () {
     $admin = User::factory()->create();
-    $unusedReserveId = lifecycleTestProfitReserve($admin, '500.00000000');
-    app(InvestmentFundingService::class)->revokeCompanyProfitReserve(
-        $unusedReserveId, $admin, 'This reserve was entered against the wrong treasury account.'
-    );
-    $this->assertDatabaseHas('investment_treasury_reconciliations', [
-        'id' => $unusedReserveId, 'status' => 'revoked',
-    ]);
-
     $client = User::factory()->create();
     $packageId = lifecycleTestPackage();
     $applicationId = lifecycleTestApplication($client, $admin, $packageId, '2000.00');
-    $allocatedReserveId = lifecycleTestProfitReserve($admin, '1000.00000000');
-    lifecycleActivate($applicationId, $admin, $allocatedReserveId);
+    $profitReserveId = lifecycleTestProfitReserve($admin, '1000.00000000');
+    $investmentId = lifecycleActivate($applicationId, $admin, $profitReserveId);
 
-    expect(fn () => app(InvestmentFundingService::class)->revokeCompanyProfitReserve(
-        $allocatedReserveId, $admin, 'Attempt to revoke a reserve already backing payouts.'
-    ))->toThrow(RuntimeException::class, 'Release all unpaid reservations first');
+    expect(DB::table('investment_funding_reservations')->whereIn('payout_id',
+        DB::table('investment_payouts')->where('investment_id', $investmentId)->select('id'))->count())->toBe(0);
 
+    app(InvestmentFundingService::class)->revokeCompanyProfitReserve(
+        $profitReserveId, $admin, 'This reserve is no longer used to back scheduled payouts.'
+    );
     $this->assertDatabaseHas('investment_treasury_reconciliations', [
-        'id' => $allocatedReserveId, 'status' => 'active',
+        'id' => $profitReserveId, 'status' => 'revoked',
     ]);
 });
 
@@ -437,14 +422,14 @@ test('hybrid upgrade reserves real wallet first, verifies crypto remainder and u
         'deposit_id' => $deposit->id, 'source_type' => 'investment_upgrade_external', 'status' => 'revoked',
     ]);
     expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'profit')->where('status', 'cancelled')->count())->toBe(3)
-        ->and(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'profit')->where('status', 'reserved')->count())->toBe(2)
-        ->and(DB::table('investment_funding_reservations')->where('reconciliation_reference', 'investment-upgrade-principal:'.$investmentId.':'.$upgradeId)->where('status', 'reserved')->count())->toBe(1)
+        ->and(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'profit')->where('status', 'scheduled')->count())->toBe(2)
+        ->and(DB::table('investment_funding_reservations')->where('reconciliation_reference', 'investment-upgrade-principal:'.$investmentId.':'.$upgradeId)->count())->toBe(0)
         ->and($ledger->normalBalanceUnits($wallet))->toBe(0);
 });
 
 
 
-test('wallet-only upgrade activates automatically from an existing approved profit reserve', function () {
+test('wallet-only upgrade waits for admin activation and does not require a company profit reserve', function () {
     $client = User::factory()->create();
     $admin = User::factory()->create();
     $initialPackageId = lifecycleTestPackage();
@@ -472,15 +457,16 @@ test('wallet-only upgrade activates automatically from an existing approved prof
         'sort_order' => 20,
     ]);
 
-    $upgradeId = app(\App\Services\InvestmentUpgradeService::class)->create(
-        $client, $investmentId, $newPackageId, '3000.00000000', null, $ledger
-    );
+    $upgrades = app(\App\Services\InvestmentUpgradeService::class);
+    $upgradeId = $upgrades->create($client, $investmentId, $newPackageId, '3000.00000000', null, $ledger);
 
     $this->assertDatabaseHas('investment_upgrades', [
-        'id' => $upgradeId, 'status' => 'activated',
+        'id' => $upgradeId, 'status' => 'pending_admin_activation',
         'wallet_amount' => '1000.00000000', 'external_amount' => '0.00000000',
-        'reviewed_by' => null,
     ]);
+
+    expect($upgrades->activate($upgradeId, $admin, $ledger))->toBe($investmentId);
+    $this->assertDatabaseHas('investment_upgrades', ['id' => $upgradeId, 'status' => 'activated']);
     $this->assertDatabaseHas('investments', [
         'id' => $investmentId, 'principal_amount' => '3000.00000000',
         'period_roi_percent' => '4.0000', 'total_profit_due' => '240.00000000',
