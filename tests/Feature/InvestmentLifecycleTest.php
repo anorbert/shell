@@ -4,7 +4,7 @@ use App\Models\User;
 use App\Services\InvestmentFundingService;
 use App\Services\InvestmentLifecycleService;
 use App\Services\LedgerService;
-use App\Services\ManualWalletService;
+use App\Services\InvestmentClientNotificationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -105,7 +105,7 @@ function lifecycleProcessDue(): int
     return app(InvestmentLifecycleService::class)->processDuePayouts(
         app(LedgerService::class),
         app(InvestmentFundingService::class),
-        app(ManualWalletService::class)
+        app(InvestmentClientNotificationService::class)
     );
 }
 
