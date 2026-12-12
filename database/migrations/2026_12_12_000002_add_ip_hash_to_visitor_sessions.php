@@ -10,6 +10,7 @@ return new class extends Migration {
         Schema::table('visitor_sessions', function (Blueprint $table) {
             $table->char('ip_hash', 64)->nullable()->after('city');
             $table->index('ip_hash');
+            $table->timestamp('location_lookup_queued_at')->nullable()->after('ip_hash');
         });
     }
 
@@ -17,7 +18,7 @@ return new class extends Migration {
     {
         Schema::table('visitor_sessions', function (Blueprint $table) {
             $table->dropIndex(['ip_hash']);
-            $table->dropColumn('ip_hash');
+            $table->dropColumn(['ip_hash', 'location_lookup_queued_at']);
         });
     }
 };
