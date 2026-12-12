@@ -107,6 +107,19 @@ class InvestmentController extends Controller
             ->select('investment_deposits.*', 'users.name as client_name', 'investment_applications.amount_usd')
             ->latest('investment_deposits.reviewed_at')->get();
 
+        $upgrades = DB::table('investment_upgrades')
+            ->join('investments', 'investments.id', '=', 'investment_upgrades.investment_id')
+            ->join('users', 'users.id', '=', 'investment_upgrades.user_id')
+            ->join('investment_packages as old_packages', 'old_packages.id', '=', 'investment_upgrades.from_package_id')
+            ->join('investment_packages as new_packages', 'new_packages.id', '=', 'investment_upgrades.to_package_id')
+            ->leftJoin('investment_deposits', 'investment_deposits.investment_application_id', '=', 'investment_upgrades.application_id')
+            ->select('investment_upgrades.*', 'users.name as client_name', 'users.email as client_email',
+                'old_packages.name as old_package_name', 'new_packages.name as new_package_name',
+                'investment_deposits.id as upgrade_deposit_id', 'investment_deposits.status as upgrade_deposit_status',
+                'investment_deposits.verified_amount_usd as upgrade_verified_amount')
+            ->whereIn('investment_upgrades.status', ['pending_funding', 'pending_admin_activation'])
+            ->latest('investment_upgrades.created_at')->get();
+
         $settlementGates = [
             ['label' => 'Automatic payout processor', 'enabled' => (bool) config('shell.investments.payouts_enabled')],
             ['label' => 'Legal review sign-off flag', 'enabled' => (bool) config('shell.investments.legal_approval')],
@@ -116,7 +129,7 @@ class InvestmentController extends Controller
 
         return view('admin.investments', compact(
             'applications', 'packages', 'stats', 'deposits', 'investments', 'payouts', 'investmentStats',
-            'fundingReconciliations', 'profitFundingOptions', 'unreconciledDeposits', 'settlementGates'
+            'fundingReconciliations', 'profitFundingOptions', 'unreconciledDeposits', 'settlementGates', 'upgrades'
         ));
     }
 
@@ -218,6 +231,38 @@ class InvestmentController extends Controller
         }
 
         return back()->with('status', 'Investment #'.$investmentId.' activated. All profit periods and principal maturity are backed by explicit funding reservations. Wallet credits remain protected by the production safety gates.');
+    }
+
+
+    public function activateUpgrade(Request $request, int $upgrade, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger, \App\Services\InvestmentFundingService $funding)
+    {
+        $data = $request->validate([
+            'profit_reconciliation_id' => ['required', 'integer', 'exists:investment_treasury_reconciliations,id'],
+            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
+        ]);
+        try {
+            $investmentId = $upgrades->activate($upgrade, $request->user(), (int) $data['profit_reconciliation_id'], $ledger, $funding);
+            DB::table('investment_upgrades')->where('id', $upgrade)->update(['admin_note' => $data['admin_note'], 'updated_at' => now()]);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['upgrade' => $exception->getMessage()]);
+        }
+        return back()->with('status', 'Upgrade #'.$upgrade.' activated on existing investment #'.$investmentId.'. Previous paid payouts were preserved; future terms and principal maturity were revised.');
+    }
+
+    public function rejectUpgrade(Request $request, int $upgrade, \App\Services\InvestmentUpgradeService $upgrades, \App\Services\LedgerService $ledger)
+    {
+        $data = $request->validate(['admin_note' => ['required', 'string', 'min:10', 'max:2000']]);
+        try {
+            $row = DB::table('investment_upgrades')->where('id', $upgrade)->first();
+            if (!$row) throw new RuntimeException('Upgrade request not found.');
+            if (Decimal::units((string) $row->external_amount) > 0) {
+                throw new RuntimeException('This upgrade includes a confirmed or pending external crypto contribution. Reject or refund that deposit through the deposit workflow first so the crypto refund and wallet release remain auditable.');
+            }
+            $upgrades->releaseWalletContribution($upgrade, $request->user(), $ledger, $data['admin_note']);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['upgrade' => $exception->getMessage()]);
+        }
+        return back()->with('status', 'Upgrade rejected and its reserved REAL Wallet contribution returned.');
     }
 
     public function paymentProof(int $deposit)
