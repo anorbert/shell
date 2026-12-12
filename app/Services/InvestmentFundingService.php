@@ -255,7 +255,7 @@ class InvestmentFundingService
         }
     }
 
-    public function processDuePayouts(LedgerService $ledger, ManualWalletService $notifications): int
+    public function processDuePayouts(LedgerService $ledger, InvestmentClientNotificationService $notifications): int
     {
         $this->markMaturedInvestmentsPending();
 
@@ -322,7 +322,7 @@ class InvestmentFundingService
         }
     }
 
-    private function settleProfit(int $payoutId, LedgerService $ledger, ManualWalletService $notifications): bool
+    private function settleProfit(int $payoutId, LedgerService $ledger, InvestmentClientNotificationService $notifications): bool
     {
         return DB::transaction(function () use ($payoutId, $ledger, $notifications): bool {
             $payoutSnapshot = DB::table('investment_payouts')->where('id', $payoutId)->first();
@@ -379,16 +379,16 @@ class InvestmentFundingService
                 'created_at' => now(),
             ]);
 
-            $notifications->notifyUser($user, 'investment-payout:'.$payout->id,
-                'Investment profit credited',
-                'A completed investment profit period of $'.$amount.' USD has been credited to your REAL wallet.',
-                ['investment_id' => $investment->id, 'payout_id' => $payout->id, 'amount_usd' => $amount]);
+            $notifications->notify($user, 'investment-profit-payout:'.$payout->id, 'Profit payout credited',
+                'A profit payout of $'.$amount.' USD for investment INV-'.$investment->id.' has been credited to your REAL Wallet. Payout reference: '.$payout->idempotency_key.'.',
+                ['investment_reference' => 'INV-'.$investment->id, 'amount_credited_usd' => $amount, 'payout_reference' => (string) $payout->idempotency_key, 'ledger_transaction_reference' => (string) $transactionId, 'period_due_at' => (string) $payout->due_at, 'credited_at' => now()->toDateTimeString()]
+            );
 
             return true;
         }, 3);
     }
 
-    private function settleMaturity(int $investmentId, LedgerService $ledger, ManualWalletService $notifications): int
+    private function settleMaturity(int $investmentId, LedgerService $ledger, InvestmentClientNotificationService $notifications): int
     {
         return DB::transaction(function () use ($investmentId, $ledger, $notifications): int {
             $investment = DB::table('investments')->where('id', $investmentId)->lockForUpdate()->first();
@@ -491,10 +491,13 @@ class InvestmentFundingService
                 'created_at' => now(),
             ]);
 
-            $notifications->notifyUser($user, 'investment-maturity:'.$investmentId,
-                'Investment matured and settled',
-                'Your investment principal and all due profit periods totalling $'.Decimal::fromUnits($totalUnits).' USD have been credited together to your REAL wallet.',
-                ['investment_id' => $investmentId, 'ledger_transaction_id' => $transactionId, 'amount_usd' => Decimal::fromUnits($totalUnits)]);
+            $principalReturned = Decimal::fromUnits($principalUnits);
+            $finalProfit = Decimal::fromUnits($profitUnits);
+            $totalCredited = Decimal::fromUnits($totalUnits);
+            $notifications->notify($user, 'investment-principal-returned:'.$investmentId, 'Principal returned at maturity',
+                'Investment INV-'.$investmentId.' has matured. Principal returned: $'.$principalReturned.' USD; final profit credited: $'.$finalProfit.' USD; total credited to your REAL Wallet: $'.$totalCredited.' USD. Settlement reference: '.$transactionId.'.',
+                ['investment_reference' => 'INV-'.$investmentId, 'principal_returned_usd' => $principalReturned, 'final_profit_usd' => $finalProfit, 'total_credited_usd' => $totalCredited, 'settlement_reference' => (string) $transactionId, 'settlement_date' => now()->toDateTimeString()]
+            );
 
             return $profits->count() + 1;
         }, 3);
