@@ -25,7 +25,7 @@ class ProcessInvestmentPayouts extends Command
         // Daily reconciliation: every payout whose scheduled date has arrived must
         // either be paid or remain explicitly visible as overdue with its blocker.
         $overdue = \\Illuminate\\Support\\Facades\\DB::table('investment_payouts')
-            ->where('due_at', '<', now()->startOfDay())
+            ->where('due_at', '<=', now())
             ->whereNotIn('status', ['paid', 'cancelled'])
             ->orderBy('due_at')
             ->get(['id', 'investment_id', 'payout_type', 'due_at', 'status', 'failure_reason']);
