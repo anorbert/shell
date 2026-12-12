@@ -36,6 +36,21 @@ class WalletRequestController extends Controller
         $realBalance = Decimal::fromUnits($ledger->balanceUnits($wallets['real']));
         $methods = DB::table('crypto_payment_methods')->orderBy('asset')->orderBy('network')->get();
         $requests = DB::table('wallet_requests')->where('user_id', $user->id)->latest()->paginate(15);
+        // Investment upgrade wallet holds/releases are real-wallet movements too.
+        // They are not wallet_requests, so include their ledger postings in this history.
+        $investmentWalletEntries = DB::table('ledger_entries')
+            ->join('ledger_transactions', 'ledger_transactions.id', '=', 'ledger_entries.ledger_transaction_id')
+            ->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
+            ->where('ledger_accounts.owner_key', 'USER:'.$user->id)
+            ->where('ledger_accounts.code', 'REAL_WALLET')
+            ->where(function ($query) {
+                $query->where('ledger_transactions.idempotency_key', 'like', 'investment-upgrade:%:wallet-reserve')
+                    ->orWhere('ledger_transactions.idempotency_key', 'like', 'investment-upgrade:%:wallet-release');
+            })
+            ->select('ledger_transactions.id as transaction_id', 'ledger_transactions.idempotency_key',
+                'ledger_transactions.description', 'ledger_transactions.posted_at',
+                'ledger_entries.side', 'ledger_entries.amount')
+            ->orderByDesc('ledger_transactions.posted_at')->limit(50)->get();
         $withdrawalMethods = $methods->where('withdrawals_enabled', true)->values();
         $savedWithdrawalAddresses = DB::table('client_withdrawal_addresses')->where('user_id', $user->id)->get()->keyBy('method_id');
         $kycVerified = app(ManualWalletService::class)->hasApprovedKyc($user);
@@ -44,7 +59,7 @@ class WalletRequestController extends Controller
             ->where('type', 'deposit')
             ->where('status', 'confirmed')
             ->exists();
-        return view('client.wallet-requests', compact('methods', 'requests', 'withdrawalMethods', 'savedWithdrawalAddresses', 'kycVerified', 'hasConfirmedDeposit', 'selectedAccount', 'selectedBalance', 'demoBalance', 'realBalance', 'currency'));
+        return view('client.wallet-requests', compact('methods', 'requests', 'investmentWalletEntries', 'withdrawalMethods', 'savedWithdrawalAddresses', 'kycVerified', 'hasConfirmedDeposit', 'selectedAccount', 'selectedBalance', 'demoBalance', 'realBalance', 'currency'));
     }
 
     public function deposit(Request $request, ManualWalletService $wallets, \App\Services\PlatformControlService $controls)
