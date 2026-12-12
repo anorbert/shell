@@ -134,6 +134,12 @@ test('admin can manage investment applications while clients cannot access admin
         'status' => 'accepted',
         'reviewed_by' => $admin->id,
     ]);
+
+    $this->actingAs($admin)->get('/admin/investments')
+        ->assertOk()
+        ->assertSee('Activate investment')
+        ->assertDontSee('SHELL profit reserve')
+        ->assertDontSee('Activate &amp; reserve schedule');
 });
 
 test('admin can confirm an investment deposit without crediting a trading wallet', function () {
