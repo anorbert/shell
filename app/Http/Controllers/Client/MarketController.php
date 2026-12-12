@@ -8,7 +8,6 @@ use App\Exceptions\MarketDataUnavailableException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Carbon;
 use RuntimeException;
 
@@ -74,7 +73,7 @@ class MarketController extends Controller
         }
 
         $capturedAt = Carbon::parse((string) $quote->captured_at, 'UTC');
-        $ageSeconds = max(0, $capturedAt->diffInSeconds(now('UTC'), false));
+        $ageSeconds = max(0, $capturedAt->diffInSeconds(now('UTC')));
         $maxAge = max(1, (int) config('shell.market.max_age_seconds', 10));
 
         return response()->json([
