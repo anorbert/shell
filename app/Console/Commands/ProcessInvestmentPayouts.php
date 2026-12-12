@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use App\Services\InvestmentFundingService;
 use App\Services\InvestmentLifecycleService;
 use App\Services\LedgerService;
-use App\Services\ManualWalletService;
+use App\Services\InvestmentClientNotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -18,7 +18,7 @@ class ProcessInvestmentPayouts extends Command
         InvestmentLifecycleService $investments,
         InvestmentFundingService $funding,
         LedgerService $ledger,
-        ManualWalletService $notifications,
+        InvestmentClientNotificationService $notifications,
         \App\Services\InvestmentSettlementGateService $gates
     ): int {
         $processed = $investments->processDuePayouts($ledger, $funding, $notifications);
