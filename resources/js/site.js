@@ -95,7 +95,7 @@ window.shellToast = (message, type = 'success') => {
         root.classList.toggle('shell-sidebar-collapsed', collapsed);
         try {
             localStorage.setItem(storageKey, collapsed ? '1' : '0');
-        } catch (error) { /* The control still works for this page if storage is unavailable. */ }
+        } catch { /* The control still works for this page if storage is unavailable. */ }
         syncSidebar();
     });
 
