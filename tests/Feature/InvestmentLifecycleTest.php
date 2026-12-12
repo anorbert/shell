@@ -357,3 +357,90 @@ test('unused company profit reserve can be revoked but allocated reserve cannot'
         'id' => $allocatedReserveId, 'status' => 'active',
     ]);
 });
+
+
+
+test('hybrid upgrade reserves real wallet first, verifies crypto remainder and updates the same investment with package maximum ROI', function () {
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $initialPackageId = lifecycleTestPackage();
+    $applicationId = lifecycleTestApplication($client, $admin, $initialPackageId, '2000.00');
+    $initialProfitReserveId = lifecycleTestProfitReserve($admin, '1000.00000000');
+    $investmentId = lifecycleActivate($applicationId, $admin, $initialProfitReserveId);
+
+    $ledger = app(LedgerService::class);
+    $wallet = $ledger->realWallet($client, 'USD');
+    $capital = $ledger->system('TEST_UPGRADE_WALLET_CAPITAL', 'USD', 'debit');
+    $ledger->post('test:upgrade-wallet-fund:'.$client->id, 'Fund REAL Wallet for upgrade test', [
+        ['account_id' => $capital, 'side' => 'debit', 'amount' => '300.00000000'],
+        ['account_id' => $wallet, 'side' => 'credit', 'amount' => '300.00000000'],
+    ], ['user_id' => $client->id]);
+
+    $newPackageId = lifecycleTestPackage([
+        'name' => 'Higher Tier Test',
+        'slug' => 'higher-tier-test-'.bin2hex(random_bytes(4)),
+        'min_amount_usd' => '3000.00',
+        'max_amount_usd' => '8000.00',
+        'roi_min_percent' => '3.0000',
+        'roi_max_percent' => '4.0000',
+        'duration_days' => 20,
+        'profit_period_days' => 10,
+        'sort_order' => 20,
+    ]);
+    $methodId = DB::table('crypto_payment_methods')->insertGetId([
+        'asset' => 'USDT', 'network' => 'TRC20', 'wallet_address' => 'TUpgradeTestReceivingAddress',
+        'deposits_enabled' => true, 'withdrawals_enabled' => false,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    $upgrades = app(\App\Services\InvestmentUpgradeService::class);
+    $upgradeId = $upgrades->create($client, $investmentId, $newPackageId, '3000.00000000', [
+        'method_id' => $methodId, 'asset_amount' => '700.00000000', 'proof_path' => 'investment-proofs/upgrade-test.png',
+    ], $ledger);
+
+    $upgrade = DB::table('investment_upgrades')->where('id', $upgradeId)->first();
+    expect($upgrade->status)->toBe('pending_funding')
+        ->and($upgrade->wallet_amount)->toBe('300.00000000')
+        ->and($upgrade->external_amount)->toBe('700.00000000')
+        ->and($ledger->normalBalanceUnits($wallet))->toBe(0);
+
+    $deposit = DB::table('investment_deposits')->where('investment_application_id', $upgrade->application_id)->first();
+    DB::table('investment_deposits')->where('id', $deposit->id)->update([
+        'status' => 'confirmed', 'verified_amount_usd' => '700.00',
+        'verified_asset_amount' => '700.00000000', 'transaction_hash' => str_repeat('b', 64),
+        'reviewed_by' => $admin->id, 'reviewed_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('investment_treasury_reconciliations')->insert([
+        'source_type' => 'investment_upgrade_external', 'deposit_id' => $deposit->id,
+        'investment_id' => $investmentId, 'reference' => 'investment-upgrade-deposit:'.$deposit->id,
+        'amount_usd' => '700.00000000', 'currency' => 'USD', 'status' => 'active',
+        'admin_note' => 'Test verified external upgrade contribution.', 'verified_by' => $admin->id,
+        'verified_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('investment_upgrades')->where('id', $upgradeId)->update(['status' => 'pending_admin_activation']);
+    $newProfitReserveId = lifecycleTestProfitReserve($admin, '1000.00000000');
+
+    $activatedInvestmentId = $upgrades->activate(
+        $upgradeId, $admin, $newProfitReserveId, $ledger, app(InvestmentFundingService::class)
+    );
+
+    expect($activatedInvestmentId)->toBe($investmentId);
+    $this->assertDatabaseHas('investments', [
+        'id' => $investmentId, 'principal_amount' => '3000.00000000',
+        'period_roi_percent' => '4.0000', 'principal_lock_days' => 20,
+        'profit_period_days' => 10, 'total_profit_due' => '240.00000000',
+        'status' => 'active',
+    ]);
+    $this->assertDatabaseHas('investment_upgrades', ['id' => $upgradeId, 'status' => 'activated']);
+    $this->assertDatabaseHas('investment_treasury_reconciliations', [
+        'source_type' => 'investment_principal', 'investment_id' => $investmentId,
+        'amount_usd' => '3000.00000000', 'status' => 'active',
+    ]);
+    $this->assertDatabaseHas('investment_treasury_reconciliations', [
+        'deposit_id' => $deposit->id, 'source_type' => 'investment_upgrade_external', 'status' => 'revoked',
+    ]);
+    expect(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'profit')->where('status', 'cancelled')->count())->toBe(3)
+        ->and(DB::table('investment_payouts')->where('investment_id', $investmentId)->where('payout_type', 'profit')->where('status', 'reserved')->count())->toBe(2)
+        ->and(DB::table('investment_funding_reservations')->where('reconciliation_reference', 'investment-upgrade-principal:'.$investmentId.':'.$upgradeId)->where('status', 'reserved')->count())->toBe(1)
+        ->and($ledger->normalBalanceUnits($wallet))->toBe(0);
+});
