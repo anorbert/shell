@@ -67,7 +67,8 @@ class InvestmentController extends Controller
             ->leftJoin('investment_treasury_reconciliations as principal_reconciliations', function ($join): void {
                 $join->on('principal_reconciliations.deposit_id', '=', 'investment_deposits.id')
                     ->whereIn('principal_reconciliations.source_type', ['investment_principal', 'investment_upgrade_external'])
-                    ->where('principal_reconciliations.status', '=', 'active');
+                    ->where('principal_reconciliations.status', '=', 'active')
+                    ->whereColumn('principal_reconciliations.amount_usd', '=', 'investment_deposits.verified_amount_usd');
             })
             ->select('investment_deposits.*', 'users.name as client_name', 'users.email as client_email',
                 'investment_applications.amount_usd as requested_amount_usd', 'investment_applications.status as application_status',
