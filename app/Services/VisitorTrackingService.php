@@ -52,6 +52,9 @@ class VisitorTrackingService
                 'device_type' => $this->deviceType($agent),
                 'browser' => $this->browser($agent),
                 'operating_system' => $this->operatingSystem($agent),
+                'country_code' => $this->locationValue($request, 'CF-IPCountry', 2),
+                'region' => $this->locationValue($request, 'CF-Region', 120),
+                'city' => $this->locationValue($request, 'CF-IPCity', 120),
                 'started_at' => $now,
                 'last_seen_at' => $now,
                 'created_at' => $now,
@@ -62,6 +65,9 @@ class VisitorTrackingService
             DB::table('visitor_sessions')->where('id', $sessionId)->update([
                 'exit_path' => substr($request->path(), 0, 500),
                 'last_seen_at' => $now,
+                'country_code' => $this->locationValue($request, 'CF-IPCountry', 2),
+                'region' => $this->locationValue($request, 'CF-Region', 120),
+                'city' => $this->locationValue($request, 'CF-IPCity', 120),
                 'updated_at' => $now,
             ]);
         }
@@ -114,6 +120,13 @@ class VisitorTrackingService
             'properties' => json_encode($safeProperties),
             'occurred_at' => now(),
         ]);
+    }
+
+    private function locationValue(Request $request, string $header, int $maxLength): ?string
+    {
+        $value = trim((string) $request->headers->get($header, ''));
+        if ($value === '' || strtoupper($value) === 'XX') return null;
+        return substr(strip_tags($value), 0, $maxLength);
     }
 
     private function queryValue(Request $request, string $key): ?string
