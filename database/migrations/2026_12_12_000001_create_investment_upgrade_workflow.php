@@ -49,6 +49,10 @@ return new class extends Migration
             $table->index(['user_id', 'created_at']);
         });
 
+        Schema::table('investment_applications', function (Blueprint $table): void {
+            $table->foreign('investment_upgrade_id')->references('id')->on('investment_upgrades')->nullOnDelete();
+        });
+
         Schema::create('investment_upgrade_funding_allocations', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('upgrade_id')->constrained('investment_upgrades')->cascadeOnDelete();
@@ -64,6 +68,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('investment_upgrade_funding_allocations');
+        Schema::table('investment_applications', function (Blueprint $table): void {
+            $table->dropForeign(['investment_upgrade_id']);
+        });
         Schema::dropIfExists('investment_upgrades');
         Schema::table('investment_treasury_reconciliations', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('investment_id');
