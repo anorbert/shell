@@ -53,7 +53,7 @@ class LookupVisitorLocation implements ShouldQueue, ShouldBeUnique, ShouldBeEncr
         }
 
         DB::table('visitor_sessions')
-            ->where('id', $this->visitorSessionId)
+            ->where('ip_hash', hash('sha256', $this->ip))
             ->whereNull('country_code')
             ->update([
                 'country_code' => $countryCode,
