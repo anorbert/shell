@@ -146,15 +146,36 @@
                         <small>Package range: USD {{ ($formatInvestmentNumber)($package->min_amount_usd) }} – {{ ($formatInvestmentNumber)($package->max_amount_usd) }}</small>
                     </label>
                     <div class="invest-upgrade-calculation">The upgrade difference and funding split will be calculated here.</div>
-                    <label>Crypto network, only if a balance remains
-                        <select name="method_id"><option value="">Select network</option>
-                            @foreach($depositMethods as $upgradeMethod)<option value="{{ $upgradeMethod->id }}">{{ strtoupper($upgradeMethod->asset) }} · {{ $upgradeMethod->network }}</option>@endforeach
-                        </select>
-                    </label>
-                    <label>Crypto amount sent<input name="asset_amount" type="number" min="0.00000001" step="0.00000001"></label>
-                    <label>Crypto payment screenshot<input name="payment_screenshot" type="file" accept="image/jpeg,image/png,image/webp"></label>
-                    <div class="invest-modal-note">The REAL Wallet is used first. Only the remaining amount requires crypto verification. The new package's maximum ROI applies to future unpaid profit periods. Returns are not guaranteed.</div>
-                    <label class="invest-check"><input type="checkbox" name="terms_accepted" value="1" required><span>I accept the new package terms and understand that the upgrade changes future payout terms and maturity.</span></label>
+                    <div class="invest-upgrade-crypto" data-upgrade-crypto hidden>
+                        <strong>Pay crypto remainder</strong>
+                        <div class="invest-upgrade-networks">
+                            @forelse($depositMethods as $upgradeMethod)
+                                <button type="button" class="invest-crypto-method" data-invest-crypto-method data-method-id="{{ $upgradeMethod->id }}" data-asset="{{ $upgradeMethod->asset }}" data-network="{{ $upgradeMethod->network }}" data-address="{{ $upgradeMethod->wallet_address }}" data-memo-label="{{ $upgradeMethod->memo_label }}" data-memo="{{ $upgradeMethod->memo_value }}" data-instructions="{{ $upgradeMethod->instructions }}">{{ strtoupper($upgradeMethod->asset) }} · {{ $upgradeMethod->network }}</button>
+                            @empty
+                                <div class="invest-modal-note">Crypto deposits are currently unavailable. You cannot submit this upgrade until a deposit method is enabled or your REAL Wallet covers the full difference.</div>
+                            @endforelse
+                        </div>
+                        <input type="hidden" name="method_id" value="" data-invest-method-id>
+                        <div class="invest-crypto-details" data-invest-crypto-details hidden>
+                            <div><strong data-invest-asset></strong> · <span data-invest-network></span></div>
+                            <div class="invest-crypto-address-layout">
+                                <div class="invest-crypto-qr"><div data-invest-qr></div><small>Scan to pay</small></div>
+                                <div><strong>Deposit address</strong><code data-invest-address></code><button type="button" data-invest-copy>Copy address</button></div>
+                            </div>
+                            <div data-invest-memo-wrap hidden><strong data-invest-memo-label></strong><code data-invest-memo></code></div>
+                            <div data-invest-instructions hidden></div>
+                            <label>Crypto amount sent
+                                <input name="asset_amount" type="number" min="0.00000001" step="0.00000001" data-upgrade-asset disabled>
+                            </label>
+                            <label>Payment screenshot
+                                <input name="payment_screenshot" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" data-invest-proof-input disabled>
+                                <small>Upload proof of the completed transfer.</small>
+                            </label>
+                            <div class="invest-proof-preview" data-invest-proof-preview hidden><img data-invest-proof-image alt="Payment screenshot preview"><span data-invest-proof-name></span></div>
+                        </div>
+                    </div>
+                    <div class="invest-modal-note">New ROI: {{ ($formatInvestmentNumber)($package->roi_max_percent) }}% per period. Applies to future unpaid profits.</div>
+                    <label class="invest-check"><input type="checkbox" name="terms_accepted" value="1" required><span>I accept the new package terms.</span></label>
                     <button type="submit" class="invest-btn">Confirm upgrade</button>
                 </form>
             </div>
@@ -237,6 +258,14 @@
 .invest-upgrade-form small,.invest-upgrade-calculation{font-size:10px;line-height:1.55;color:var(--muted,#91a0b5)}
 .invest-upgrade-calculation{padding:11px 12px;border:1px solid rgba(212,168,67,.2);border-radius:9px;background:rgba(201,145,10,.07);color:#e5c77f}
 .invest-upgrade-form .invest-btn{margin-top:2px}
+.invest-upgrade-crypto{display:grid;gap:9px;padding:12px;border:1px solid rgba(105,184,230,.22);border-radius:11px;background:rgba(39,103,145,.06)}
+.invest-upgrade-crypto[hidden]{display:none}
+.invest-upgrade-networks{display:flex;flex-wrap:wrap;gap:8px}
+.invest-upgrade-crypto .invest-crypto-details{margin-top:2px}
+.invest-upgrade-crypto .invest-crypto-details label{display:grid;gap:6px;color:var(--muted,#91a0b5);font-size:10px;font-weight:700}
+.invest-upgrade-crypto .invest-crypto-details input{width:100%;padding:11px 12px;border:1px solid #34445a;border-radius:8px;background:#0b1423;color:#e9edf7;font-size:12px}
+.invest-upgrade-crypto .invest-crypto-details input[type=file]{font-size:10px}
+.invest-upgrade-form .invest-modal-note{font-size:10px;line-height:1.5}
 </style>
 @if($investments->isNotEmpty())
     <section class="invest-panel">
@@ -463,6 +492,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const methodInput = form.querySelector('[name="method_id"]');
         const assetInput = form.querySelector('[name="asset_amount"]');
         const proofInput = form.querySelector('[name="payment_screenshot"]');
+        const cryptoSection = form.querySelector('[data-upgrade-crypto]');
         const output = form.querySelector('.invest-upgrade-calculation');
         const current = Number(targetInput.dataset.current || 0);
         const walletAvailable = Number(@json($realWalletBalance) || 0);
@@ -488,7 +518,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 ' · REAL Wallet: ' + money.format(walletPart) +
                 ' · Crypto remainder: ' + money.format(cryptoPart) +
                 ' · New ROI: ' + option.dataset.roi + '% per period (package maximum).';
+            cryptoSection.hidden = cryptoPart <= 0;
             methodInput.required = assetInput.required = proofInput.required = cryptoPart > 0;
+            if (cryptoPart <= 0) {
+                methodInput.value = '';
+                assetInput.value = '';
+                proofInput.value = '';
+                form.querySelector('[data-invest-crypto-details]').hidden = true;
+                form.querySelectorAll('[data-invest-crypto-method]').forEach(button => button.classList.remove('is-selected'));
+                assetInput.disabled = proofInput.disabled = true;
+            }
         }
         packageSelect.addEventListener('change', calculateUpgrade);
         targetInput.addEventListener('input', calculateUpgrade);
