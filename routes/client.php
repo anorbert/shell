@@ -22,6 +22,7 @@ Route::get('/r/{code}', [ReferralController::class, 'capture'])->whereAlphaNumer
 Route::middleware(['auth', 'client', 'verified', ResolveActiveWallet::class])->group(function () {
     Route::get('/investments', [InvestmentController::class, 'index'])->name('investments.index');
     Route::post('/investments/applications', [InvestmentController::class, 'store'])->middleware('throttle:5,10')->name('investments.applications.store');
+    Route::post('/investments/{investment}/upgrade', [InvestmentController::class, 'upgrade'])->whereNumber('investment')->middleware('throttle:3,10')->name('investments.upgrade');
     Route::get('/referrals', [ReferralController::class, 'index'])->name('referrals.index');
     Route::get('/markets', [MarketController::class, 'index'])->name('markets.index');
     Route::get('/markets/data', [MarketController::class, 'data'])->name('markets.data');
