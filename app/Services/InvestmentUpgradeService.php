@@ -121,6 +121,9 @@ class InvestmentUpgradeService
                     ], JSON_THROW_ON_ERROR),
                     'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
                 ]);
+                if (Decimal::units((string) $externalPayment['asset_amount']) <= 0 || empty($externalPayment['proof_path'])) {
+                    throw new RuntimeException('The external crypto amount and payment proof are required for the remaining upgrade balance.');
+                }
                 $method = DB::table('crypto_payment_methods')->where('id', $externalPayment['method_id'])
                     ->where('deposits_enabled', true)->whereNotNull('wallet_address')->first();
                 if (!$method || !in_array(strtoupper($method->asset), ['USDT', 'USDC'], true)) {
