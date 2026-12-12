@@ -206,7 +206,7 @@
 
 
     <section class="ia-panel" id="ia-upgrades">
-        <div class="ia-head"><h2>Investment upgrade requests</h2><p>Wallet contributions are reserved in the REAL Wallet ledger. External crypto must be confirmed against the exact remaining amount. Upgrade ROI is fixed automatically at the new package maximum; administrators cannot override it.</p></div>
+        <div class="ia-head"><h2>Investment upgrade requests</h2><p>Wallet-only upgrades activate automatically when an existing reconciled profit reserve can cover the revised schedule. If reserve capacity is unavailable, they remain queued. External crypto must be confirmed against the exact remaining amount. Upgrade ROI is fixed automatically at the new package maximum; administrators cannot override it.</p></div>
         <div class="ia-table-wrap"><table class="ia-table"><thead><tr><th>CLIENT / INVESTMENT</th><th>PACKAGE CHANGE</th><th>PRINCIPAL CHANGE</th><th>FUNDING SPLIT</th><th>STATUS</th><th>ADMIN ACTION</th></tr></thead><tbody>
         @forelse($upgrades as $upgrade)
             <tr>
