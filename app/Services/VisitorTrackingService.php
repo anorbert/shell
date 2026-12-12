@@ -87,7 +87,7 @@ class VisitorTrackingService
             ]);
 
             if (!$location['country_code'] && $ipHash && !$knownLocation) {
-                LookupVisitorLocation::dispatch($sessionId, $ip)->onQueue('analytics');
+                LookupVisitorLocation::dispatch($sessionId, $ip);
             }
         } else {
             $sessionId = $session->id;
@@ -100,7 +100,7 @@ class VisitorTrackingService
             ], $safeLocation));
 
             if (!$session->country_code && $ipHash) {
-                LookupVisitorLocation::dispatch($sessionId, $ip)->onQueue('analytics');
+                LookupVisitorLocation::dispatch($sessionId, $ip);
             }
         }
 
