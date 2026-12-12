@@ -277,3 +277,50 @@ test('admin can record a verified full crypto refund before investment activatio
     ]);
     expect(DB::table('ledger_entries')->count())->toBe(0);
 });
+
+test('admin can reverify a revoked legacy principal reconciliation without a duplicate deposit key', function () {
+    $client = User::factory()->create();
+    $admin = User::factory()->create();
+    $admin->forceFill(['role' => 'admin'])->save();
+    $packageId = investmentPackage();
+    $applicationId = DB::table('investment_applications')->insertGetId([
+        'user_id' => $client->id, 'investment_package_id' => $packageId,
+        'amount_usd' => '2000.00', 'status' => 'accepted',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $depositId = DB::table('investment_deposits')->insertGetId([
+        'user_id' => $client->id, 'investment_application_id' => $applicationId,
+        'asset' => 'USDT', 'network' => 'TRC20', 'wallet_address' => 'TTestReceivingAddress123456789',
+        'asset_amount' => '2000.00000000', 'verified_asset_amount' => '2000.00000000',
+        'transaction_hash' => str_repeat('e', 64), 'status' => 'confirmed',
+        'verified_amount_usd' => '2000.00', 'reviewed_by' => $admin->id,
+        'reviewed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $reconciliationId = DB::table('investment_treasury_reconciliations')->insertGetId([
+        'source_type' => 'investment_principal', 'deposit_id' => $depositId,
+        'reference' => 'investment-deposit:'.$depositId, 'amount_usd' => '2000.00000000',
+        'currency' => 'USD', 'status' => 'revoked',
+        'admin_note' => 'Previous verification was revoked for rechecking.',
+        'verified_by' => $admin->id, 'verified_at' => now(),
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    $this->actingAs($admin)->post('/admin/investments/deposits/'.$depositId.'/reconcile-principal', [
+        'verified_amount_usd' => '2000.00',
+        'verified_asset_amount' => '2000.00000000',
+        'transaction_hash' => str_repeat('e', 64),
+        'admin_note' => 'Rechecked against the original transaction and treasury records.',
+    ])->assertSessionHas('status');
+
+    $this->assertDatabaseHas('investment_treasury_reconciliations', [
+        'id' => $reconciliationId,
+        'deposit_id' => $depositId,
+        'status' => 'active',
+        'amount_usd' => '2000.00000000',
+    ]);
+    $this->assertDatabaseHas('investment_audit_logs', [
+        'application_id' => $applicationId,
+        'event' => 'legacy_principal_reconciliation_reverified',
+    ]);
+});
+
