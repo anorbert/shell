@@ -10,9 +10,9 @@ use RuntimeException;
 
 class InvestmentLifecycleService
 {
-    public function activate(int $applicationId, User $admin, string $approvedPeriodRoi, int $profitReconciliationId, LedgerService $ledger, InvestmentFundingService $funding): int
+    public function activate(int $applicationId, User $admin, string $approvedPeriodRoi, LedgerService $ledger, InvestmentFundingService $funding): int
     {
-        return DB::transaction(function () use ($applicationId, $admin, $approvedPeriodRoi, $profitReconciliationId, $ledger, $funding): int {
+        return DB::transaction(function () use ($applicationId, $admin, $approvedPeriodRoi, $ledger, $funding): int {
             $application = DB::table('investment_applications')->where('id', $applicationId)->lockForUpdate()->first();
             if (!$application || $application->status !== 'accepted') {
                 throw new RuntimeException('Only an accepted application can be activated.');
