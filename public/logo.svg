@@ -6,6 +6,6 @@
 <path d="M67.5 30.5c-5.2-5.1-11.3-7.6-19.2-7.6-11.2 0-19.1 6.2-19.1 15.2 0 8.1 5.8 12.1 18.5 14.5 10.2 1.9 14.1 4.1 14.1 8.6 0 5.1-5.1 8.5-13.2 8.5-8.4 0-14.7-3-20.2-9.1" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 <g stroke="#E7C778" stroke-width="2.4" stroke-linecap="round"><path d="M26 31v-8m0 25V39"/><path d="M22.5 28h7v11h-7z" fill="#D4A843" stroke-linejoin="round"/><path d="M72 68V52m0 29V74"/><path d="M68.5 57h7v15h-7z" fill="#D4A843" stroke-linejoin="round"/></g>
 </g>
-<text x="112" y="60" fill="#F2F5FA" font-family="Manrope,Arial,sans-serif" font-size="43" font-weight="800" letter-spacing="1.2">PhantomTrades</text>
+<text x="112" y="60" fill="#F2F5FA" font-family="Manrope,Arial,sans-serif" font-size="30" font-weight="800" letter-spacing=".4">PhantomTrades</text>
 <text x="115" y="82" fill="#A7B2C3" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="3.2">MARKET & TRADING PLATFORM</text>
 </svg>
