@@ -1,7 +1,7 @@
 <?php
 
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 test('public page views are tracked automatically without consent cookies', function () {
     $this->get('/')->assertOk();
