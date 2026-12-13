@@ -4,7 +4,7 @@
 @section('heading','Visitor management')
 @section('content')
 <style>
-.visitor-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:18px}.visitor-stat,.visitor-panel{background:#111d2d;border:1px solid #ffffff12;border-radius:13px;padding:17px}.visitor-stat small{display:block;color:#8797aa;font-size:10px;text-transform:uppercase;letter-spacing:.1em}.visitor-stat strong{display:block;color:#f1d69b;font-size:25px;margin-top:8px;font-variant-numeric:tabular-nums}.visitor-filter{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0}.visitor-filter label{display:grid;gap:5px;color:#aab6c6;font-size:11px}.visitor-filter input,.visitor-filter select{background:#0c1726;color:#edf2f8;border:1px solid #ffffff20;border-radius:8px;padding:10px;min-height:39px}.visitor-table{width:100%;border-collapse:collapse}.visitor-table th,.visitor-table td{padding:13px 10px;border-bottom:1px solid #ffffff10;text-align:left;font-size:12px}.visitor-table th{color:#8191a5;font-size:9px;letter-spacing:.12em}.visitor-table td small{display:block;color:#8291a5;margin-top:4px}.visitor-link{color:#e2c17e;text-decoration:none;font-weight:700}.visitor-muted{color:#8d9bad}@media(max-width:900px){.visitor-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.visitor-table-wrap{overflow:auto}}
+.visitor-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:18px}.visitor-stat,.visitor-panel{background:#111d2d;border:1px solid #ffffff12;border-radius:13px;padding:17px}.visitor-stat small{display:block;color:#8797aa;font-size:10px;text-transform:uppercase;letter-spacing:.1em}.visitor-stat strong{display:block;color:#f1d69b;font-size:25px;margin-top:8px;font-variant-numeric:tabular-nums}.visitor-filter{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0}.visitor-filter label{display:grid;gap:5px;color:#aab6c6;font-size:11px}.visitor-filter input,.visitor-filter select{background:#0c1726;color:#edf2f8;border:1px solid #ffffff20;border-radius:8px;padding:10px;min-height:39px}.visitor-table{width:100%;border-collapse:collapse}.visitor-table th,.visitor-table td{padding:13px 10px;border-bottom:1px solid #ffffff10;text-align:left;font-size:12px}.visitor-table th{color:#8191a5;font-size:9px;letter-spacing:.12em}.visitor-table td small{display:block;color:#8291a5;margin-top:4px}.visitor-link{color:#e2c17e;text-decoration:none;font-weight:700}.visitor-muted{color:#8d9bad}@media(max-width:900px){.visitor-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.visitor-insights-grid{grid-template-columns:1fr!important}.visitor-table-wrap{overflow:auto}}
 </style>
 <div class="visitor-stats">
 @foreach([['Consented visitor profiles',$stats['total'],0],['New today',$stats['today'],0],['Returning · 30 days',$stats['returning'],0],['Linked accounts',$stats['registered'],0],['Page views today',$stats['page_views'],0],['Signup conversion · 30 days',$stats['conversion_rate'],1]] as $item)
@@ -14,6 +14,16 @@
 <div class="visitor-stat"><small>Completed registrations · 30 days</small><strong>{{ number_format($stats['registrations_30d']) }}</strong></div>
 <div class="visitor-stat"><small>Suspected bot sessions · 30 days</small><strong>{{ number_format($stats['suspected_bots']) }}</strong></div>
 </div>
+<p class="visitor-muted" style="font-size:11px;margin:-5px 0 18px">Signup conversion = completed registrations divided by consented, human-candidate visitor profiles first seen in the last 30 days. Bot detection is a User-Agent heuristic, not proof that a visitor is automated.</p>
+<div class="visitor-insights-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px">
+    @foreach([['Top acquisition sources',$topSources],['Top landing pages',$topLandingPages],['Top visitor countries',$topCountries]] as $insight)
+    <section class="visitor-panel"><h3 style="font-size:12px;margin:0 0 12px">{{ $insight[0] }}</h3>
+        @forelse($insight[1] as $row)
+        <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff10;font-size:11px"><span style="overflow-wrap:anywhere">{{ $row->label }}</span><strong style="white-space:nowrap;color:#e2c17e">{{ number_format($row->visitors) }} visitors · {{ number_format($row->sessions) }} sessions</strong></div>
+        @empty<p class="visitor-muted" style="font-size:11px">No eligible activity in the last 30 days.</p>@endforelse
+    </section>
+    @endforeach
+</div>
 <section class="visitor-panel">
     <div class="panel-head"><div><span class="eyebrow">AUDIENCE ACTIVITY</span><h2>Visitor directory</h2></div></div>
     <form method="GET" class="visitor-filter">
@@ -21,6 +31,7 @@
         <label>Identity<select name="status"><option value="">All visitors</option><option value="anonymous" @selected(request('status')==='anonymous')>Guest / not linked</option><option value="registered" @selected(request('status')==='registered')>Registered</option></select></label>
         <label>Device<select name="device"><option value="">All devices</option>@foreach(['desktop','mobile','tablet'] as $device)<option value="{{ $device }}" @selected(request('device')===$device)>{{ ucfirst($device) }}</option>@endforeach</select></label>
         <label>Source<input name="source" value="{{ request('source') }}" placeholder="Campaign or referrer"></label>
+        <label>Traffic<select name="traffic"><option value="">All traffic</option><option value="human_candidate" @selected(request('traffic')==='human_candidate')>Human candidate</option><option value="suspected_bot" @selected(request('traffic')==='suspected_bot')>Suspected bot</option><option value="unknown" @selected(request('traffic')==='unknown')>Unknown</option></select></label>
         <label>Last seen from<input type="date" name="from" value="{{ request('from') }}"></label>
         <label>To<input type="date" name="to" value="{{ request('to') }}"></label>
         <button class="button button-primary" type="submit">Apply filters</button>
