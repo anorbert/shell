@@ -17,6 +17,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::post('/controls/{control}', [PlatformControlController::class, 'update'])->whereIn('control', ['demo_trading', 'real_trading', 'deposits', 'withdrawals', 'investment_applications'])->middleware('throttle:10,1')->name('controls.update');
     Route::get('/visitors', [VisitorController::class, 'index'])->name('visitors.index');
+    Route::post('/visitors/clear-activity', [VisitorController::class, 'clearActivity'])->middleware('throttle:2,10')->name('visitors.clear-activity');
+    Route::post('/visitors/delete-all', [VisitorController::class, 'deleteAll'])->middleware('throttle:1,10')->name('visitors.delete-all');
     Route::get('/visitors/{visitor}', [VisitorController::class, 'show'])->whereNumber('visitor')->name('visitors.show');
     Route::get('/announcements', [ClientAnnouncementController::class, 'index'])->name('announcements.index');
     Route::post('/announcements', [ClientAnnouncementController::class, 'store'])->middleware('throttle:3,10')->name('announcements.store');
