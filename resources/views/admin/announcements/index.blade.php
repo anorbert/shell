@@ -54,19 +54,20 @@
         <span class="eyebrow">DELIVERY HISTORY</span>
         <h2>Previous announcements</h2>
         <p class="muted">Delivery counts update as the queue processes each client.</p>
-        <div class="table-wrap"><table><thead><tr><th>ANNOUNCEMENT</th><th>CREATED BY</th><th>RECIPIENTS</th><th>SENT</th><th>FAILED</th><th>STATUS</th><th>DATE</th></tr></thead><tbody>
+        <div class="table-wrap"><table><thead><tr><th>ANNOUNCEMENT</th><th>CREATED BY</th><th>RECIPIENTS</th><th>IN-SYSTEM SENT</th><th>EMAIL SENT</th><th>FAILED</th><th>STATUS</th><th>DATE</th></tr></thead><tbody>
         @forelse($campaigns as $campaign)
             <tr>
                 <td><strong>{{ $campaign->title }}</strong><br><span class="muted">{{ $campaign->email_subject }}</span></td>
                 <td>{{ $campaign->admin_name }}</td>
                 <td>{{ number_format($campaign->recipient_count) }}</td>
                 <td>{{ number_format($campaign->sent_count) }}</td>
+                <td>{{ number_format($campaign->email_sent_count) }}</td>
                 <td>{{ number_format($campaign->failed_count) }}</td>
                 <td><span class="status {{ $campaign->status }}">{{ str_replace('_',' ',strtoupper($campaign->status)) }}</span></td>
                 <td>{{ \Illuminate\Support\Carbon::parse($campaign->created_at)->format('d M Y, H:i') }}</td>
             </tr>
         @empty
-            <tr><td colspan="7" class="muted">No announcements have been sent yet.</td></tr>
+            <tr><td colspan="8" class="muted">No announcements have been sent yet.</td></tr>
         @endforelse
         </tbody></table></div>
         {{ $campaigns->links() }}
