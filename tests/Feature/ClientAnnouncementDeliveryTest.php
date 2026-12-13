@@ -5,6 +5,7 @@ use App\Mail\ClientBroadcastMail;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 
 test('broadcast sends a distinct in-app notification and email to every client', function () {
     Mail::fake();
