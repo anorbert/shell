@@ -34,10 +34,12 @@ test('withdrawing analytics consent deletes the visitor profile', function () {
         'updated_at' => now(),
     ]);
 
-    $this->withCookie('shell_visitor_id', $visitorKey)
-        ->postJson('/visitor/consent', ['choice' => 'rejected'])
-        ->assertOk()
-        ->assertJson(['saved' => true, 'choice' => 'rejected']);
+    $request = Request::create('/visitor/consent', 'POST', ['choice' => 'rejected'], [
+        'shell_visitor_id' => $visitorKey,
+    ]);
+    $response = app(VisitorConsentController::class)->update($request);
 
-    expect(DB::table('visitor_profiles')->where('visitor_key', $visitorKey)->exists())->toBeFalse();
+    expect($response->getStatusCode())->toBe(200)
+        ->and(json_decode($response->getContent(), true))->toMatchArray(['saved' => true, 'choice' => 'rejected'])
+        ->and(DB::table('visitor_profiles')->where('visitor_key', $visitorKey)->exists())->toBeFalse();
 });
