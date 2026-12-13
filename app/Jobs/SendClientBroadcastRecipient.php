@@ -50,14 +50,22 @@ class SendClientBroadcastRecipient implements ShouldQueue
             ]);
 
         if ($recipient->in_app_status !== 'sent') {
-            DB::table('user_notifications')->insertOrIgnore([
-                'user_id' => $recipient->user_id,
-                // event_key is globally unique: include the recipient ID.
-                'event_key' => 'client-broadcast:'.$recipient->campaign_id.':'.$recipient->user_id,
-                'type' => 'announcement', 'title' => $recipient->title, 'body' => $recipient->message,
-                'data' => json_encode(['campaign_id' => $recipient->campaign_id], JSON_THROW_ON_ERROR),
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
+            $legacyEventKey = 'client-broadcast:'.$recipient->campaign_id;
+            $legacyNotificationExists = DB::table('user_notifications')
+                ->where('user_id', $recipient->user_id)
+                ->where('event_key', $legacyEventKey)
+                ->exists();
+
+            if (! $legacyNotificationExists) {
+                DB::table('user_notifications')->insertOrIgnore([
+                    'user_id' => $recipient->user_id,
+                    // event_key is globally unique: include the recipient ID.
+                    'event_key' => 'client-broadcast:'.$recipient->campaign_id.':'.$recipient->user_id,
+                    'type' => 'announcement', 'title' => $recipient->title, 'body' => $recipient->message,
+                    'data' => json_encode(['campaign_id' => $recipient->campaign_id], JSON_THROW_ON_ERROR),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
 
             DB::table('client_broadcast_recipients')->where('id', $this->recipientId)
                 ->update(['in_app_status' => 'sent', 'updated_at' => now()]);
