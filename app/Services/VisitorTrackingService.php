@@ -34,6 +34,7 @@ class VisitorTrackingService
             $profileId = $profile->id;
             DB::table('visitor_profiles')->where('id', $profileId)->update([
                 'user_id' => $profile->user_id ?: $userId,
+                'consented_at' => $profile->consented_at ?: $now,
                 'last_seen_at' => $now,
                 'updated_at' => $now,
             ]);
