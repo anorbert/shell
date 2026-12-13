@@ -7,6 +7,12 @@ use App\Http\Controllers\Guests\VisitorEventController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+
+Route::get('/sitemap.xml', function () {
+    return response()
+        ->view('seo.sitemap', ['urls' => [route('home')]])
+        ->header('Content-Type', 'application/xml; charset=UTF-8');
+})->name('sitemap');
 Route::post('/visitor/events', [VisitorEventController::class, 'store'])->middleware('throttle:30,1')->name('visitor.events');
 
 Route::prefix('support/chat')->name('guest.support.')->controller(SupportChatController::class)->group(function () {
