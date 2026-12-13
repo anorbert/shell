@@ -84,3 +84,27 @@ test('broadcast skips email when the client has no email but still delivers in-a
     $this->assertDatabaseHas('user_notifications', ['user_id' => $client->id, 'title' => 'Service update']);
     Mail::assertNothingSent();
 });
+
+
+test('admin announcement submission atomically dispatches one database job per client', function () {
+    Queue::fake();
+
+    $admin = User::factory()->create();
+    $admin->forceFill(['role' => 'admin', 'email_verified_at' => now()])->save();
+    User::factory()->count(3)->create(['role' => 'client']);
+
+    $this->actingAs($admin)->post(route('admin.announcements.store'), [
+        'title' => 'Platform update',
+        'email_subject' => 'Platform update',
+        'message' => 'Please read this update.',
+        'confirm_send' => '1',
+    ])->assertRedirect(route('admin.announcements.index'));
+
+    $this->assertDatabaseHas('client_broadcast_campaigns', [
+        'title' => 'Platform update',
+        'recipient_count' => 3,
+        'status' => 'queued',
+    ]);
+
+    Queue::assertPushed(SendClientBroadcastRecipient::class, 3);
+});
