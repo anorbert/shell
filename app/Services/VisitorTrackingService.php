@@ -11,6 +11,8 @@ class VisitorTrackingService
 {
     public function recordPageView(Request $request): void
     {
+        if ($request->cookie('shell_analytics_consent') !== 'accepted') return;
+
         $visitorKey = $request->cookie('shell_visitor_id');
         if (!$visitorKey || !Str::isUuid($visitorKey)) return;
 
@@ -22,7 +24,7 @@ class VisitorTrackingService
             $profileId = DB::table('visitor_profiles')->insertGetId([
                 'visitor_key' => $visitorKey,
                 'user_id' => $userId,
-                'consented_at' => null,
+                'consented_at' => $now,
                 'first_seen_at' => $now,
                 'last_seen_at' => $now,
                 'created_at' => $now,
@@ -73,6 +75,10 @@ class VisitorTrackingService
                 'utm_source' => $this->queryValue($request, 'utm_source'),
                 'utm_medium' => $this->queryValue($request, 'utm_medium'),
                 'utm_campaign' => $this->queryValue($request, 'utm_campaign'),
+                'utm_content' => $this->queryValue($request, 'utm_content'),
+                'utm_term' => $this->queryValue($request, 'utm_term'),
+                'click_id' => $this->clickId($request),
+                'traffic_type' => $this->trafficType($agent),
                 'device_type' => $this->deviceType($agent),
                 'browser' => $this->browser($agent),
                 'operating_system' => $this->operatingSystem($agent),
@@ -121,10 +127,10 @@ class VisitorTrackingService
         if (!in_array($eventName, $allowed, true)) return;
 
         $visitorKey = $request->cookie('shell_visitor_id');
-        if (!$visitorKey || !Str::isUuid($visitorKey) || $request->cookie('shell_analytics_consent') === 'rejected') return;
+        if (!$visitorKey || !Str::isUuid($visitorKey) || $request->cookie('shell_analytics_consent') !== 'accepted') return;
 
         $profile = DB::table('visitor_profiles')->where('visitor_key', $visitorKey)->first();
-        if (!$profile) return;
+        if (!$profile || !$profile->consented_at) return;
 
         $profileId = $profile->id;
 
@@ -192,6 +198,12 @@ class VisitorTrackingService
 
     private function locationValue(Request $request, string $header, int $maxLength): ?string
     {
+        $trustedProxies = (array) config('visitors.trusted_proxy_ips', []);
+        $remoteAddress = (string) $request->server('REMOTE_ADDR', '');
+        if (!config('visitors.trust_cloudflare_headers', false) || !in_array($remoteAddress, $trustedProxies, true)) {
+            return null;
+        }
+
         $value = trim((string) $request->headers->get($header, ''));
         if ($value === '' || strtoupper($value) === 'XX') return null;
 
@@ -202,6 +214,26 @@ class VisitorTrackingService
     {
         $value = trim((string) $request->query($key, ''));
         return $value === '' ? null : substr(strip_tags($value), 0, 190);
+    }
+
+    private function clickId(Request $request): ?string
+    {
+        foreach (['gclid', 'gbraid', 'wbraid', 'fbclid', 'msclkid', 'ttclid'] as $key) {
+            $value = $this->queryValue($request, $key);
+            if ($value !== null) return $key.':'.$value;
+        }
+
+        return null;
+    }
+
+    private function trafficType(string $ua): string
+    {
+        if ($ua === '') return 'unknown';
+        if (preg_match('/bot|crawler|spider|slurp|preview|headless|phantom|selenium|puppeteer|playwright|curl|wget|python-requests|go-http-client/i', $ua)) {
+            return 'suspected_bot';
+        }
+
+        return 'human_candidate';
     }
 
     private function referrerDomain(Request $request): ?string
