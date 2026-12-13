@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Http\\Middleware;
+namespace App\Http\Middleware;
 
-use App\\Services\\VisitorTrackingService;
+use App\Services\VisitorTrackingService;
 use Closure;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Str;
-use Symfony\\Component\\HttpFoundation\\Response;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 
 class TrackVisitorActivity
 {
@@ -34,20 +34,9 @@ class TrackVisitorActivity
             app(VisitorTrackingService::class)->recordPageView($request);
 
             if ($isNewVisitor) {
-                // Session cookie: no long-lived cross-session browser identifier.
-                $response->headers->setCookie(cookie(
-                    'shell_visitor_id',
-                    $visitorKey,
-                    null,
-                    '/',
-                    null,
-                    $request->isSecure(),
-                    true,
-                    false,
-                    'Lax'
-                ));
+                $response->headers->setCookie(cookie('shell_visitor_id', $visitorKey, null, '/', null, $request->isSecure(), true, false, 'Lax'));
             }
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
         }
 
