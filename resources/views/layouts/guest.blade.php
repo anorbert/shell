@@ -6,10 +6,23 @@
     <meta name="theme-color" content="#080d18">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="apple-touch-icon" href="{{ asset('logo-mark.svg') }}">
-    <meta name="theme-color" content="#080d18">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-    <link rel="apple-touch-icon" href="{{ asset('logo-mark.svg') }}">
     <title>@yield('title', config('app.name', 'PhantomTrades'))</title>
+    <meta name="description" content="@yield('meta_description', 'Explore cryptocurrency markets, analyse price charts and learn how fixed-time trading works on PhantomTrades. Start with the demo environment and understand the risks before committing capital.')">
+    <meta name="robots" content="@yield('meta_robots', 'noindex, nofollow')">
+    @hasSection('canonical_url')
+        <link rel="canonical" href="@yield('canonical_url')">
+    @endif
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="PhantomTrades">
+    <meta property="og:title" content="@yield('title', 'PhantomTrades')">
+    <meta property="og:description" content="@yield('meta_description', 'Explore cryptocurrency markets and learn the PhantomTrades platform workflow.')">
+    @hasSection('canonical_url')
+        <meta property="og:url" content="@yield('canonical_url')">
+    @endif
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="@yield('title', 'PhantomTrades')">
+    <meta name="twitter:description" content="@yield('meta_description', 'Explore cryptocurrency markets and learn the PhantomTrades platform workflow.')">
+    @stack('head')
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/site.js'])
