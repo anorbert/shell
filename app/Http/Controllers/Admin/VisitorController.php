@@ -11,6 +11,7 @@ class VisitorController extends Controller
     public function index(Request $request)
     {
         $query = DB::table('visitor_profiles as vp')
+            ->whereNotNull('vp.consented_at')
             ->leftJoin('users as u', 'u.id', '=', 'vp.user_id')
             ->select('vp.*', 'u.name as client_name', 'u.email as client_email')
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->selectRaw('count(*)'), 'session_count')
@@ -35,6 +36,11 @@ class VisitorController extends Controller
             $query->whereExists(fn ($q) => $q->selectRaw('1')->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->where(function ($sub) use ($source) {
                 $sub->where('utm_source', 'like', $source)->orWhere('referrer_domain', 'like', $source);
             }));
+        }
+        if ($request->filled('traffic')) {
+            $query->whereExists(fn ($q) => $q->selectRaw('1')->from('visitor_sessions')
+                ->whereColumn('visitor_profile_id', 'vp.id')
+                ->where('traffic_type', $request->input('traffic')));
         }
         if ($request->input('status') === 'registered') $query->whereNotNull('vp.user_id');
         if ($request->input('status') === 'anonymous') $query->whereNull('vp.user_id');
@@ -64,6 +70,21 @@ class VisitorController extends Controller
             })
             ->distinct('ve.visitor_profile_id')
             ->count('ve.visitor_profile_id');
+        $topSources = DB::table('visitor_sessions')
+            ->selectRaw("COALESCE(NULLIF(utm_source, ''), NULLIF(referrer_domain, ''), 'Direct / unknown') as label, COUNT(*) as sessions, COUNT(DISTINCT visitor_profile_id) as visitors")
+            ->where('started_at', '>=', $periodStart)
+            ->where('traffic_type', 'human_candidate')
+            ->groupBy('label')->orderByDesc('sessions')->limit(6)->get();
+        $topLandingPages = DB::table('visitor_sessions')
+            ->selectRaw("COALESCE(NULLIF(landing_path, ''), '/') as label, COUNT(*) as sessions, COUNT(DISTINCT visitor_profile_id) as visitors")
+            ->where('started_at', '>=', $periodStart)
+            ->where('traffic_type', 'human_candidate')
+            ->groupBy('label')->orderByDesc('sessions')->limit(6)->get();
+        $topCountries = DB::table('visitor_sessions')
+            ->selectRaw("COALESCE(NULLIF(country_code, ''), 'Unknown') as label, COUNT(*) as sessions, COUNT(DISTINCT visitor_profile_id) as visitors")
+            ->where('started_at', '>=', $periodStart)
+            ->where('traffic_type', 'human_candidate')
+            ->groupBy('label')->orderByDesc('visitors')->limit(6)->get();
         $stats = [
             'total' => DB::table('visitor_profiles')->whereNotNull('consented_at')->count(),
             'today' => DB::table('visitor_profiles')->whereNotNull('consented_at')->where('first_seen_at', '>=', $today)->count(),
@@ -86,7 +107,7 @@ class VisitorController extends Controller
             'suspected_bots' => DB::table('visitor_sessions')->where('traffic_type', 'suspected_bot')->where('started_at', '>=', $periodStart)->count(),
         ];
 
-        return view('admin.visitors.index', compact('visitors', 'stats'));
+        return view('admin.visitors.index', compact('visitors', 'stats', 'topSources', 'topLandingPages', 'topCountries'));
     }
 
     public function show(int $visitor)
@@ -94,6 +115,7 @@ class VisitorController extends Controller
         $profile = DB::table('visitor_profiles as vp')
             ->leftJoin('users as u', 'u.id', '=', 'vp.user_id')
             ->where('vp.id', $visitor)
+            ->whereNotNull('vp.consented_at')
             ->select('vp.*', 'u.name as client_name', 'u.email as client_email')
             ->first();
         abort_unless($profile, 404);
