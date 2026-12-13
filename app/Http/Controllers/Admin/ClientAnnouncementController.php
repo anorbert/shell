@@ -46,55 +46,54 @@ class ClientAnnouncementController extends Controller
             'confirm_send' => ['required', 'accepted'],
         ]);
 
-        $campaignId = DB::transaction(function () use ($request, $data): int {
-            $campaignId = DB::table('client_broadcast_campaigns')->insertGetId([
-                'created_by' => $request->user()->id, 'title' => $data['title'],
-                'email_subject' => $data['email_subject'], 'message' => $data['message'],
-                'status' => 'queued', 'created_at' => now(), 'updated_at' => now(),
-            ]);
-
-            DB::table('users')->where('role', 'client')->orderBy('id')->chunk(500, function ($clients) use ($campaignId): void {
-                $rows = [];
-                foreach ($clients as $client) {
-                    $rows[] = [
-                        'campaign_id' => $campaignId, 'user_id' => $client->id,
-                        'status' => 'pending', 'in_app_status' => 'pending',
-                        'email_status' => filled($client->email) ? 'pending' : 'skipped',
-                        'created_at' => now(), 'updated_at' => now(),
-                    ];
-                }
-                if ($rows) {
-                    DB::table('client_broadcast_recipients')->insertOrIgnore($rows);
-                }
-            });
-
-            $recipientCount = DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)->count();
-            DB::table('client_broadcast_campaigns')->where('id', $campaignId)->update([
-                'recipient_count' => $recipientCount,
-                'status' => $recipientCount > 0 ? 'queued' : 'sent',
-                'started_at' => $recipientCount === 0 ? now() : null,
-                'completed_at' => $recipientCount === 0 ? now() : null,
-                'updated_at' => now(),
-            ]);
-
-            return $campaignId;
-        }, 3);
-
         try {
-            DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)
-                ->orderBy('id')->select('id')->chunkById(200, function ($recipients): void {
-                    foreach ($recipients as $recipient) {
-                        SendClientBroadcastRecipient::dispatch((int) $recipient->id);
+            $campaignId = DB::transaction(function () use ($request, $data): int {
+                $campaignId = DB::table('client_broadcast_campaigns')->insertGetId([
+                    'created_by' => $request->user()->id, 'title' => $data['title'],
+                    'email_subject' => $data['email_subject'], 'message' => $data['message'],
+                    'status' => 'queued', 'created_at' => now(), 'updated_at' => now(),
+                ]);
+
+                DB::table('users')->where('role', 'client')->orderBy('id')->chunk(500, function ($clients) use ($campaignId): void {
+                    $rows = [];
+                    foreach ($clients as $client) {
+                        $rows[] = [
+                            'campaign_id' => $campaignId, 'user_id' => $client->id,
+                            'status' => 'pending', 'in_app_status' => 'pending',
+                            'email_status' => filled($client->email) ? 'pending' : 'skipped',
+                            'created_at' => now(), 'updated_at' => now(),
+                        ];
+                    }
+                    if ($rows) {
+                        DB::table('client_broadcast_recipients')->insertOrIgnore($rows);
                     }
                 });
+
+                $recipientCount = DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)->count();
+                DB::table('client_broadcast_campaigns')->where('id', $campaignId)->update([
+                    'recipient_count' => $recipientCount,
+                    'status' => $recipientCount > 0 ? 'queued' : 'sent',
+                    'started_at' => $recipientCount === 0 ? now() : null,
+                    'completed_at' => $recipientCount === 0 ? now() : null,
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)
+                    ->orderBy('id')->select('id')->chunkById(200, function ($recipients): void {
+                        foreach ($recipients as $recipient) {
+                            // Commit recipient records and queue jobs atomically.
+                            SendClientBroadcastRecipient::dispatch((int) $recipient->id)
+                                ->onConnection('database');
+                        }
+                    });
+
+                return $campaignId;
+            }, 3);
         } catch (\Throwable $exception) {
             report($exception);
-            DB::table('client_broadcast_campaigns')->where('id', $campaignId)->update([
-                'status' => 'dispatch_failed', 'updated_at' => now(),
-            ]);
 
             return redirect()->route('admin.announcements.index')
-                ->withErrors(['campaign' => 'The campaign was saved, but delivery could not be started. Contact the system administrator before submitting it again.']);
+                ->withErrors(['campaign' => 'The announcement could not be queued. No campaign was created; please try again.']);
         }
 
         $recipientCount = DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)->count();
