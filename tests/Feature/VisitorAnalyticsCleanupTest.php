@@ -10,7 +10,6 @@ function createVisitorHistoryFixture(): int
     $now = now();
     $visitorId = DB::table('visitor_profiles')->insertGetId([
         'visitor_key' => (string) Str::uuid(),
-        'consented_at' => $now,
         'first_seen_at' => $now,
         'last_seen_at' => $now,
         'created_at' => $now,
