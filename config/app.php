@@ -13,7 +13,13 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'SHELL Financial Terminal'),
+
+    'company_name' => env('SHELL_COMPANY_NAME', 'IWAWE Technology Ltd'),
+
+    'business_address' => env('SHELL_BUSINESS_ADDRESS', 'Kigali, Rwanda'),
+
+    'support_email' => env('SUPPORT_INBOX_EMAIL', 'support@example.com'),
 
     /*
     |--------------------------------------------------------------------------
