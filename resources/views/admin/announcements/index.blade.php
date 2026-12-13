@@ -119,7 +119,7 @@
             <div class="broadcast-metric-icon" aria-hidden="true">✉</div>
             <div class="broadcast-metric-copy">
                 <strong>{{ number_format($emailCount) }}</strong>
-                <span>Accounts with an email address</span>
+                <span>Email-verified clients with an email address</span>
             </div>
         </div>
     </section>
@@ -161,13 +161,13 @@
 
                 <label class="broadcast-consent">
                     <input type="checkbox" name="confirm_send" value="1" required @checked(old('confirm_send'))>
-                    <span>I have checked the title, subject and message. I understand this announcement will be sent to all {{ number_format($clientCount) }} client accounts and cannot be recalled once delivery begins.</span>
+                    <span>I have checked the title, subject and message. I understand the in-app notification will reach all {{ number_format($clientCount) }} client accounts, while email will be sent only to clients with a verified email address ({{ number_format($emailCount) }} eligible accounts). Delivery cannot be recalled once it begins.</span>
                 </label>
                 @error('confirm_send')<span class="field-error">{{ $message }}</span>@enderror
 
                 <div class="broadcast-actions">
                     <span class="broadcast-actions-note">Delivery starts automatically in the background. The server queue worker must be running; email also requires valid SMTP settings.</span>
-                    <button class="broadcast-submit" type="submit" onclick="return confirm('Send this announcement to all client accounts? This action cannot be recalled once delivery begins.')">
+                    <button class="broadcast-submit" type="submit" onclick="return confirm('Send the in-app announcement to all client accounts and email only to email-verified clients? This action cannot be recalled once delivery begins.')">
                         <span aria-hidden="true">➤</span> Send announcement
                     </button>
                 </div>
@@ -183,13 +183,13 @@
                 </div>
                 <div class="broadcast-channel">
                     <div class="broadcast-channel-icon" aria-hidden="true">✉</div>
-                    <div><strong>Email delivery</strong><span>An individual email is sent to each client with an email address.</span></div>
+                    <div><strong>Email delivery</strong><span>An individual email is sent only to clients whose email address is verified. KYC status is not considered.</span></div>
                 </div>
                 <div class="broadcast-channel">
                     <div class="broadcast-channel-icon" aria-hidden="true">↻</div>
                     <div><strong>Automatic processing</strong><span>The server processes each recipient automatically and retries temporary failures.</span></div>
                 </div>
-                <div class="broadcast-side-note"><strong>Before sending:</strong> Confirm the message is accurate and appropriate for every client. This tool currently targets all accounts with the client role.</div>
+                <div class="broadcast-side-note"><strong>Audience rules:</strong> In-app notifications go to all client accounts. Emails go only to clients with a non-empty address and a verified email timestamp. KYC approval is not required.</div>
             </div>
         </aside>
     </section>
