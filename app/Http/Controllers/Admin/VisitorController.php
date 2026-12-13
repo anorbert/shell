@@ -150,11 +150,15 @@ class VisitorController extends Controller
             'confirmation' => ['required', 'in:DELETE ALL VISITOR DATA'],
         ]);
 
-        $deletedProfiles = DB::table('visitor_profiles')->count();
-        $deletedSessions = DB::table('visitor_sessions')->count();
-        $deletedEvents = DB::table('visitor_events')->count();
+        $deletedProfiles = 0;
+        $deletedSessions = 0;
+        $deletedEvents = 0;
 
-        DB::transaction(function () {
+        DB::transaction(function () use (&$deletedProfiles, &$deletedSessions, &$deletedEvents) {
+            $deletedProfiles = DB::table('visitor_profiles')->count();
+            $deletedSessions = DB::table('visitor_sessions')->count();
+            $deletedEvents = DB::table('visitor_events')->count();
+
             // Session and event rows cascade from profiles. Support tickets are
             // preserved and their visitor_profile_id is set to null by the FK.
             DB::table('visitor_profiles')->delete();
