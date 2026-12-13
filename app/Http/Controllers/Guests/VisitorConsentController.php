@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Http\\Controllers\\Guests;
+namespace App\Http\Controllers\Guests;
 
-use App\\Http\\Controllers\\Controller;
-use Illuminate\\Http\\Request;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Support\\Str;
-use Illuminate\\Support\\Facades\\DB;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class VisitorConsentController extends Controller
 {
