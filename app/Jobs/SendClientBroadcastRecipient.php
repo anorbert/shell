@@ -17,7 +17,7 @@ class SendClientBroadcastRecipient implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 4;
-    public int $timeout = 120;
+    public int $timeout = 60;
 
     public function __construct(public int $recipientId)
     {
