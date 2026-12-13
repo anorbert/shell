@@ -72,8 +72,8 @@
     .broadcast-status:before{content:"";width:6px;height:6px;border-radius:50%;background:#8fa0b5}
     .broadcast-status.sent{border-color:rgba(87,190,143,.25);background:rgba(27,111,76,.15);color:#91dfb7}
     .broadcast-status.sent:before{background:#6dc99a}
-    .broadcast-status.completed_with_errors,.broadcast-status.failed{border-color:rgba(240,107,122,.25);background:rgba(137,39,53,.15);color:#ffadb7}
-    .broadcast-status.completed_with_errors:before,.broadcast-status.failed:before{background:#f17d8a}
+    .broadcast-status.completed_with_errors,.broadcast-status.failed,.broadcast-status.dispatch_failed{border-color:rgba(240,107,122,.25);background:rgba(137,39,53,.15);color:#ffadb7}
+    .broadcast-status.completed_with_errors:before,.broadcast-status.failed:before,.broadcast-status.dispatch_failed:before{background:#f17d8a}
     .broadcast-status.sending{border-color:rgba(212,168,67,.25);background:rgba(150,111,35,.12);color:#e8ca83}
     .broadcast-status.sending:before{background:#d4a843}
     .broadcast-empty{padding:38px 20px!important;text-align:center!important;color:#8797ad!important}
@@ -167,7 +167,7 @@
 
                 <div class="broadcast-actions">
                     <span class="broadcast-actions-note">Delivery starts automatically in the background. The server queue worker must be running; email also requires valid SMTP settings.</span>
-                    <button class="broadcast-submit" type="submit" onclick="return confirm('Queue this announcement for all client accounts? This action cannot be recalled once delivery begins.')">
+                    <button class="broadcast-submit" type="submit" onclick="return confirm('Send this announcement to all client accounts? This action cannot be recalled once delivery begins.')">
                         <span aria-hidden="true">➤</span> Send announcement
                     </button>
                 </div>
