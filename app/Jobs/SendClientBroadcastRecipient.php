@@ -40,7 +40,9 @@ class SendClientBroadcastRecipient implements ShouldQueue
                 'client_broadcast_campaigns.created_by', 'users.name as client_name', 'users.email as client_email'
             )->first();
 
-        if (! $recipient || $recipient->status === 'sent') {
+        if (! $recipient || ($recipient->status === 'sent'
+            && $recipient->in_app_status === 'sent'
+            && in_array($recipient->email_status, ['sent', 'skipped'], true))) {
             return;
         }
 
