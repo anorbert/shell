@@ -1,5 +1,33 @@
 @extends('layouts.guest')
-@section('title', 'PhantomTrades · Crypto Markets & Fixed-Time Trading')
+@section('title', 'PhantomTrades | Crypto Markets & Fixed-Time Trading')
+@section('meta_description', 'Explore cryptocurrency markets, analyse price charts and learn how PhantomTrades fixed-time UP or DOWN trading works. Practise in demo mode first and understand the risks before using real money.')
+@section('meta_robots', 'index, follow, max-image-preview:large')
+@section('canonical_url', 'https://phantomtrades.co/')
+@push('head')
+<script type="application/ld+json">
+{!! json_encode([
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        [
+            '@type' => 'Organization',
+            '@id' => 'https://phantomtrades.co/#organization',
+            'name' => 'PhantomTrades',
+            'url' => 'https://phantomtrades.co/',
+            'logo' => asset('logo.svg'),
+            'email' => 'support@phantomtrades.co',
+        ],
+        [
+            '@type' => 'WebSite',
+            '@id' => 'https://phantomtrades.co/#website',
+            'url' => 'https://phantomtrades.co/',
+            'name' => 'PhantomTrades',
+            'publisher' => ['@id' => 'https://phantomtrades.co/#organization'],
+            'inLanguage' => str_replace('_', '-', app()->getLocale()),
+        ],
+    ],
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+</script>
+@endpush
 @section('content')
 <div class="marketing-shell shell-home" id="top">
     <header class="marketing-nav">
