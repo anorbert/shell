@@ -43,7 +43,7 @@
         });
     })();
     </script>
-    @include('components.visitor-consent')
+    @include('components.visitor-analytics-notice')
     @stack('scripts')
 </body>
 </html>
