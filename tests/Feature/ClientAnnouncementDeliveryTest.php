@@ -50,7 +50,7 @@ test('broadcast skips email when the client has no email but still delivers in-a
     Mail::fake();
 
     $admin = User::factory()->create(['role' => 'admin']);
-    $client = User::factory()->create(['role' => 'client', 'email' => null]);
+    $client = User::factory()->create(['role' => 'client', 'email' => '']);
 
     $campaignId = DB::table('client_broadcast_campaigns')->insertGetId([
         'created_by' => $admin->id,
