@@ -88,7 +88,7 @@
         <div class="broadcast-hero-copy">
             <span class="broadcast-kicker">Client communications</span>
             <h2>Reach your clients in one place.</h2>
-            <p>Create a single announcement and deliver it through the in-app notification centre and email. Review the audience size before you queue the campaign, then track each delivery channel from the history below.</p>
+            <p>Create a single announcement and deliver it through the in-app notification centre and email. Review the audience size before you send the announcement, then track each delivery channel from the history below.</p>
         </div>
         <div class="broadcast-hero-tag" aria-hidden="true">✉</div>
     </header>
@@ -161,7 +161,7 @@
 
                 <label class="broadcast-consent">
                     <input type="checkbox" name="confirm_send" value="1" required @checked(old('confirm_send'))>
-                    <span>I have checked the title, subject and message. I understand this campaign will be queued for all {{ number_format($clientCount) }} client accounts and cannot be recalled once delivery begins.</span>
+                    <span>I have checked the title, subject and message. I understand this announcement will be sent to all {{ number_format($clientCount) }} client accounts and cannot be recalled once delivery begins.</span>
                 </label>
                 @error('confirm_send')<span class="field-error">{{ $message }}</span>@enderror
 
