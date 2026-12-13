@@ -1,9 +1,9 @@
 <?php
 
-use App\\Http\\Controllers\\Admin\\VisitorController;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
+use App\Http\Controllers\Admin\VisitorController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 function createVisitorHistoryFixture(): int
 {
