@@ -34,7 +34,7 @@ class TrackVisitorActivity
             app(VisitorTrackingService::class)->recordPageView($request);
 
             if ($isNewVisitor) {
-                $response->headers->setCookie(cookie('shell_visitor_id', $visitorKey, null, '/', null, $request->isSecure(), true, false, 'Lax'));
+                $response->headers->setCookie(cookie('shell_visitor_id', $visitorKey, 0, '/', null, $request->isSecure(), true, false, 'Lax'));
             }
         } catch (\Throwable $exception) {
             report($exception);
