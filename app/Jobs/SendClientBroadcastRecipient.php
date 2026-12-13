@@ -65,8 +65,8 @@ class SendClientBroadcastRecipient implements ShouldQueue
             'updated_at' => now(),
         ]);
 
-        $emailStatus = 'skipped';
-        if (filled($recipient->client_email)) {
+        $emailStatus = $recipient->email_status === 'sent' ? 'sent' : 'skipped';
+        if (filled($recipient->client_email) && $recipient->email_status !== 'sent') {
             Mail::to($recipient->client_email)->send(new ClientBroadcastMail(
                 $recipient->email_subject,
                 $recipient->message,
