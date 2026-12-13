@@ -26,6 +26,12 @@ class ClientAnnouncementController extends Controller
                     ->whereColumn('campaign_id', 'client_broadcast_campaigns.id')
                     ->where('status', 'failed');
             }, 'failed_count')
+            ->selectSub(function ($query): void {
+                $query->from('client_broadcast_recipients')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('campaign_id', 'client_broadcast_campaigns.id')
+                    ->where('email_status', 'sent');
+            }, 'email_sent_count')
             ->latest('client_broadcast_campaigns.created_at')
             ->paginate(15);
 
