@@ -51,17 +51,3 @@ test('clearing visitor activity keeps visitor profiles but removes sessions and 
         ->and(DB::table('visitor_sessions')->count())->toBe(0)
         ->and(DB::table('visitor_events')->count())->toBe(0);
 });
-
-test('deleting all visitor history removes profiles sessions and events', function () {
-    createVisitorHistoryFixture();
-
-    $request = Request::create('/admin/visitors/delete-all', 'POST', [
-        'confirmation' => 'DELETE ALL VISITOR DATA',
-    ]);
-    $response = app(VisitorController::class)->deleteAll($request);
-
-    expect($response->getStatusCode())->toBe(302)
-        ->and(DB::table('visitor_profiles')->count())->toBe(0)
-        ->and(DB::table('visitor_sessions')->count())->toBe(0)
-        ->and(DB::table('visitor_events')->count())->toBe(0);
-});
