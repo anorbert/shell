@@ -44,15 +44,26 @@ class VisitorController extends Controller
         $visitors = $query->orderByDesc('vp.last_seen_at')->paginate(20)->withQueryString();
         $today = now()->startOfDay();
         $periodStart = now()->subDays(30);
-        $eligibleVisitors30d = DB::table('visitor_profiles')
-            ->whereNotNull('consented_at')
-            ->where('first_seen_at', '>=', $periodStart)
-            ->count();
-        $completedRegistrations30d = DB::table('visitor_events')
-            ->where('event_name', 'registration_completed')
-            ->where('occurred_at', '>=', $periodStart)
-            ->distinct('visitor_profile_id')
-            ->count('visitor_profile_id');
+        $eligibleVisitors30d = DB::table('visitor_profiles as vp')
+            ->whereNotNull('vp.consented_at')
+            ->where('vp.first_seen_at', '>=', $periodStart)
+            ->whereExists(function ($q) use ($periodStart) {
+                $q->selectRaw('1')->from('visitor_sessions as vs')
+                    ->whereColumn('vs.visitor_profile_id', 'vp.id')
+                    ->where('vs.started_at', '>=', $periodStart)
+                    ->where('vs.traffic_type', 'human_candidate');
+            })->count();
+        $completedRegistrations30d = DB::table('visitor_events as ve')
+            ->where('ve.event_name', 'registration_completed')
+            ->where('ve.occurred_at', '>=', $periodStart)
+            ->whereExists(function ($q) use ($periodStart) {
+                $q->selectRaw('1')->from('visitor_sessions as vs')
+                    ->whereColumn('vs.visitor_profile_id', 've.visitor_profile_id')
+                    ->where('vs.started_at', '>=', $periodStart)
+                    ->where('vs.traffic_type', 'human_candidate');
+            })
+            ->distinct('ve.visitor_profile_id')
+            ->count('ve.visitor_profile_id');
         $stats = [
             'total' => DB::table('visitor_profiles')->whereNotNull('consented_at')->count(),
             'today' => DB::table('visitor_profiles')->whereNotNull('consented_at')->where('first_seen_at', '>=', $today)->count(),
