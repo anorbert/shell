@@ -34,14 +34,14 @@
     </div>
 </div>
 <div class="visitor-stats">
-@foreach([['Consented visitor profiles',$stats['total'],0],['New today',$stats['today'],0],['Returning · 30 days',$stats['returning'],0],['Linked accounts',$stats['registered'],0],['Page views today',$stats['page_views'],0],['Signup conversion · 30 days',$stats['conversion_rate'],1]] as $item)
+@foreach([['Tracked visitor profiles',$stats['total'],0],['New today',$stats['today'],0],['Multiple sessions · 30 days',$stats['returning'],0],['Linked accounts',$stats['registered'],0],['Page views today',$stats['page_views'],0],['Signup conversion · 30 days',$stats['conversion_rate'],1]] as $item)
 <div class="visitor-stat"><small>{{ $item[0] }}</small><strong>{{ number_format((float) ($item[1] ?? 0), $item[2], '.', ',') }}{{ $item[2] ? '%' : '' }}</strong></div>
 @endforeach
 <div class="visitor-stat"><small>Eligible visitors · 30 days</small><strong>{{ number_format($stats['eligible_30d']) }}</strong></div>
 <div class="visitor-stat"><small>Completed registrations · 30 days</small><strong>{{ number_format($stats['registrations_30d']) }}</strong></div>
 <div class="visitor-stat"><small>Suspected bot sessions · 30 days</small><strong>{{ number_format($stats['suspected_bots']) }}</strong></div>
 </div>
-<p class="visitor-muted" style="font-size:11px;margin:-5px 0 18px">Signup conversion = completed registrations divided by consented, human-candidate visitor profiles first seen in the last 30 days. Bot detection is a User-Agent heuristic, not proof that a visitor is automated.</p>
+<p class="visitor-muted" style="font-size:11px;margin:-5px 0 18px">Signup conversion = completed registrations divided by tracked, human-candidate visitor profiles first seen in the last 30 days. Bot detection is a User-Agent heuristic, not proof that a visitor is automated.</p>
 <div class="visitor-insights-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px">
     @foreach([['Top acquisition sources',$topSources],['Top landing pages',$topLandingPages],['Top visitor countries',$topCountries]] as $insight)
     <section class="visitor-panel"><h3 style="font-size:12px;margin:0 0 12px">{{ $insight[0] }}</h3>
