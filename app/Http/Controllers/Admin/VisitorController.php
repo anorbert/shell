@@ -144,31 +144,6 @@ class VisitorController extends Controller
         );
     }
 
-    public function deleteAll(Request $request)
-    {
-        $request->validate([
-            'confirmation' => ['required', 'in:DELETE ALL VISITOR DATA'],
-        ]);
-
-        $deletedProfiles = 0;
-        $deletedSessions = 0;
-        $deletedEvents = 0;
-
-        DB::transaction(function () use (&$deletedProfiles, &$deletedSessions, &$deletedEvents) {
-            $deletedProfiles = DB::table('visitor_profiles')->count();
-            $deletedSessions = DB::table('visitor_sessions')->count();
-            $deletedEvents = DB::table('visitor_events')->count();
-
-            // Session and event rows cascade from profiles. Support tickets are
-            // preserved and their visitor_profile_id is set to null by the FK.
-            DB::table('visitor_profiles')->delete();
-        });
-
-        return redirect()->route('admin.visitors.index')->with(
-            'status',
-            "Deleted {$deletedProfiles} visitor profiles, {$deletedSessions} sessions and {$deletedEvents} events. Client accounts, support tickets and admin access audit records were preserved."
-        );
-    }
 
     public function show(int $visitor)
     {
