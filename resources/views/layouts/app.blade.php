@@ -238,9 +238,6 @@ document.addEventListener('click', function (event) {
     }
 });
 </script>
-@if(auth()->user()->role !== 'admin')
-    @include('components.visitor-analytics-notice')
-@endif
 @stack('scripts')
 </body>
 </html>
