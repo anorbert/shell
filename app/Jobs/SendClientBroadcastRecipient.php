@@ -37,7 +37,7 @@ class SendClientBroadcastRecipient implements ShouldQueue
             ->select(
                 'client_broadcast_recipients.*', 'client_broadcast_campaigns.title',
                 'client_broadcast_campaigns.email_subject', 'client_broadcast_campaigns.message',
-                'client_broadcast_campaigns.created_by', 'users.name as client_name', 'users.email as client_email'
+                'users.email as client_email'
             )->first();
 
         if (! $recipient || ($recipient->status === 'sent'
@@ -75,8 +75,7 @@ class SendClientBroadcastRecipient implements ShouldQueue
 
         if (filled($recipient->client_email) && $recipient->email_status !== 'sent') {
             Mail::to($recipient->client_email)->send(new ClientBroadcastMail(
-                $recipient->email_subject, $recipient->message,
-                (string) (DB::table('users')->where('id', $recipient->created_by)->value('name') ?: 'SHELL Administration')
+                $recipient->email_subject, $recipient->message, 'PhantomTrades Support'
             ));
 
             DB::table('client_broadcast_recipients')->where('id', $this->recipientId)
