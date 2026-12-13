@@ -17,8 +17,6 @@ return [
 
     'company_name' => env('PHANTOMTRADES_COMPANY_NAME', 'PhantomTrades'),
 
-    'business_address' => env('PHANTOMTRADES_BUSINESS_ADDRESS', 'Kigali, Rwanda'),
-
     'support_email' => env('SUPPORT_INBOX_EMAIL', 'support@example.com'),
 
     /*
@@ -28,7 +26,7 @@ return [
     |
     | This value determines the "environment" your application is currently
     | running in. This may determine how you prefer to configure various
-    | services the application utilizes. Set this in your ".env" file.
+    | services the application utilizes. Set it in your ".env" file.
     |
     */
 
@@ -38,11 +36,6 @@ return [
     |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
-    |
-    | When your application is in debug mode, detailed error messages with
-    | stack traces will be shown on every error page. If disabled, a simple
-    | generic error page is shown.
-    |
     */
 
     'debug' => (bool) env('APP_DEBUG', false),
@@ -51,19 +44,9 @@ return [
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------
-    |
-    | This URL is used by the console to properly generate URLs when using
-    | Artisan commands. Set this to the public application URL.
-    |
     */
 
     'url' => env('APP_URL', 'https://phantomtrades.co'),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Application Timezone
-    |--------------------------------------------------------------------------
-    */
 
     'timezone' => 'UTC',
 
