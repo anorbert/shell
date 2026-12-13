@@ -22,7 +22,7 @@
         <div style="font-size:11px;color:#aab6c6;font-weight:700">DATA RETENTION &amp; CLEANUP</div>
         <div class="visitor-cleanup-note" style="margin-top:5px">
             {{ number_format($cleanupCounts['profiles']) }} profiles · {{ number_format($cleanupCounts['sessions']) }} sessions · {{ number_format($cleanupCounts['events']) }} events ({{ number_format($cleanupCounts['page_views']) }} page views).
-            Cleanup never deletes client accounts or support tickets.
+            Cleanup removes analytics sessions and events only. Visitor profiles and all client/business records are retained.
         </div>
     </div>
     <div class="visitor-cleanup">
@@ -30,11 +30,6 @@
             @csrf
             <input type="hidden" name="confirmation" value="">
             <button class="visitor-action" type="submit">Clear activity history</button>
-        </form>
-        <form method="POST" action="{{ route('admin.visitors.delete-all') }}" onsubmit="return confirmVisitorCleanup(event, 'DELETE ALL VISITOR DATA', 'Permanently delete every visitor profile, session and event? This cannot be undone.');">
-            @csrf
-            <input type="hidden" name="confirmation" value="">
-            <button class="visitor-action visitor-action-danger" type="submit">Delete all visitor history</button>
         </form>
     </div>
 </div>
