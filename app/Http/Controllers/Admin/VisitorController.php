@@ -110,7 +110,60 @@ class VisitorController extends Controller
             'suspected_bots' => DB::table('visitor_sessions')->where('traffic_type', 'suspected_bot')->where('started_at', '>=', $periodStart)->count(),
         ];
 
-        return view('admin.visitors.index', compact('visitors', 'stats', 'topSources', 'topLandingPages', 'topCountries'));
+        $cleanupCounts = [
+            'profiles' => DB::table('visitor_profiles')->count(),
+            'sessions' => DB::table('visitor_sessions')->count(),
+            'events' => DB::table('visitor_events')->count(),
+            'page_views' => DB::table('visitor_events')->where('event_name', 'page_view')->count(),
+        ];
+
+        return view('admin.visitors.index', compact('visitors', 'stats', 'topSources', 'topLandingPages', 'topCountries', 'cleanupCounts'));
+    }
+
+
+    public function clearActivity(Request $request)
+    {
+        $request->validate([
+            'confirmation' => ['required', 'in:CLEAR VISITOR ACTIVITY'],
+        ]);
+
+        $deletedEvents = 0;
+        $deletedSessions = 0;
+
+        DB::transaction(function () use (&$deletedEvents, &$deletedSessions) {
+            $deletedEvents = DB::table('visitor_events')->count();
+            $deletedSessions = DB::table('visitor_sessions')->count();
+
+            DB::table('visitor_events')->delete();
+            DB::table('visitor_sessions')->delete();
+        });
+
+        return redirect()->route('admin.visitors.index')->with(
+            'status',
+            "Visitor activity cleared: {$deletedEvents} events and {$deletedSessions} sessions deleted. Visitor profiles and admin access audit records were retained."
+        );
+    }
+
+    public function deleteAll(Request $request)
+    {
+        $request->validate([
+            'confirmation' => ['required', 'in:DELETE ALL VISITOR DATA'],
+        ]);
+
+        $deletedProfiles = DB::table('visitor_profiles')->count();
+        $deletedSessions = DB::table('visitor_sessions')->count();
+        $deletedEvents = DB::table('visitor_events')->count();
+
+        DB::transaction(function () {
+            // Session and event rows cascade from profiles. Support tickets are
+            // preserved and their visitor_profile_id is set to null by the FK.
+            DB::table('visitor_profiles')->delete();
+        });
+
+        return redirect()->route('admin.visitors.index')->with(
+            'status',
+            "Deleted {$deletedProfiles} visitor profiles, {$deletedSessions} sessions and {$deletedEvents} events. Client accounts, support tickets and admin access audit records were preserved."
+        );
     }
 
     public function show(int $visitor)
