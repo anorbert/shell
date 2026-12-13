@@ -15,25 +15,21 @@ class ClientAnnouncementController extends Controller
             ->join('users as admins', 'admins.id', '=', 'client_broadcast_campaigns.created_by')
             ->select('client_broadcast_campaigns.*', 'admins.name as admin_name')
             ->selectSub(function ($query): void {
-                $query->from('client_broadcast_recipients')
-                    ->selectRaw('COUNT(*)')
-                    ->whereColumn('campaign_id', 'client_broadcast_campaigns.id')
-                    ->where('status', 'sent');
+                $query->from('client_broadcast_recipients')->selectRaw('COUNT(*)')
+                    ->whereColumn('campaign_id', 'client_broadcast_campaigns.id')->where('in_app_status', 'sent');
             }, 'sent_count')
             ->selectSub(function ($query): void {
-                $query->from('client_broadcast_recipients')
-                    ->selectRaw('COUNT(*)')
-                    ->whereColumn('campaign_id', 'client_broadcast_campaigns.id')
-                    ->where('status', 'failed');
-            }, 'failed_count')
-            ->selectSub(function ($query): void {
-                $query->from('client_broadcast_recipients')
-                    ->selectRaw('COUNT(*)')
-                    ->whereColumn('campaign_id', 'client_broadcast_campaigns.id')
-                    ->where('email_status', 'sent');
+                $query->from('client_broadcast_recipients')->selectRaw('COUNT(*)')
+                    ->whereColumn('campaign_id', 'client_broadcast_campaigns.id')->where('email_status', 'sent');
             }, 'email_sent_count')
-            ->latest('client_broadcast_campaigns.created_at')
-            ->paginate(15);
+            ->selectSub(function ($query): void {
+                $query->from('client_broadcast_recipients')->selectRaw('COUNT(*)')
+                    ->whereColumn('campaign_id', 'client_broadcast_campaigns.id')
+                    ->where(function ($recipient): void {
+                        $recipient->where('in_app_status', 'failed')->orWhere('email_status', 'failed');
+                    });
+            }, 'failed_count')
+            ->latest('client_broadcast_campaigns.created_at')->paginate(15);
 
         $clientCount = DB::table('users')->where('role', 'client')->count();
         $emailCount = DB::table('users')->where('role', 'client')->whereNotNull('email')->where('email', '<>', '')->count();
@@ -52,25 +48,19 @@ class ClientAnnouncementController extends Controller
 
         $campaignId = DB::transaction(function () use ($request, $data): int {
             $campaignId = DB::table('client_broadcast_campaigns')->insertGetId([
-                'created_by' => $request->user()->id,
-                'title' => $data['title'],
-                'email_subject' => $data['email_subject'],
-                'message' => $data['message'],
-                'status' => 'queued',
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_by' => $request->user()->id, 'title' => $data['title'],
+                'email_subject' => $data['email_subject'], 'message' => $data['message'],
+                'status' => 'queued', 'created_at' => now(), 'updated_at' => now(),
             ]);
 
             DB::table('users')->where('role', 'client')->orderBy('id')->chunk(500, function ($clients) use ($campaignId): void {
                 $rows = [];
                 foreach ($clients as $client) {
                     $rows[] = [
-                        'campaign_id' => $campaignId,
-                        'user_id' => $client->id,
-                        'status' => 'pending',
+                        'campaign_id' => $campaignId, 'user_id' => $client->id,
+                        'status' => 'pending', 'in_app_status' => 'pending',
                         'email_status' => filled($client->email) ? 'pending' : 'skipped',
-                        'created_at' => now(),
-                        'updated_at' => now(),
+                        'created_at' => now(), 'updated_at' => now(),
                     ];
                 }
                 if ($rows) {
@@ -81,23 +71,35 @@ class ClientAnnouncementController extends Controller
             $recipientCount = DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)->count();
             DB::table('client_broadcast_campaigns')->where('id', $campaignId)->update([
                 'recipient_count' => $recipientCount,
+                'status' => $recipientCount > 0 ? 'queued' : 'sent',
+                'started_at' => $recipientCount === 0 ? now() : null,
+                'completed_at' => $recipientCount === 0 ? now() : null,
                 'updated_at' => now(),
             ]);
 
             return $campaignId;
         }, 3);
 
-        DB::table('client_broadcast_recipients')
-            ->where('campaign_id', $campaignId)
-            ->orderBy('id')
-            ->select('id')
-            ->chunkById(200, function ($recipients): void {
-                foreach ($recipients as $recipient) {
-                    SendClientBroadcastRecipient::dispatch((int) $recipient->id)->afterCommit();
-                }
-            });
+        try {
+            DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)
+                ->orderBy('id')->select('id')->chunkById(200, function ($recipients): void {
+                    foreach ($recipients as $recipient) {
+                        SendClientBroadcastRecipient::dispatch((int) $recipient->id);
+                    }
+                });
+        } catch (\Throwable $exception) {
+            report($exception);
+            DB::table('client_broadcast_campaigns')->where('id', $campaignId)->update([
+                'status' => 'dispatch_failed', 'updated_at' => now(),
+            ]);
+
+            return redirect()->route('admin.announcements.index')
+                ->withErrors(['campaign' => 'The campaign was saved, but delivery could not be started. Contact the system administrator before submitting it again.']);
+        }
+
+        $recipientCount = DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)->count();
 
         return redirect()->route('admin.announcements.index')
-            ->with('status', 'Announcement queued for '.number_format(DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)->count()).' client accounts. Email delivery depends on the configured mail service and queue worker.');
+            ->with('status', 'Announcement accepted for automatic delivery to '.number_format($recipientCount).' client accounts. Progress updates as the background worker processes each recipient.');
     }
 }
