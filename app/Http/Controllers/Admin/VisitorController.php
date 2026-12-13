@@ -19,6 +19,7 @@ class VisitorController extends Controller
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('device_type'), 'last_device')
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('traffic_type'), 'last_traffic')
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->selectRaw('COALESCE(utm_source, referrer_domain)'), 'last_source')
+            ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderBy('started_at')->limit(1)->selectRaw('COALESCE(utm_source, referrer_domain)'), 'first_source')
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('city'), 'last_city')
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('region'), 'last_region')
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->orderByDesc('started_at')->limit(1)->select('country_code'), 'last_country_code');
@@ -95,6 +96,7 @@ class VisitorController extends Controller
                     $q->selectRaw('1')->from('visitor_sessions as vs')
                         ->whereColumn('vs.visitor_profile_id', 'vp.id')
                         ->where('vs.started_at', '>=', now()->subDays(30))
+                        ->where('vs.traffic_type', 'human_candidate')
                         ->groupBy('vs.visitor_profile_id')
                         ->havingRaw('COUNT(*) > 1');
                 })->count(),
