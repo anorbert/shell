@@ -17,7 +17,7 @@ return [
 
     'company_name' => env('PHANTOMTRADES_COMPANY_NAME', 'PhantomTrades'),
 
-    'support_email' => env('SUPPORT_INBOX_EMAIL', 'support@example.com'),
+    'support_email' => env('SUPPORT_INBOX_EMAIL', 'support@phantomtrades.co'),
 
     /*
     |--------------------------------------------------------------------------
