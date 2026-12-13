@@ -65,19 +65,14 @@
                                 <span style="padding:0 8px;color:#b4bdc9;">|</span>
                                 <a href="mailto:{{ config('app.support_email') }}" style="color:#8a672d;text-decoration:none;font-weight:700;">Contact support</a>
                             </p>
-                            <div style="height:1px;background:#e0e5eb;margin:17px 0;"></div>
-                            <p style="margin:0;color:#788395;font-size:10px;line-height:1.7;">
-                                <strong style="color:#4c5869;">{{ config('app.company_name') }}</strong><br>
-                                {{ config('app.business_address') }}
-                            </p>
-                            <p style="margin:13px 0 0;color:#9aa3af;font-size:10px;line-height:1.6;">
+                            <p style="margin:17px 0 0;color:#9aa3af;font-size:10px;line-height:1.6;">
                                 This is an account communication from PhantomTrades. Please do not reply directly to this automated email. Use the support contact above if you need help.
                             </p>
                         </td>
                     </tr>
                 </table>
                 <p style="margin:17px 0 0;color:#9aa3af;font-size:10px;line-height:1.5;text-align:center;">
-                    &copy; {{ date('Y') }} {{ config('app.company_name') }}. All rights reserved.
+                    &copy; {{ date('Y') }} PhantomTrades. All rights reserved.
                 </p>
             </td>
         </tr>
