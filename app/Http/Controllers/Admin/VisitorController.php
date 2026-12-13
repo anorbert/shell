@@ -11,7 +11,6 @@ class VisitorController extends Controller
     public function index(Request $request)
     {
         $query = DB::table('visitor_profiles as vp')
-            ->whereNotNull('vp.consented_at')
             ->leftJoin('users as u', 'u.id', '=', 'vp.user_id')
             ->select('vp.*', 'u.name as client_name', 'u.email as client_email')
             ->selectSub(fn ($q) => $q->from('visitor_sessions')->whereColumn('visitor_profile_id', 'vp.id')->selectRaw('count(*)'), 'session_count')
@@ -53,7 +52,6 @@ class VisitorController extends Controller
         $today = now()->startOfDay();
         $periodStart = now()->subDays(30);
         $eligibleVisitors30d = DB::table('visitor_profiles as vp')
-            ->whereNotNull('vp.consented_at')
             ->where('vp.first_seen_at', '>=', $periodStart)
             ->whereExists(function ($q) use ($periodStart) {
                 $q->selectRaw('1')->from('visitor_sessions as vs')
@@ -88,11 +86,10 @@ class VisitorController extends Controller
             ->where('traffic_type', 'human_candidate')
             ->groupBy('label')->orderByDesc('visitors')->limit(6)->get();
         $stats = [
-            'total' => DB::table('visitor_profiles')->whereNotNull('consented_at')->count(),
-            'today' => DB::table('visitor_profiles')->whereNotNull('consented_at')->where('first_seen_at', '>=', $today)->count(),
+            'total' => DB::table('visitor_profiles')->count(),
+            'today' => DB::table('visitor_profiles')->where('first_seen_at', '>=', $today)->count(),
             'returning' => DB::table('visitor_profiles as vp')
-                ->whereNotNull('vp.consented_at')
-                ->whereExists(function ($q) {
+                    ->whereExists(function ($q) {
                     $q->selectRaw('1')->from('visitor_sessions as vs')
                         ->whereColumn('vs.visitor_profile_id', 'vp.id')
                         ->where('vs.started_at', '>=', now()->subDays(30))
@@ -100,7 +97,7 @@ class VisitorController extends Controller
                         ->groupBy('vs.visitor_profile_id')
                         ->havingRaw('COUNT(*) > 1');
                 })->count(),
-            'registered' => DB::table('visitor_profiles')->whereNotNull('consented_at')->whereNotNull('user_id')->count(),
+            'registered' => DB::table('visitor_profiles')->whereNotNull('user_id')->count(),
             'page_views' => DB::table('visitor_events')->where('event_name', 'page_view')->where('occurred_at', '>=', $today)->count(),
             'eligible_30d' => $eligibleVisitors30d,
             'registrations_30d' => $completedRegistrations30d,
@@ -150,7 +147,6 @@ class VisitorController extends Controller
         $profile = DB::table('visitor_profiles as vp')
             ->leftJoin('users as u', 'u.id', '=', 'vp.user_id')
             ->where('vp.id', $visitor)
-            ->whereNotNull('vp.consented_at')
             ->select('vp.*', 'u.name as client_name', 'u.email as client_email')
             ->first();
         abort_unless($profile, 404);
