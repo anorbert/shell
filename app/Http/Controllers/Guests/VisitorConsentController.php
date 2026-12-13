@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Http\Controllers\Guests;
+namespace App\\Http\\Controllers\\Guests;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\DB;
+use App\\Http\\Controllers\\Controller;
+use Illuminate\\Http\\Request;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Support\\Str;
+use Illuminate\\Support\\Facades\\DB;
 
 class VisitorConsentController extends Controller
 {
@@ -14,9 +14,13 @@ class VisitorConsentController extends Controller
     {
         $data = $request->validate(['choice' => ['required', 'in:accepted,rejected']]);
         $accepted = $data['choice'] === 'accepted';
-        $visitorId = $accepted ? ($request->cookie('shell_visitor_id') ?: (string) Str::uuid()) : '';
+        $visitorId = (string) $request->cookie('shell_visitor_id', '');
 
         if ($accepted) {
+            if (!Str::isUuid($visitorId)) {
+                $visitorId = (string) Str::uuid();
+            }
+
             $existing = DB::table('visitor_profiles')->where('visitor_key', $visitorId)->first();
             if (!$existing) {
                 DB::table('visitor_profiles')->insert([
@@ -36,11 +40,10 @@ class VisitorConsentController extends Controller
                     'updated_at' => now(),
                 ]);
             }
-        }
-
-        if (!$accepted && $request->cookie('shell_visitor_id')) {
-            $existingId = DB::table('visitor_profiles')->where('visitor_key', $request->cookie('shell_visitor_id'))->value('id');
-            if ($existingId) DB::table('visitor_profiles')->where('id', $existingId)->delete();
+        } elseif (Str::isUuid($visitorId)) {
+            // Withdrawal removes the browser's linked analytics history. Support tickets
+            // survive because their visitor-profile foreign key is configured nullOnDelete.
+            DB::table('visitor_profiles')->where('visitor_key', $visitorId)->delete();
         }
 
         $response = response()->json(['saved' => true, 'choice' => $data['choice']]);
