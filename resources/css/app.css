@@ -1384,3 +1384,79 @@ input,select,textarea{accent-color:var(--gold)}
     gap: 18px;
   }
 }
+
+
+/* Public landing risk warning: balanced, readable layout on narrow screens. */
+@media (max-width: 760px) {
+  .shell-home > .shell-risk-section {
+    box-sizing: border-box;
+    width: calc(100% - 32px);
+    max-width: 100%;
+    margin: 0 auto 28px;
+    padding: 20px 18px;
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 12px;
+    row-gap: 0;
+    border-radius: 10px;
+  }
+
+  .shell-home > .shell-risk-section .shell-risk-icon {
+    width: 28px;
+    height: 28px;
+    margin-top: 1px;
+    font-size: 14px;
+  }
+
+  .shell-home > .shell-risk-section > div:last-child {
+    min-width: 0;
+  }
+
+  .shell-home > .shell-risk-section .eyebrow {
+    display: block;
+    font-size: 8px;
+    line-height: 1.5;
+    letter-spacing: .12em;
+    overflow-wrap: anywhere;
+  }
+
+  .shell-home > .shell-risk-section h2 {
+    margin: 9px 0 10px;
+    font-size: clamp(15px, 4.2vw, 18px);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .shell-home > .shell-risk-section p {
+    margin: 0;
+    max-width: none;
+    font-size: 11px;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 380px) {
+  .shell-home > .shell-risk-section {
+    width: calc(100% - 24px);
+    grid-template-columns: 26px minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 17px 14px;
+  }
+
+  .shell-home > .shell-risk-section .shell-risk-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .shell-home > .shell-risk-section .eyebrow {
+    font-size: 7px;
+    letter-spacing: .1em;
+  }
+
+  .shell-home > .shell-risk-section p {
+    font-size: 10px;
+    line-height: 1.7;
+  }
+}
