@@ -51,7 +51,7 @@ A campaign moves from QUEUED to SENDING when the first recipient job starts, the
 
 With QUEUE_CONNECTION=database, run this in a separate terminal while testing announcements:
 
-    php artisan queue:work database --queue=default --sleep=1 --tries=3 --timeout=120
+    php artisan queue:work database --queue=default --sleep=1 --tries=3 --timeout=60
 
 This local command is not a production substitute for Supervisor.
 
