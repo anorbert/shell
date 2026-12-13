@@ -32,7 +32,7 @@ class ClientAnnouncementController extends Controller
             ->latest('client_broadcast_campaigns.created_at')->paginate(15);
 
         $clientCount = DB::table('users')->where('role', 'client')->count();
-        $emailCount = DB::table('users')->where('role', 'client')->whereNotNull('email')->where('email', '<>', '')->count();
+        $emailCount = DB::table('users')->where('role', 'client')->whereNotNull('email_verified_at')->whereNotNull('email')->where('email', '<>', '')->count();
 
         return view('admin.announcements.index', compact('campaigns', 'clientCount', 'emailCount'));
     }
@@ -60,7 +60,7 @@ class ClientAnnouncementController extends Controller
                         $rows[] = [
                             'campaign_id' => $campaignId, 'user_id' => $client->id,
                             'status' => 'pending', 'in_app_status' => 'pending',
-                            'email_status' => filled($client->email) ? 'pending' : 'skipped',
+                            'email_status' => filled($client->email) && $client->email_verified_at !== null ? 'pending' : 'skipped',
                             'created_at' => now(), 'updated_at' => now(),
                         ];
                     }
