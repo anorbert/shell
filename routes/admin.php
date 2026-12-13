@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ClientAnnouncementController;
 use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\InvestmentController;
@@ -17,7 +18,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::post('/controls/{control}', [PlatformControlController::class, 'update'])->whereIn('control', ['demo_trading', 'real_trading', 'deposits', 'withdrawals', 'investment_applications'])->middleware('throttle:10,1')->name('controls.update');
     Route::get('/visitors', [VisitorController::class, 'index'])->name('visitors.index');
     Route::get('/visitors/{visitor}', [VisitorController::class, 'show'])->whereNumber('visitor')->name('visitors.show');
-    Route::get('/announcements', [ClientAnnouncementController::class, 'index'])->name('announcements.index');\n    Route::post('/announcements', [ClientAnnouncementController::class, 'store'])->middleware('throttle:3,10')->name('announcements.store');\n    Route::get('/clients', [ClientController::class, 'index'])->name('clients');
+    Route::get('/announcements', [ClientAnnouncementController::class, 'index'])->name('announcements.index');\n    Route::post('/announcements', [ClientAnnouncementController::class, 'store'])->middleware('throttle:3,10')->name('announcements.store');\n    Route::get('/announcements', [ClientAnnouncementController::class, 'index'])->name('announcements.index');
+    Route::post('/announcements', [ClientAnnouncementController::class, 'store'])->middleware('throttle:3,10')->name('announcements.store');
+    Route::get('/clients', [ClientController::class, 'index'])->name('clients');
     Route::get('/clients/{client}/wallets/{account}/statement', [ClientController::class, 'walletStatement'])->whereNumber('client')->whereNumber('account')->name('clients.wallets.statement');
     Route::post('/clients/{client}/trading-controls', [ClientController::class, 'updateTradingControls'])->whereNumber('client')->middleware('throttle:10,1')->name('clients.trading-controls');
     Route::post('/clients/{client}/verify-email', [ClientController::class, 'verifyEmail'])->whereNumber('client')->name('clients.verify-email');
