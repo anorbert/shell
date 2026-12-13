@@ -17,6 +17,7 @@ class SendClientBroadcastRecipient implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+    public int $timeout = 120;
 
     public function __construct(public int $recipientId)
     {
@@ -34,67 +35,60 @@ class SendClientBroadcastRecipient implements ShouldQueue
             ->join('users', 'users.id', '=', 'client_broadcast_recipients.user_id')
             ->where('client_broadcast_recipients.id', $this->recipientId)
             ->select(
-                'client_broadcast_recipients.*',
-                'client_broadcast_campaigns.title',
-                'client_broadcast_campaigns.email_subject',
-                'client_broadcast_campaigns.message',
-                'client_broadcast_campaigns.created_by',
-                'users.name as client_name',
-                'users.email as client_email'
+                'client_broadcast_recipients.*', 'client_broadcast_campaigns.title',
+                'client_broadcast_campaigns.email_subject', 'client_broadcast_campaigns.message',
+                'client_broadcast_campaigns.created_by', 'users.name as client_name', 'users.email as client_email'
             )->first();
 
-        if (!$recipient || $recipient->status === 'sent') {
+        if (! $recipient || $recipient->status === 'sent') {
             return;
         }
 
-        DB::table('client_broadcast_campaigns')
-            ->where('id', $recipient->campaign_id)
-            ->whereNull('started_at')
-            ->update(['started_at' => now(), 'status' => 'sending', 'updated_at' => now()]);
+        DB::table('client_broadcast_campaigns')->where('id', $recipient->campaign_id)
+            ->whereNull('started_at')->update([
+                'started_at' => now(), 'status' => 'sending', 'updated_at' => now(),
+            ]);
 
-        // In-app delivery is idempotent. Email delivery is attempted independently so an
-        // existing in-app notification never prevents an email retry.
-        DB::table('user_notifications')->insertOrIgnore([
-            'user_id' => $recipient->user_id,
-            'event_key' => 'client-broadcast:'.$recipient->campaign_id,
-            'type' => 'announcement',
-            'title' => $recipient->title,
-            'body' => $recipient->message,
-            'data' => json_encode(['campaign_id' => $recipient->campaign_id], JSON_THROW_ON_ERROR),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        if ($recipient->in_app_status !== 'sent') {
+            DB::table('user_notifications')->insertOrIgnore([
+                'user_id' => $recipient->user_id,
+                // event_key is globally unique: include the recipient ID.
+                'event_key' => 'client-broadcast:'.$recipient->campaign_id.':'.$recipient->user_id,
+                'type' => 'announcement', 'title' => $recipient->title, 'body' => $recipient->message,
+                'data' => json_encode(['campaign_id' => $recipient->campaign_id], JSON_THROW_ON_ERROR),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
 
-        $emailStatus = $recipient->email_status === 'sent' ? 'sent' : 'skipped';
-        if (filled($recipient->client_email) && $recipient->email_status !== 'sent') {
-            Mail::to($recipient->client_email)->send(new ClientBroadcastMail(
-                $recipient->email_subject,
-                $recipient->message,
-                (string) (DB::table('users')->where('id', $recipient->created_by)->value('name') ?: 'SHELL Administration')
-            ));
-            $emailStatus = 'sent';
+            DB::table('client_broadcast_recipients')->where('id', $this->recipientId)
+                ->update(['in_app_status' => 'sent', 'updated_at' => now()]);
         }
 
-        DB::table('client_broadcast_recipients')->where('id', $this->recipientId)->update([
-            'status' => 'sent',
-            'email_status' => $emailStatus,
-            'failure_reason' => null,
-            'processed_at' => now(),
-            'updated_at' => now(),
-        ]);
+        if (filled($recipient->client_email) && $recipient->email_status !== 'sent') {
+            Mail::to($recipient->client_email)->send(new ClientBroadcastMail(
+                $recipient->email_subject, $recipient->message,
+                (string) (DB::table('users')->where('id', $recipient->created_by)->value('name') ?: 'SHELL Administration')
+            ));
 
-        $this->refreshCampaignStatus((int) $recipient->campaign_id);
+            DB::table('client_broadcast_recipients')->where('id', $this->recipientId)
+                ->update(['email_status' => 'sent', 'updated_at' => now()]);
+        } elseif (! filled($recipient->client_email) && $recipient->email_status !== 'skipped') {
+            DB::table('client_broadcast_recipients')->where('id', $this->recipientId)
+                ->update(['email_status' => 'skipped', 'updated_at' => now()]);
+        }
+
+        $this->refreshRecipientStatus((int) $recipient->campaign_id);
     }
 
     public function failed(Throwable $exception): void
     {
         $campaignId = DB::table('client_broadcast_recipients')->where('id', $this->recipientId)->value('campaign_id');
+
         DB::table('client_broadcast_recipients')->where('id', $this->recipientId)->update([
+            'in_app_status' => DB::raw("CASE WHEN in_app_status = 'sent' THEN 'sent' ELSE 'failed' END"),
+            'email_status' => DB::raw("CASE WHEN email_status IN ('sent', 'skipped') THEN email_status ELSE 'failed' END"),
             'status' => 'failed',
-            'email_status' => 'failed',
             'failure_reason' => mb_substr($exception->getMessage(), 0, 4000),
-            'processed_at' => now(),
-            'updated_at' => now(),
+            'processed_at' => now(), 'updated_at' => now(),
         ]);
 
         if ($campaignId) {
@@ -102,22 +96,39 @@ class SendClientBroadcastRecipient implements ShouldQueue
         }
     }
 
+    private function refreshRecipientStatus(int $campaignId): void
+    {
+        $recipient = DB::table('client_broadcast_recipients')->where('id', $this->recipientId)->first();
+        if (! $recipient) {
+            return;
+        }
+
+        $complete = $recipient->in_app_status === 'sent'
+            && in_array($recipient->email_status, ['sent', 'skipped'], true);
+
+        DB::table('client_broadcast_recipients')->where('id', $this->recipientId)->update([
+            'status' => $complete ? 'sent' : 'pending',
+            'failure_reason' => null, 'processed_at' => $complete ? now() : null, 'updated_at' => now(),
+        ]);
+
+        $this->refreshCampaignStatus($campaignId);
+    }
+
     private function refreshCampaignStatus(int $campaignId): void
     {
-        $counts = DB::table('client_broadcast_recipients')
-            ->where('campaign_id', $campaignId)
+        $counts = DB::table('client_broadcast_recipients')->where('campaign_id', $campaignId)
             ->selectRaw("SUM(status = 'pending') as pending_count")
-            ->selectRaw("SUM(status = 'failed') as failed_count")
-            ->first();
+            ->selectRaw("SUM(status = 'failed') as failed_count")->first();
 
         if ((int) ($counts->pending_count ?? 0) > 0) {
+            DB::table('client_broadcast_campaigns')->where('id', $campaignId)
+                ->update(['status' => 'sending', 'updated_at' => now()]);
             return;
         }
 
         DB::table('client_broadcast_campaigns')->where('id', $campaignId)->update([
             'status' => (int) ($counts->failed_count ?? 0) > 0 ? 'completed_with_errors' : 'sent',
-            'completed_at' => now(),
-            'updated_at' => now(),
+            'completed_at' => now(), 'updated_at' => now(),
         ]);
     }
 }
