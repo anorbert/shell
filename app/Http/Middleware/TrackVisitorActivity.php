@@ -17,7 +17,7 @@ class TrackVisitorActivity
         $trackableResponse = $request->isMethod('GET')
             && !$request->is('admin/*')
             && !$request->expectsJson()
-            && $request->cookie('shell_analytics_consent') !== 'rejected'
+            && $request->cookie('shell_analytics_consent') === 'accepted'
             && $response->isSuccessful()
             && str_contains((string) $response->headers->get('Content-Type'), 'text/html');
 
