@@ -88,7 +88,7 @@
         <div class="broadcast-hero-copy">
             <span class="broadcast-kicker">Client communications</span>
             <h2>Reach your clients in one place.</h2>
-            <p>Create a single announcement and deliver it through the in-app notification centre and email. Review the audience size before you queue the campaign, then track delivery from the history below.</p>
+            <p>Create a single announcement and deliver it through the in-app notification centre and email. Review the audience size before you queue the campaign, then track each delivery channel from the history below.</p>
         </div>
         <div class="broadcast-hero-tag" aria-hidden="true">✉</div>
     </header>
@@ -96,7 +96,7 @@
     @if(session('status'))
         <div class="broadcast-alert" role="status">
             <span aria-hidden="true">✓</span>
-            <div><strong>Campaign queued</strong>{{ session('status') }}</div>
+            <div><strong>Campaign accepted</strong>{{ session('status') }}</div>
         </div>
     @endif
 
@@ -166,9 +166,9 @@
                 @error('confirm_send')<span class="field-error">{{ $message }}</span>@enderror
 
                 <div class="broadcast-actions">
-                    <span class="broadcast-actions-note">The campaign is processed in the background. Email delivery depends on the mail service and queue worker being active.</span>
+                    <span class="broadcast-actions-note">Delivery starts automatically in the background. The server queue worker must be running; email also requires valid SMTP settings.</span>
                     <button class="broadcast-submit" type="submit" onclick="return confirm('Queue this announcement for all client accounts? This action cannot be recalled once delivery begins.')">
-                        <span aria-hidden="true">➤</span> Queue announcement
+                        <span aria-hidden="true">➤</span> Send announcement
                     </button>
                 </div>
             </form>
@@ -176,7 +176,7 @@
 
         <aside class="broadcast-side">
             <div class="broadcast-side-inner">
-                <h4>How delivery works</h4>
+                <h4>Automatic delivery</h4>
                 <div class="broadcast-channel">
                     <div class="broadcast-channel-icon" aria-hidden="true">▣</div>
                     <div><strong>In-system notification</strong><span>Every client account receives the announcement in the app.</span></div>
@@ -187,7 +187,7 @@
                 </div>
                 <div class="broadcast-channel">
                     <div class="broadcast-channel-icon" aria-hidden="true">↻</div>
-                    <div><strong>Background processing</strong><span>Delivery runs through queued jobs with retry handling.</span></div>
+                    <div><strong>Automatic processing</strong><span>The server processes each recipient automatically and retries temporary failures.</span></div>
                 </div>
                 <div class="broadcast-side-note"><strong>Before sending:</strong> Confirm the message is accurate and appropriate for every client. This tool currently targets all accounts with the client role.</div>
             </div>
@@ -199,7 +199,7 @@
             <div>
                 <span class="broadcast-history-label">Campaign records</span>
                 <h3>Delivery history</h3>
-                <p>Track in-app and email delivery as the queue processes recipients.</p>
+                <p>Track in-app and email delivery independently while the background worker processes recipients.</p>
             </div>
         </div>
 
