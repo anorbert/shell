@@ -221,7 +221,7 @@ class VisitorTrackingService
     {
         foreach (['gclid', 'gbraid', 'wbraid', 'fbclid', 'msclkid', 'ttclid'] as $key) {
             $value = $this->queryValue($request, $key);
-            if ($value !== null) return $key.':'.$value;
+            if ($value !== null) return substr($key.':'.$value, 0, 190);
         }
 
         return null;
