@@ -37,7 +37,7 @@ class SendClientBroadcastRecipient implements ShouldQueue
             ->select(
                 'client_broadcast_recipients.*', 'client_broadcast_campaigns.title',
                 'client_broadcast_campaigns.email_subject', 'client_broadcast_campaigns.message',
-                'users.email as client_email'
+                'users.email as client_email', 'users.email_verified_at'
             )->first();
 
         if (! $recipient || ($recipient->status === 'sent'
@@ -73,14 +73,14 @@ class SendClientBroadcastRecipient implements ShouldQueue
                 ->update(['in_app_status' => 'sent', 'updated_at' => now()]);
         }
 
-        if (filled($recipient->client_email) && $recipient->email_status !== 'sent') {
+        if (filled($recipient->client_email) && $recipient->email_verified_at !== null && $recipient->email_status !== 'sent') {
             Mail::to($recipient->client_email)->send(new ClientBroadcastMail(
                 $recipient->email_subject, $recipient->message, 'PhantomTrades Support'
             ));
 
             DB::table('client_broadcast_recipients')->where('id', $this->recipientId)
                 ->update(['email_status' => 'sent', 'updated_at' => now()]);
-        } elseif (! filled($recipient->client_email) && $recipient->email_status !== 'skipped') {
+        } elseif ((! filled($recipient->client_email) || $recipient->email_verified_at === null) && $recipient->email_status !== 'skipped') {
             DB::table('client_broadcast_recipients')->where('id', $this->recipientId)
                 ->update(['email_status' => 'skipped', 'updated_at' => now()]);
         }
