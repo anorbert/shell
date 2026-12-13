@@ -56,7 +56,7 @@
         });
     })();
     </script>
-    @include('components.visitor-analytics-notice')
+
     @stack('scripts')
 </body>
 </html>
