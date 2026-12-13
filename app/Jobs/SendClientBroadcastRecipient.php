@@ -20,7 +20,6 @@ class SendClientBroadcastRecipient implements ShouldQueue
 
     public function __construct(public int $recipientId)
     {
-        $this->onQueue('emails');
     }
 
     public function backoff(): array
