@@ -12,7 +12,7 @@ Set these values in the production .env. Use real values from your SMTP provider
     MAIL_PORT=587
     MAIL_USERNAME=your-smtp-username
     MAIL_PASSWORD=your-smtp-password
-    MAIL_ENCRYPTION=tls
+    MAIL_SCHEME=smtp
     MAIL_FROM_ADDRESS=verified-sender@example.com
     MAIL_FROM_NAME="SHELL Financial Terminal"
 
