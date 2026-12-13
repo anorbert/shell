@@ -4,8 +4,40 @@
 @section('heading','Visitor management')
 @section('content')
 <style>
-.visitor-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:18px}.visitor-stat,.visitor-panel{background:#111d2d;border:1px solid #ffffff12;border-radius:13px;padding:17px}.visitor-stat small{display:block;color:#8797aa;font-size:10px;text-transform:uppercase;letter-spacing:.1em}.visitor-stat strong{display:block;color:#f1d69b;font-size:25px;margin-top:8px;font-variant-numeric:tabular-nums}.visitor-filter{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0}.visitor-filter label{display:grid;gap:5px;color:#aab6c6;font-size:11px}.visitor-filter input,.visitor-filter select{background:#0c1726;color:#edf2f8;border:1px solid #ffffff20;border-radius:8px;padding:10px;min-height:39px}.visitor-table{width:100%;border-collapse:collapse}.visitor-table th,.visitor-table td{padding:13px 10px;border-bottom:1px solid #ffffff10;text-align:left;font-size:12px}.visitor-table th{color:#8191a5;font-size:9px;letter-spacing:.12em}.visitor-table td small{display:block;color:#8291a5;margin-top:4px}.visitor-link{color:#e2c17e;text-decoration:none;font-weight:700}.visitor-muted{color:#8d9bad}@media(max-width:900px){.visitor-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.visitor-insights-grid{grid-template-columns:1fr!important}.visitor-table-wrap{overflow:auto}}
+.visitor-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:18px}.visitor-stat,.visitor-panel{background:#111d2d;border:1px solid #ffffff12;border-radius:13px;padding:17px}.visitor-stat small{display:block;color:#8797aa;font-size:10px;text-transform:uppercase;letter-spacing:.1em}.visitor-stat strong{display:block;color:#f1d69b;font-size:25px;margin-top:8px;font-variant-numeric:tabular-nums}.visitor-filter{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0}.visitor-filter label{display:grid;gap:5px;color:#aab6c6;font-size:11px}.visitor-filter input,.visitor-filter select{background:#0c1726;color:#edf2f8;border:1px solid #ffffff20;border-radius:8px;padding:10px;min-height:39px}.visitor-table{width:100%;border-collapse:collapse}.visitor-table th,.visitor-table td{padding:13px 10px;border-bottom:1px solid #ffffff10;text-align:left;font-size:12px}.visitor-table th{color:#8191a5;font-size:9px;letter-spacing:.12em}.visitor-table td small{display:block;color:#8291a5;margin-top:4px}.visitor-link{color:#e2c17e;text-decoration:none;font-weight:700}.visitor-muted{color:#8d9bad}
+.visitor-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px}
+.visitor-cleanup{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.visitor-cleanup form{margin:0}
+.visitor-action{border:1px solid #ffffff25;border-radius:8px;padding:10px 13px;background:#17263a;color:#e8edf5;font-size:11px;font-weight:700;cursor:pointer}
+.visitor-action-danger{background:#421d27;border-color:#a94a5c;color:#ffdce2}
+.visitor-cleanup-note{font-size:10px;color:#8998aa;max-width:480px}
+.visitor-flash{padding:12px 15px;border:1px solid #3c8b6a66;background:#15352b;color:#b9f0d2;border-radius:9px;margin-bottom:14px;font-size:12px}
+@media(max-width:600px){.visitor-toolbar{align-items:flex-start}.visitor-cleanup{width:100%}.visitor-cleanup form,.visitor-action{width:100%}}@media(max-width:900px){.visitor-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.visitor-insights-grid{grid-template-columns:1fr!important}.visitor-table-wrap{overflow:auto}}
 </style>
+@if(session('status'))
+<div class="visitor-flash" role="status">{{ session('status') }}</div>
+@endif
+<div class="visitor-toolbar">
+    <div>
+        <div style="font-size:11px;color:#aab6c6;font-weight:700">DATA RETENTION &amp; CLEANUP</div>
+        <div class="visitor-cleanup-note" style="margin-top:5px">
+            {{ number_format($cleanupCounts['profiles']) }} profiles · {{ number_format($cleanupCounts['sessions']) }} sessions · {{ number_format($cleanupCounts['events']) }} events ({{ number_format($cleanupCounts['page_views']) }} page views).
+            Cleanup never deletes client accounts or support tickets.
+        </div>
+    </div>
+    <div class="visitor-cleanup">
+        <form method="POST" action="{{ route('admin.visitors.clear-activity') }}" onsubmit="return confirmVisitorCleanup(event, 'CLEAR VISITOR ACTIVITY', 'Clear all saved sessions and visitor events? Visitor profiles will remain in the directory.');">
+            @csrf
+            <input type="hidden" name="confirmation" value="">
+            <button class="visitor-action" type="submit">Clear activity history</button>
+        </form>
+        <form method="POST" action="{{ route('admin.visitors.delete-all') }}" onsubmit="return confirmVisitorCleanup(event, 'DELETE ALL VISITOR DATA', 'Permanently delete every visitor profile, session and event? This cannot be undone.');">
+            @csrf
+            <input type="hidden" name="confirmation" value="">
+            <button class="visitor-action visitor-action-danger" type="submit">Delete all visitor history</button>
+        </form>
+    </div>
+</div>
 <div class="visitor-stats">
 @foreach([['Consented visitor profiles',$stats['total'],0],['New today',$stats['today'],0],['Returning · 30 days',$stats['returning'],0],['Linked accounts',$stats['registered'],0],['Page views today',$stats['page_views'],0],['Signup conversion · 30 days',$stats['conversion_rate'],1]] as $item)
 <div class="visitor-stat"><small>{{ $item[0] }}</small><strong>{{ number_format((float) ($item[1] ?? 0), $item[2], '.', ',') }}{{ $item[2] ? '%' : '' }}</strong></div>
@@ -44,4 +76,19 @@
     </tbody></table></div>
     <div class="pagination-wrap">{{ $visitors->links() }}</div>
 </section>
+<script>
+function confirmVisitorCleanup(event, requiredPhrase, message) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!window.confirm(message)) return false;
+    const typed = window.prompt('Type exactly: ' + requiredPhrase);
+    if (typed !== requiredPhrase) {
+        window.alert('Confirmation did not match. Nothing was deleted.');
+        return false;
+    }
+    form.querySelector('input[name="confirmation"]').value = typed;
+    form.submit();
+    return false;
+}
+</script>
 @endsection
