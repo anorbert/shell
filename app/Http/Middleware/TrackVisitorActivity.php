@@ -33,9 +33,10 @@ class TrackVisitorActivity
 
             app(VisitorTrackingService::class)->recordPageView($request);
 
-            if ($isNewVisitor) {
-                $response->headers->setCookie(cookie('shell_visitor_id', $visitorKey, 0, '/', null, $request->isSecure(), true, false, 'Lax'));
-            }
+            // Always replace any legacy long-lived visitor cookie with a browser-session cookie.
+            $response->headers->setCookie(cookie('shell_visitor_id', $visitorKey, 0, '/', null, $request->isSecure(), true, false, 'Lax'));
+            // Remove the obsolete accept/reject preference cookie from existing browsers.
+            $response->headers->setCookie(cookie()->forget('shell_analytics_consent'));
         } catch (\Throwable $exception) {
             report($exception);
         }
