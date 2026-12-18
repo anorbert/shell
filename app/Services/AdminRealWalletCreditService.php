@@ -19,6 +19,10 @@ class AdminRealWalletCreditService
 
     public function credit(User $client, User $admin, array $data): string
     {
+        if ($admin->role !== 'admin') {
+            throw new RuntimeException('Only an administrator can credit a client Real Wallet.');
+        }
+
         if ($client->role !== 'client') {
             throw new RuntimeException('Only client accounts can receive an administrator wallet credit.');
         }
