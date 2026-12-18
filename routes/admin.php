@@ -23,6 +23,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'verified']
     Route::post('/announcements', [ClientAnnouncementController::class, 'store'])->middleware('throttle:3,10')->name('announcements.store');
     Route::get('/clients', [ClientController::class, 'index'])->name('clients');
     Route::get('/clients/{client}/wallets/{account}/statement', [ClientController::class, 'walletStatement'])->whereNumber('client')->whereNumber('account')->name('clients.wallets.statement');
+    Route::post('/clients/{client}/real-wallet/credit', [ClientController::class, 'creditRealWallet'])->whereNumber('client')->middleware('throttle:5,1')->name('clients.real-wallet.credit');
     Route::post('/clients/{client}/trading-controls', [ClientController::class, 'updateTradingControls'])->whereNumber('client')->middleware('throttle:10,1')->name('clients.trading-controls');
     Route::post('/clients/{client}/verify-email', [ClientController::class, 'verifyEmail'])->whereNumber('client')->name('clients.verify-email');
     Route::get('/clients/{client}', [ClientController::class, 'show'])->whereNumber('client')->name('clients.show');
