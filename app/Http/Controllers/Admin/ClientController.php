@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AdminRealWalletCreditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ClientController extends Controller
 {
@@ -45,7 +47,30 @@ class ClientController extends Controller
         $tickets = DB::table('support_tickets')->where('user_id', $user->id)->latest('last_message_at')->limit(10)->get();
         $loginEvents = DB::table('user_login_events')->where('user_id', $user->id)->latest()->limit(15)->get();
 
-        return view('admin.client-show', compact('user', 'accounts', 'transactions', 'conversions', 'tickets', 'loginEvents'));
+        $walletCreditRequestKey = (string) Str::uuid();
+        return view('admin.client-show', compact('user', 'accounts', 'transactions', 'conversions', 'tickets', 'loginEvents', 'walletCreditRequestKey'));
+    }
+
+
+    public function creditRealWallet(Request $request, int $client, AdminRealWalletCreditService $credits)
+    {
+        $data = $request->validate([
+            'request_key' => ['required', 'uuid'],
+            'amount_usd' => ['required', 'numeric', 'gt:0', 'max:99999999', 'regex:/^(?:[0-9]{1,8})(?:\\.[0-9]{1,2})?$/'],
+            'category' => ['required', 'in:external_payment,bonus,compensation,other'],
+            'external_reference' => ['required_if:category,external_payment', 'nullable', 'string', 'min:4', 'max:255'],
+            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
+        ]);
+
+        $user = User::query()->where('role', 'client')->findOrFail($client);
+
+        try {
+            $reference = $credits->credit($user, $request->user(), $data);
+            return redirect()->route('admin.clients.show', $user->id)
+                ->with('status', 'Real Wallet credited successfully. Ledger reference: '.$reference);
+        } catch (\RuntimeException $exception) {
+            return back()->withErrors(['real_wallet_credit' => $exception->getMessage()])->withInput();
+        }
     }
 
     public function updateTradingControls(Request $request, int $client)
