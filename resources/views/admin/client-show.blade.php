@@ -46,7 +46,7 @@
     .cp-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
     .cp-section-head .eyebrow{display:flex;align-items:center;gap:8px}
     .cp-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--section-accent,#64748b);box-shadow:0 0 0 4px color-mix(in srgb,var(--section-accent,#64748b) 15%,transparent)}
-    .cp-ledger{--section-accent:#3b82f6}.cp-finance{--section-accent:#06b6d4}.cp-trades{--section-accent:#8b5cf6}.cp-convert{--section-accent:#0d9488}.cp-support{--section-accent:#f59e0b}.cp-security{--section-accent:#f43f5e}
+    .cp-wallet-credit{--section-accent:#10b981}.cp-wallet-credit .credit-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px 22px 22px}.cp-wallet-credit .credit-form label{display:flex;flex-direction:column;gap:7px;color:var(--text,#e2e8f0);font-size:11px;font-weight:800;letter-spacing:.04em}.cp-wallet-credit .credit-form input,.cp-wallet-credit .credit-form select,.cp-wallet-credit .credit-form textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(148,163,184,.35);border-radius:9px;background:#111c31;color:#f8fafc;color-scheme:dark;font:500 14px inherit;letter-spacing:normal}.cp-wallet-credit .credit-form textarea{min-height:82px;resize:vertical}.cp-wallet-credit .credit-form .wide{grid-column:1/-1}.cp-wallet-credit .credit-form .btn{min-height:46px;justify-self:start}.cp-wallet-credit .credit-hint{margin:0 22px 18px;color:var(--cp-muted);font-size:12px}.cp-ledger{--section-accent:#3b82f6}.cp-finance{--section-accent:#06b6d4}.cp-trades{--section-accent:#8b5cf6}.cp-convert{--section-accent:#0d9488}.cp-support{--section-accent:#f59e0b}.cp-security{--section-accent:#f43f5e}
     .client-profile .data-table tbody tr:hover{background:rgba(59,130,246,.045)}
     .cp-cell-main{font-weight:700;color:var(--text,#e2e8f0)}
     .cp-amount{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -79,7 +79,7 @@
     .cp-collapsible:not([open]){border-color:rgba(6,182,212,.24)}
     .cp-collapsible .table-wrap{border-top:1px solid var(--cp-border)}
     @media(max-width:700px){.cp-collapsible>summary{padding:15px}.cp-collapse-meta{gap:8px}.cp-collapse-meta .cp-badge{font-size:9px}}
-    @media(max-width:700px){.client-hero .panel-head{padding:17px}.client-identity{gap:10px}.client-avatar{width:40px;height:40px;flex-basis:40px}.client-metrics{padding:0 14px 16px}.cp-audit-note{margin:0 14px 16px}.cp-section-head{align-items:flex-start}}
+    @media(max-width:700px){.cp-wallet-credit .credit-form{grid-template-columns:minmax(0,1fr);padding:15px}.cp-wallet-credit .credit-form .wide{grid-column:auto}.cp-wallet-credit .credit-form .btn{width:100%}.cp-wallet-credit .credit-hint{margin:0 15px 15px}.client-hero .panel-head{padding:17px}.client-identity{gap:10px}.client-avatar{width:40px;height:40px;flex-basis:40px}.client-metrics{padding:0 14px 16px}.cp-audit-note{margin:0 14px 16px}.cp-section-head{align-items:flex-start}}
 </style>
 <div class="client-profile">
     <div class="panel client-hero">
@@ -115,6 +115,43 @@
         </div>
         <p class="cp-audit-note">Account inspection only. This page does not provide controls to alter wallet balances or trade outcomes.</p>
     </div>
+
+    <section class="panel cp-wallet-credit">
+        <div class="panel-head cp-section-head">
+            <div><div class="cp-section-title"><span class="cp-heading-icon"><svg class="cp-icon" aria-hidden="true"><use href="#i-wallet"/></svg></span><div><span class="eyebrow">ADMINISTRATOR WALLET ACTION</span><h2>Credit Real Wallet</h2></div></div></div>
+            <span class="cp-badge cp-good">CREDIT ONLY</span>
+        </div>
+        <p class="cp-wallet-credit credit-hint">Add funds directly to this client's USD Real Wallet. This is separate from deposit-request approval. Credits are recorded in the double-entry ledger and cannot be used to credit the demo wallet.</p>
+        @if($errors->has('real_wallet_credit'))
+            <div class="cp-audit-note" role="alert">{{ $errors->first('real_wallet_credit') }}</div>
+        @endif
+        <form class="credit-form" method="POST" action="{{ route('admin.clients.real-wallet.credit', $user->id) }}" onsubmit="return confirm('Confirm this administrator credit to the client Real Wallet? Verify the amount, funding category and supporting reference before proceeding.');">
+            @csrf
+            <input type="hidden" name="request_key" value="{{ old('request_key', $walletCreditRequestKey) }}">
+            <label>CLIENT
+                <input type="text" value="{{ $user->name }} · {{ $user->email }}" readonly>
+            </label>
+            <label>AMOUNT (USD)
+                <input type="number" name="amount_usd" min="0.01" max="99999999" step="0.01" value="{{ old('amount_usd') }}" placeholder="0.00" required>
+            </label>
+            <label>FUNDING CATEGORY
+                <select name="category" required>
+                    <option value="">Select category</option>
+                    <option value="external_payment" @selected(old('category') === 'external_payment')>Verified external payment</option>
+                    <option value="bonus" @selected(old('category') === 'bonus')>Bonus / promotion</option>
+                    <option value="compensation" @selected(old('category') === 'compensation')>Compensation</option>
+                    <option value="other" @selected(old('category') === 'other')>Other authorized credit</option>
+                </select>
+            </label>
+            <label>EXTERNAL PAYMENT REFERENCE <span class="muted">(required for external payment)</span>
+                <input type="text" name="external_reference" maxlength="255" value="{{ old('external_reference') }}" placeholder="Bank / crypto transaction reference">
+            </label>
+            <label class="wide">ADMIN EXPLANATION
+                <textarea name="admin_note" minlength="10" maxlength="2000" required placeholder="Explain why this credit is being made and what evidence was checked.">{{ old('admin_note') }}</textarea>
+            </label>
+            <div class="wide"><button type="submit" class="btn btn-primary">Credit client's Real Wallet</button></div>
+        </form>
+    </section>
 
     <section class="panel cp-trades">
         <div class="panel-head cp-section-head"><div><div class="cp-section-title"><span class="cp-heading-icon"><svg class="cp-icon" aria-hidden="true"><use href="#i-activity"/></svg></span><div><span class="eyebrow">TRADING PERMISSIONS</span><h2>Trading controls</h2></div></div></div><span class="cp-badge cp-info">ACCOUNT LEVEL</span></div>
