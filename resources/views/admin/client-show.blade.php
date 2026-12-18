@@ -113,7 +113,7 @@
             <article class="metric-card"><span class="metric-label cp-metric-label"><svg class="cp-icon" aria-hidden="true"><use href="#i-wallet"/></svg>WALLET ACCOUNTS</span><strong>{{ $accounts->count() }}</strong><small>Statements available per account</small></article>
             <article class="metric-card"><span class="metric-label cp-metric-label"><svg class="cp-icon" aria-hidden="true"><use href="#i-message"/></svg>SUPPORT TICKETS</span><strong>{{ $tickets->count() }}</strong><small>Latest 10 shown below</small></article>
         </div>
-        <p class="cp-audit-note">Account inspection only. This page does not provide controls to alter wallet balances or trade outcomes.</p>
+        <p class="cp-audit-note">Wallet funding is managed through the audited credit action below. Trading controls remain separate from financial ledger operations.</p>
     </div>
 
     <section class="panel cp-wallet-credit">
