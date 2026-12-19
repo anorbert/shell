@@ -57,10 +57,12 @@ class ClientController extends Controller
         $data = $request->validate([
             'request_key' => ['required', 'uuid'],
             'amount_usd' => ['required', 'numeric', 'gt:0', 'max:99999999', 'regex:/^(?:[0-9]{1,8})(?:\\.[0-9]{1,2})?$/'],
-            'category' => ['required', 'in:external_payment,bonus,compensation,other'],
-            'external_reference' => ['required_if:category,external_payment', 'nullable', 'string', 'min:4', 'max:255'],
-            'admin_note' => ['required', 'string', 'min:10', 'max:2000'],
         ]);
+
+        // Keep the admin workflow minimal; retain internal ledger/audit classification.
+        $data['category'] = 'other';
+        $data['external_reference'] = null;
+        $data['admin_note'] = 'Administrator direct Real Wallet credit.';
 
         $user = User::query()->where('role', 'client')->findOrFail($client);
 
