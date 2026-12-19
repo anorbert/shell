@@ -126,11 +126,11 @@
             <button type="button" class="dialog-close" id="closeRealWalletCredit" aria-label="Close dialog">×</button>
         </div>
         <div class="dialog-body">
-            <p class="cp-wallet-credit credit-hint">Credit this client's USD Real Wallet directly. This is separate from deposit-request approval. Verify external payments before choosing that category. Demo funds are not affected.</p>
+            <p class="cp-wallet-credit credit-hint">Enter the amount to credit directly to this client's USD Real Wallet. This action is separate from deposit-request approval. Demo funds are not affected.</p>
             @if($errors->has('real_wallet_credit'))
                 <div class="cp-audit-note" role="alert">{{ $errors->first('real_wallet_credit') }}</div>
             @endif
-            <form class="credit-form" method="POST" action="{{ route('admin.clients.real-wallet.credit', $user->id) }}" onsubmit="return confirm('Confirm this administrator credit to the client Real Wallet? Verify the amount, funding category and supporting reference before proceeding.');">
+            <form class="credit-form" method="POST" action="{{ route('admin.clients.real-wallet.credit', $user->id) }}" onsubmit="return confirm('Confirm crediting this amount to the client's Real Wallet?');">
                 @csrf
                 <input type="hidden" name="request_key" value="{{ old('request_key', $walletCreditRequestKey) }}">
                 <label>CLIENT
@@ -138,21 +138,6 @@
                 </label>
                 <label>AMOUNT (USD)
                     <input type="number" name="amount_usd" min="0.01" max="99999999" step="0.01" value="{{ old('amount_usd') }}" placeholder="0.00" required>
-                </label>
-                <label>FUNDING CATEGORY
-                    <select name="category" required>
-                        <option value="">Select category</option>
-                        <option value="external_payment" @selected(old('category') === 'external_payment')>Verified external payment</option>
-                        <option value="bonus" @selected(old('category') === 'bonus')>Bonus / promotion</option>
-                        <option value="compensation" @selected(old('category') === 'compensation')>Compensation</option>
-                        <option value="other" @selected(old('category') === 'other')>Other authorized credit</option>
-                    </select>
-                </label>
-                <label>EXTERNAL PAYMENT REFERENCE <span class="muted">(required for external payment)</span>
-                    <input type="text" name="external_reference" maxlength="255" value="{{ old('external_reference') }}" placeholder="Bank / crypto transaction reference">
-                </label>
-                <label class="wide">ADMIN EXPLANATION
-                    <textarea name="admin_note" minlength="10" maxlength="2000" required placeholder="Explain why this credit is being made and what evidence was checked.">{{ old('admin_note') }}</textarea>
                 </label>
                 <div class="wide"><button type="submit" class="btn btn-primary">Confirm and credit Real Wallet</button></div>
             </form>
