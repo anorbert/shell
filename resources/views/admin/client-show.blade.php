@@ -46,6 +46,12 @@
     .cp-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
     .cp-section-head .eyebrow{display:flex;align-items:center;gap:8px}
     .cp-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--section-accent,#64748b);box-shadow:0 0 0 4px color-mix(in srgb,var(--section-accent,#64748b) 15%,transparent)}
+    .cp-wallet-add-btn,.cp-wallet-confirm-btn{display:inline-flex!important;align-items:center;justify-content:center;gap:9px;font-weight:800;letter-spacing:.01em;border:1px solid rgba(16,185,129,.45)!important;background:linear-gradient(135deg,#059669,#047857)!important;color:#fff!important;box-shadow:0 7px 18px rgba(5,150,105,.22);transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+    .cp-wallet-add-btn{min-height:46px;padding:0 19px!important;border-radius:11px!important;font-size:13px}
+    .cp-wallet-confirm-btn{min-height:48px;padding:0 20px!important;border-radius:10px!important;font-size:13px}
+    .cp-wallet-add-btn:hover,.cp-wallet-confirm-btn:hover{filter:brightness(1.1);transform:translateY(-1px);box-shadow:0 10px 22px rgba(5,150,105,.3)}
+    .cp-wallet-add-btn:focus-visible,.cp-wallet-confirm-btn:focus-visible{outline:3px solid rgba(52,211,153,.5);outline-offset:3px}
+    .cp-wallet-add-btn .cp-icon,.cp-wallet-confirm-btn .cp-icon{width:18px;height:18px;flex:0 0 18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
     .cp-wallet-credit{--section-accent:#10b981}.cp-wallet-credit-dialog{width:min(680px,calc(100vw - 28px));max-width:680px;max-height:min(88vh,850px);padding:0;border:1px solid rgba(148,163,184,.3);border-radius:16px;background:#0c172b;color:#f8fafc;box-shadow:0 24px 80px rgba(0,0,0,.55)}.cp-wallet-credit-dialog::backdrop{background:rgba(2,6,23,.76);backdrop-filter:blur(4px)}.cp-wallet-credit-dialog .dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 22px;border-bottom:1px solid var(--cp-border)}.cp-wallet-credit-dialog .dialog-head h2{margin:4px 0 0;font-size:20px}.cp-wallet-credit-dialog .dialog-close{width:36px;height:36px;border:1px solid rgba(148,163,184,.3);border-radius:9px;background:rgba(148,163,184,.08);color:#e2e8f0;font-size:22px;cursor:pointer}.cp-wallet-credit-dialog .dialog-body{max-height:calc(88vh - 90px);overflow:auto}.cp-wallet-credit-dialog .credit-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px 22px 22px}.cp-wallet-credit-dialog .credit-form label{display:flex;flex-direction:column;gap:7px;color:var(--text,#e2e8f0);font-size:11px;font-weight:800;letter-spacing:.04em}.cp-wallet-credit-dialog .credit-form input,.cp-wallet-credit-dialog .credit-form select,.cp-wallet-credit-dialog .credit-form textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(148,163,184,.35);border-radius:9px;background:#111c31;color:#f8fafc;color-scheme:dark;font:500 14px inherit;letter-spacing:normal}.cp-wallet-credit-dialog .credit-form textarea{min-height:82px;resize:vertical}.cp-wallet-credit-dialog .credit-form .wide{grid-column:1/-1}.cp-wallet-credit-dialog .credit-form .btn{min-height:46px;justify-self:start}.cp-wallet-credit-dialog .credit-hint{margin:0 22px 18px;color:var(--cp-muted);font-size:12px}.cp-ledger{--section-accent:#3b82f6}.cp-finance{--section-accent:#06b6d4}.cp-trades{--section-accent:#8b5cf6}.cp-convert{--section-accent:#0d9488}.cp-support{--section-accent:#f59e0b}.cp-security{--section-accent:#f43f5e}
     .client-profile .data-table tbody tr:hover{background:rgba(59,130,246,.045)}
     .cp-cell-main{font-weight:700;color:var(--text,#e2e8f0)}
@@ -118,7 +124,10 @@
 
     <div class="cp-wallet-credit-launch" style="display:flex;justify-content:flex-end;gap:10px;align-items:center;margin-top:-8px">
         <span class="cp-badge cp-good">REAL WALLET · CREDIT ONLY</span>
-        <button type="button" class="btn btn-primary" id="openRealWalletCredit">＋ Add funds</button>
+        <button type="button" class="btn btn-primary cp-wallet-add-btn" id="openRealWalletCredit">
+            <svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M7 6V4h12v2M16 15h2"/><path d="M10 13v4m-2-2h4"/></svg>
+            <span>Add funds</span>
+        </button>
     </div>
     <dialog class="cp-wallet-credit-dialog" id="realWalletCreditDialog" aria-labelledby="realWalletCreditTitle">
         <div class="dialog-head">
@@ -139,7 +148,10 @@
                 <label>AMOUNT (USD)
                     <input type="number" name="amount_usd" min="0.01" max="99999999" step="0.01" value="{{ old('amount_usd') }}" placeholder="0.00" required>
                 </label>
-                <div class="wide"><button type="submit" class="btn btn-primary">Confirm and credit Real Wallet</button></div>
+                <div class="wide"><button type="submit" class="btn btn-primary cp-wallet-confirm-btn">
+                    <svg class="cp-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>
+                    <span>Confirm and credit Real Wallet</span>
+                </button></div>
             </form>
         </div>
     </dialog>
