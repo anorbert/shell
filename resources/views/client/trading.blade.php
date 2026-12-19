@@ -296,6 +296,7 @@
                 <div class="position-live-outcome">
                     <span>LIVE INDICATIVE RESULT</span>
                     <strong id="position-live-outcome">Waiting for market price…</strong>
+                    <small>Indicative estimate only. Final outcome uses the server-verified expiry price.</small>
                 </div>
             </div>
             <div class="position-details-grid" aria-label="Position details">
