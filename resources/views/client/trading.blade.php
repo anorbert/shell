@@ -272,7 +272,7 @@
     <div class="position-modal" id="position-modal" role="dialog" aria-modal="true"
         aria-labelledby="position-modal-title" aria-hidden="true">
         <div class="position-modal-backdrop"></div>
-        <section class="position-modal-card" id="position-modal-card">
+        <section class="position-modal-card" id="position-modal-card" tabindex="-1">
             <button type="button" class="position-modal-x" id="position-modal-x" aria-label="Close position result" disabled>×</button>
             <div class="position-modal-head">
                 <div><span class="eyebrow">TRADE DETAILS · {{ strtoupper($selectedAccount) }}</span>
@@ -281,6 +281,11 @@
             </div>
             <div class="position-market-line"><strong id="position-symbol">—</strong><span
                     id="position-direction">—</span></div>
+            <div class="position-confirmation" id="position-confirmation" role="status" aria-live="polite">
+                <span class="position-confirmation-icon" aria-hidden="true">✓</span>
+                <div><strong>Position confirmed</strong><small>Your stake has been reserved and the trade is being monitored until its scheduled expiry.</small></div>
+                <span class="position-confirmation-state">ACTIVE</span>
+            </div>
             <div class="position-result-hero" id="position-result-hero" hidden><div class="position-result-icon" id="position-result-icon" aria-hidden="true">✓</div><div><span id="position-result-kicker">POSITION SETTLED</span><strong id="position-result-title">Result confirmed</strong></div></div>
             <div class="position-live-strip">
                 <div class="position-live-price">
@@ -948,6 +953,8 @@
             }
         }
 
+        body.position-modal-open { overflow: hidden; }
+
         .position-modal {
             display: none;
             position: fixed;
@@ -971,7 +978,7 @@
 
         .position-modal-card {
             position: relative;
-            width: min(100%, 520px);
+            width: min(100%, 560px);
             max-height: calc(100vh - 36px);
             overflow: auto;
             border: 1px solid #35445a;
@@ -991,7 +998,45 @@
 
         .position-modal-head h2 {
             margin: 5px 0 0;
-            font-size: 21px
+            font-size: clamp(20px, 3vw, 25px);
+            line-height: 1.2;
+            letter-spacing: -.02em
+        }
+
+        .position-confirmation {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 16px 0 14px;
+            padding: 13px 14px;
+            border: 1px solid rgba(67, 196, 151, .34);
+            border-radius: 12px;
+            background: linear-gradient(110deg, rgba(18, 66, 54, .72), rgba(13, 39, 39, .7));
+        }
+        .position-confirmation[hidden] { display: none !important; }
+        .position-confirmation-icon {
+            display: grid;
+            place-items: center;
+            flex: 0 0 34px;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            color: #071d17;
+            background: #55d6a8;
+            font-weight: 900;
+        }
+        .position-confirmation div { display: grid; min-width: 0; gap: 3px; }
+        .position-confirmation div strong { color: #d9fff0; font-size: 13px; }
+        .position-confirmation div small { color: #a8c9bf; font-size: 11px; line-height: 1.45; }
+        .position-confirmation-state {
+            margin-left: auto;
+            padding: 5px 8px;
+            border-radius: 999px;
+            color: #73e2ba;
+            background: rgba(75, 206, 159, .12);
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: .08em;
         }
 
         .position-market-line {
@@ -1124,8 +1169,28 @@
 
         .position-modal-card {
             max-height: calc(100vh - 32px);
-            overflow: auto
+            overflow: auto;
+            overscroll-behavior: contain;
+            scrollbar-gutter: stable;
         }
+
+        .position-modal-x {
+            display: grid;
+            place-items: center;
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
+            border: 1px solid #3a4a60;
+            border-radius: 10px;
+            color: #dce6f3;
+            background: #172538;
+            font-size: 23px;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .position-modal-x:hover { border-color: #c9a96a; color: #f0d49b; }
+        .position-modal-x:focus-visible, .position-close:focus-visible { outline: 2px solid #d4b36f; outline-offset: 3px; }
+        .position-close { width: 100%; min-height: 46px; margin-top: 14px; font-weight: 800; }
 
         @media(max-width:520px) {
             .position-modal-card {
@@ -2922,6 +2987,7 @@
                 }
                 result.className = 'position-result ' + (status === 'WON' ? 'is-win' : status === 'LOST' ? 'is-loss' : 'is-tie');
                 setPositionText('position-close', 'Continue trading');
+                document.body.classList.add('position-modal-open');
                 document.getElementById('position-close').disabled = false;
                 document.getElementById('position-modal-x').disabled = false;
                 if (positionAutoCloseTimer) window.clearTimeout(positionAutoCloseTimer);
@@ -3039,9 +3105,10 @@
                     const resultHero = document.getElementById('position-result-hero');
                     resultHero.hidden = true;
                     document.getElementById('position-modal-card').classList.remove('is-win', 'is-loss', 'is-tie');
-                    document.getElementById('position-modal-title').textContent = 'Trade opened';
-                    document.getElementById('position-status').textContent = 'OPEN';
-                    document.getElementById('position-modal-x').disabled = true;
+                    document.getElementById('position-modal-title').textContent = 'Trade opened successfully';
+                    document.getElementById('position-status').textContent = 'POSITION OPEN';
+                    document.getElementById('position-modal-x').disabled = false;
+                    document.getElementById('position-confirmation').hidden = activePosition.status !== 'open';
                     latestStreamPrice = null;
                     lastPositionWebSocketTickAt = 0;
                     hasPositionPrice = false;
@@ -3110,6 +3177,7 @@
                 if (positionAutoCloseTimer) { window.clearTimeout(positionAutoCloseTimer); positionAutoCloseTimer = null; }
                 positionModal.classList.remove('is-visible');
                 positionModal.setAttribute('aria-hidden', 'true');
+                document.body.classList.remove('position-modal-open');
                 if (positionModalOpener?.isConnected && !positionModalOpener.disabled) {
                     positionModalOpener.focus({ preventScroll: true });
                 }
@@ -3134,6 +3202,12 @@
             }
             document.getElementById('position-close').addEventListener('click', closeSettledPosition);
             document.getElementById('position-modal-x').addEventListener('click', closeSettledPosition);
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && positionModal.classList.contains('is-visible')) {
+                    event.preventDefault();
+                    closeSettledPosition();
+                }
+            });
 
             // Every history row opens its persisted trade details in the same modal.
             // This includes settled positions; the server remains authoritative for the result.
