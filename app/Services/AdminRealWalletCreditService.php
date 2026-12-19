@@ -47,7 +47,7 @@ class AdminRealWalletCreditService
             'currency' => 'USD',
             'category' => $category,
             'external_reference' => $data['external_reference'] ?? null,
-            'admin_note' => trim($data['admin_note']),
+            'admin_note' => trim((string) ($data['admin_note'] ?? 'Administrator direct Real Wallet credit.')),
             'request_key' => $requestKey,
         ];
 
