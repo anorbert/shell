@@ -58,6 +58,31 @@ class AdminRealWalletCreditService
             $wallet = $this->ledger->realWallet($lockedClient, 'USD');
             $funding = $this->ledger->system(self::FUNDING_ACCOUNTS[$category], 'USD', 'debit');
 
+            // Record the administrator credit in the same completed-deposit history
+            // used by the client wallet and admin operations screens. This is an
+            // internal admin credit, not a blockchain transaction.
+            $requestExists = DB::table('wallet_requests')->where('ledger_key', $ledgerKey)->exists();
+            if (!$requestExists) {
+                DB::table('wallet_requests')->insert([
+                    'user_id' => $lockedClient->id,
+                    'type' => 'deposit',
+                    'status' => 'confirmed',
+                    'amount_usd' => $data['amount_usd'],
+                    'asset' => 'USD',
+                    'network' => 'ADMIN',
+                    'wallet_address' => null,
+                    'transaction_hash' => null,
+                    'client_reference' => 'ADMIN-CREDIT-'.$requestKey,
+                    'client_note' => 'Administrator direct Real Wallet credit.',
+                    'admin_note' => 'Completed by administrator. Internal ledger credit; no blockchain transaction was submitted.',
+                    'reviewed_by' => $admin->id,
+                    'reviewed_at' => now(),
+                    'ledger_key' => $ledgerKey,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
             $this->ledger->post($ledgerKey, $description, [
                 ['account_id' => $funding, 'side' => 'debit', 'amount' => $data['amount_usd']],
                 ['account_id' => $wallet, 'side' => 'credit', 'amount' => $data['amount_usd']],
