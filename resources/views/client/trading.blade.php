@@ -2810,6 +2810,25 @@
                 if (el) el.textContent = value;
             }
 
+            function positionPayoutMultiplier(position) {
+                const basisPoints = Number(position?.payout_basis_points);
+                return Number.isFinite(basisPoints) && basisPoints > 0 ? basisPoints / 10000 : null;
+            }
+
+            function markPositionPriceStale() {
+                const feedBadge = document.getElementById('position-feed-badge');
+                if (feedBadge) {
+                    feedBadge.textContent = 'Feed stale · reconnecting';
+                    feedBadge.className = 'position-feed-badge is-reconnecting';
+                }
+                setPositionText('position-price-label', 'LAST MARKET PRICE · STALE');
+                const outcome = document.getElementById('position-live-outcome');
+                if (outcome) {
+                    outcome.textContent = 'Waiting for a fresh market quote';
+                    outcome.closest('.position-live-outcome')?.classList.remove('is-win', 'is-loss');
+                }
+            }
+
             function updatePositionPrice(marketPrice, source = 'websocket', receivedAt = Date.now()) {
                 if (!activePosition || activePosition.status !== 'open' || positionSettlementInFlight
                     || new Date(activePosition.expires_at).getTime() <= Date.now()
@@ -2818,7 +2837,7 @@
                 hasPositionPrice = true;
                 const feedBadge = document.getElementById('position-feed-badge');
                 if (feedBadge) {
-                    feedBadge.textContent = source === 'websocket' ? 'Live feed' : 'Server price (1s)';
+                    feedBadge.textContent = source === 'websocket' ? 'Live stream' : 'Fresh server snapshot';
                     setPositionText('position-price-label', source === 'websocket' ? 'LIVE MARKET PRICE' : 'SERVER MARKET PRICE · INDICATIVE');
                     feedBadge.className = 'position-feed-badge ' + (source === 'websocket' ? 'is-live' : 'is-server');
                 }
@@ -2830,8 +2849,9 @@
                     delta = latestStreamPrice - opening;
                 const favorable = activePosition.direction === 'UP' ? delta > 0 : delta < 0;
                 const stake = Number(activePosition.stake) || 0;
-                const totalPayout = stake * payoutRate;
-                const indicative = favorable ? totalPayout - stake : (delta === 0 ? 0 : -stake);
+                const multiplier = positionPayoutMultiplier(activePosition);
+                const indicative = delta === 0 ? 0 : (favorable && multiplier !== null
+                    ? stake * (multiplier - 1) : -stake);
                 const priceElement = document.getElementById('position-current-price');
                 priceElement.textContent = priceText(latestStreamPrice);
                 priceElement.style.color = delta === 0 ? '#dce5f2' : favorable ? '#53d6aa' : '#ff8996';
@@ -2875,7 +2895,7 @@
                     // Prefer a recent browser tick. Once it is older than three
                     // seconds, use the authenticated server-captured quote.
                     if (Date.now() - lastPositionWebSocketTickAt <= 3000) {
-                        setPositionText('position-feed-badge', 'Live feed');
+                        setPositionText('position-feed-badge', 'Live stream');
                         const badge = document.getElementById('position-feed-badge');
                         if (badge) badge.className = 'position-feed-badge is-live';
                         schedulePositionPricePoll(1000);
@@ -2893,7 +2913,7 @@
                         }), { method: 'GET', retries: 0, timeoutMs: 5000 });
                         if (response.symbol === activePosition.symbol && response.price !== undefined
                             && Date.now() - lastPositionWebSocketTickAt > 3000) {
-                            updatePositionPrice(response.price, 'server');
+                            updatePositionPrice(response.price, 'server', Date.now());
                             positionPricePollFailures = 0;
                         } else {
                             throw new Error('Server returned a mismatched market symbol.');
@@ -2901,10 +2921,7 @@
                     } catch (_) {
                         positionPricePollFailures = Math.min(positionPricePollFailures + 1, 5);
                         const badge = document.getElementById('position-feed-badge');
-                        if (badge) {
-                            badge.textContent = 'Reconnecting…';
-                            badge.className = 'position-feed-badge is-reconnecting';
-                        }
+                        markPositionPriceStale();
                     } finally {
                         positionPricePollBusy = false;
                         const backoff = Math.min(8000, 1000 * Math.pow(2, positionPricePollFailures));
@@ -2949,7 +2966,12 @@
                 setPositionText('position-price-move', 'Server-verified expiry quote · ' + (trade.settled_at ? new Date(trade.settled_at).toLocaleTimeString() : 'settled'));
                 setPositionText('position-countdown', 'Settled');
                 setPositionText('position-closing-price', priceText(trade.closing_price));
-                setPositionText('position-final-payout', money(trade.payout_amount ?? (status === 'WON' ? Number(trade.stake) * payoutRate : status === 'TIE' ? Number(trade.stake) : 0)) + ' ' + trade.currency);
+                const multiplier = positionPayoutMultiplier(trade);
+                const fallbackPayout = status === 'WON' && multiplier !== null
+                    ? Number(trade.stake) * multiplier : (status === 'TIE' ? Number(trade.stake) : 0);
+                const confirmedPayout = trade.payout_amount !== undefined && trade.payout_amount !== null
+                    ? Number(trade.payout_amount) : fallbackPayout;
+                setPositionText('position-final-payout', money(confirmedPayout) + ' ' + trade.currency);
                 const settledNet = Number(trade.profit_amount ?? 0);
                 setPositionText('position-live-outcome', (settledNet > 0 ? '+' : settledNet < 0 ? '−' : '') +
                     money(Math.abs(settledNet)) + ' ' + trade.currency);
@@ -2969,7 +2991,7 @@
                     historyRow.removeAttribute('data-open-trade');
                 }
                 if (status === 'WON') {
-                    const payout = Number(trade.payout_amount ?? ((Number(trade.stake) || 0) * payoutRate));
+                    const payout = Number(trade.payout_amount ?? fallbackPayout);
                     icon.textContent = '↗';
                     setPositionText('position-result-kicker', 'SUCCESSFUL PREDICTION');
                     setPositionText('position-result-title', 'You won ' + money(trade.profit_amount ?? (payout - Number(trade.stake))) + ' ' + trade.currency);
@@ -3117,8 +3139,12 @@
                     positionPricePollFailures = 0;
                     const feedBadge = document.getElementById('position-feed-badge');
                     if (feedBadge) { feedBadge.textContent = 'Reconnecting…'; feedBadge.className = 'position-feed-badge is-reconnecting'; }
-                    if (cachedPositionPrice) {
+                    if (cachedPositionPrice && Date.now() - cachedPositionPrice.receivedAt <= 3000) {
                         updatePositionPrice(cachedPositionPrice.price, cachedPositionPrice.source, cachedPositionPrice.receivedAt);
+                    } else {
+                        latestStreamPrice = null;
+                        hasPositionPrice = false;
+                        markPositionPriceStale();
                     }
                     setPositionText('position-symbol', activePosition.symbol);
                     setPositionText('position-direction', activePosition.direction + ' · ' + (activePosition
