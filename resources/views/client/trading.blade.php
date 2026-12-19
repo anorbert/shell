@@ -2832,7 +2832,7 @@
             function updatePositionPrice(marketPrice, source = 'websocket', receivedAt = Date.now()) {
                 if (!activePosition || activePosition.status !== 'open' || positionSettlementInFlight
                     || new Date(activePosition.expires_at).getTime() <= Date.now()
-                    || !Number.isFinite(Number(marketPrice))) return;
+                    || !Number.isFinite(Number(marketPrice)) || Number(marketPrice) <= 0) return;
                 latestStreamPrice = Number(marketPrice);
                 hasPositionPrice = true;
                 const feedBadge = document.getElementById('position-feed-badge');
@@ -2850,8 +2850,8 @@
                 const favorable = activePosition.direction === 'UP' ? delta > 0 : delta < 0;
                 const stake = Number(activePosition.stake) || 0;
                 const multiplier = positionPayoutMultiplier(activePosition);
-                const indicative = delta === 0 ? 0 : (favorable && multiplier !== null
-                    ? stake * (multiplier - 1) : -stake);
+                const indicative = multiplier === null ? null : (delta === 0 ? 0
+                    : (favorable ? stake * (multiplier - 1) : -stake));
                 const priceElement = document.getElementById('position-current-price');
                 priceElement.textContent = priceText(latestStreamPrice);
                 priceElement.style.color = delta === 0 ? '#dce5f2' : favorable ? '#53d6aa' : '#ff8996';
@@ -2866,10 +2866,11 @@
                 move.style.fontWeight = '800';
                 const outcome = document.getElementById('position-live-outcome');
                 const outcomeWrap = outcome.closest('.position-live-outcome');
-                outcome.textContent = (indicative > 0 ? '+' : indicative < 0 ? '−' : '') +
-                    money(Math.abs(indicative)) + ' ' + activePosition.currency;
-                outcomeWrap.classList.toggle('is-win', favorable);
-                outcomeWrap.classList.toggle('is-loss', delta !== 0 && !favorable);
+                outcome.textContent = indicative === null ? 'Payout details unavailable'
+                    : (indicative > 0 ? '+' : indicative < 0 ? '−' : '') +
+                        money(Math.abs(indicative)) + ' ' + activePosition.currency;
+                outcomeWrap.classList.toggle('is-win', indicative !== null && favorable && delta !== 0);
+                outcomeWrap.classList.toggle('is-loss', indicative !== null && delta !== 0 && !favorable);
 
             }
             window.addEventListener('shell:market-price', event => {
