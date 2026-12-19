@@ -138,7 +138,7 @@
                     </select>
                 </label>
                 <label>Stake ({{ $currency }})<input id="trade-stake" name="stake" type="number" inputmode="decimal"
-                        min="0.01" max="{{ config('shell.paper.max_stake') }}" step="0.01" value="10"
+                        min="0.01" step="0.01" value="10"
                         required></label>
                 <div class="stake-presets"><button type="button" data-stake="10">$10</button><button type="button"
                         data-stake="25">$25</button><button type="button" data-stake="50">$50</button><button
@@ -3406,18 +3406,10 @@
                     submitter = event.submitter;
                 if (form.dataset.submitting === 'true') return;
                 normalizeStakeInput();
-                const stake = Number(stakeInput.value),
-                    maxStake = Number(stakeInput.max);
+                const stake = Number(stakeInput.value);
                 if (!Number.isFinite(stake) || stake <= 0) {
                     document.getElementById('trade-feedback').textContent =
                         'Enter a valid stake greater than zero.';
-                    stakeInput.focus();
-                    return;
-                }
-                if (stake > maxStake) {
-                    document.getElementById('trade-feedback').textContent =
-                        'Your stake is above the maximum allowed amount of ' + stakeInput.max +
-                        ' {{ $currency }}.';
                     stakeInput.focus();
                     return;
                 }
