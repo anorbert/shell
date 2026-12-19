@@ -248,11 +248,6 @@ class PaperTradingController extends Controller
             }
 
             $currency = config('shell.paper.currency', 'USD');
-            $maxStake = (string) config('shell.paper.max_stake');
-            if (Decimal::compare($stake, $maxStake) > 0) {
-                return response()->json(['message' => 'The maximum stake is ' . $maxStake . ' ' . $currency . '.'], 422);
-            }
-
             // The session is authoritative; never trust a stale hidden form field.
             $environment = $request->session()->get('active_wallet', 'demo');
             $selectedWallet = $ledger->provisionClientWallets($request->user(), $currency)[$environment];
