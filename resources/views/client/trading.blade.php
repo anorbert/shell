@@ -3078,6 +3078,7 @@
                 modal.classList.add('is-visible');
                 modal.setAttribute('aria-hidden', 'false');
                 document.body.classList.add('position-modal-open');
+                document.getElementById('position-modal-card').focus({ preventScroll: true });
                 // The modal is a monitor, not a lock screen. Hiding it never
                 // cancels or pauses the persisted position or server settlement.
                 document.getElementById('position-close').disabled = false;
