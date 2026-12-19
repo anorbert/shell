@@ -54,8 +54,8 @@ class PaperTradingService
         }
 
         $amount = Decimal::units($stake);
-        if ($amount <= 0 || $amount > Decimal::units((string) config('shell.paper.max_stake'))) {
-            throw new RuntimeException('Stake is outside the allowed trading limits.');
+        if ($amount <= 0) {
+            throw new RuntimeException('Stake must be greater than zero.');
         }
 
         // A retry must resolve to the original trade before making provider calls.
